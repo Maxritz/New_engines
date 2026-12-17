@@ -1,0 +1,54 @@
+process=1
+mode=q8-no-head text_windows=4 ticks=32 values=4096000 top1=128/128 top5_ordered=114/128 top5_overlap=634/640 max_abs=0.306106 rms=0.0390031 nll_fp32=6.00284 nll_q8=6.00155 delta_nll=-0.00128934 ppl_fp32=404.577 ppl_q8=404.056
+prep_fp32_ms=5.34019 prep_candidate_ms=2.27266 fp32_head_bytes=6528000 candidate_fp32_head_bytes=6528000 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=25.3356
+round=2 mode=approx ms=154.528
+round=3 mode=approx ms=153.148
+round=3 mode=fp32 ms=29.259
+round=4 mode=fp32 ms=31.2802
+round=4 mode=approx ms=161.783
+round=5 mode=approx ms=172.103
+round=5 mode=fp32 ms=33.8233
+round=6 mode=fp32 ms=23.4238
+round=6 mode=approx ms=168.468
+round=7 mode=approx ms=163.682
+round=7 mode=fp32 ms=24.4174
+round=8 mode=fp32 ms=24.7021
+round=8 mode=approx ms=174.185
+checksum=-5252.88
+process=2
+mode=q8-no-head text_windows=4 ticks=32 values=4096000 top1=128/128 top5_ordered=114/128 top5_overlap=634/640 max_abs=0.306106 rms=0.0390031 nll_fp32=6.00284 nll_q8=6.00155 delta_nll=-0.00128934 ppl_fp32=404.577 ppl_q8=404.056
+prep_fp32_ms=5.84734 prep_candidate_ms=2.6417 fp32_head_bytes=6528000 candidate_fp32_head_bytes=6528000 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=25.6321
+round=2 mode=approx ms=173.858
+round=3 mode=approx ms=184.418
+round=3 mode=fp32 ms=24.9633
+round=4 mode=fp32 ms=25.4301
+round=4 mode=approx ms=165.493
+round=5 mode=approx ms=163.891
+round=5 mode=fp32 ms=23.7562
+round=6 mode=fp32 ms=25.2151
+round=6 mode=approx ms=160.541
+round=7 mode=approx ms=155.809
+round=7 mode=fp32 ms=33.8836
+round=8 mode=fp32 ms=32.9778
+round=8 mode=approx ms=165.567
+checksum=-5252.88
+process=3
+mode=q8-no-head text_windows=4 ticks=32 values=4096000 top1=128/128 top5_ordered=114/128 top5_overlap=634/640 max_abs=0.306106 rms=0.0390031 nll_fp32=6.00284 nll_q8=6.00155 delta_nll=-0.00128934 ppl_fp32=404.577 ppl_q8=404.056
+prep_fp32_ms=5.42322 prep_candidate_ms=2.64253 fp32_head_bytes=6528000 candidate_fp32_head_bytes=6528000 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=30.5889
+round=2 mode=approx ms=168.161
+round=3 mode=approx ms=181.242
+round=3 mode=fp32 ms=26.7292
+round=4 mode=fp32 ms=32.6066
+round=4 mode=approx ms=192.413
+round=5 mode=approx ms=166.648
+round=5 mode=fp32 ms=28.636
+round=6 mode=fp32 ms=27.0121
+round=6 mode=approx ms=180.176
+round=7 mode=approx ms=184.653
+round=7 mode=fp32 ms=32.6359
+round=8 mode=fp32 ms=32.1164
+round=8 mode=approx ms=175.252
+checksum=-5252.88

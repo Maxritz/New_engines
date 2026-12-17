@@ -96,6 +96,21 @@ static void parallel_trace_test(const std::string& path) {
     check(trace.entries[static_cast<std::size_t>(TraceOp::Gate)].calls==0);
     traced.set_trace(nullptr);
 }
+static void q8_parallel_schedule_test(const std::string& path) {
+    using namespace engine::cpu;
+    // The synthetic fixture has F32 weights, exercising unsupported-format
+    // fallback even when approximate activation policies are selected.
+    for(int mode=0;mode<2;++mode){
+        LlamaModel parallel(path,8,1024*1024),serial(path,8,1024*1024);
+        parallel.set_threads(2);serial.set_threads(1);
+        if(mode){parallel.set_ggml_q8_activations(true);serial.set_ggml_q8_activations(true);}
+        else {parallel.set_q8_activations(true);serial.set_q8_activations(true);}
+        for(int i=0;i<4;++i){parallel.create_sequence(i);serial.create_sequence(i);}
+        Trace trace;parallel.set_trace(&trace);
+        for(int t=0;t<3;++t){std::vector<SequenceToken> req;for(int i=0;i<4;++i)req.push_back({std::uint64_t(i),std::int32_t((t+i)%7+1)});check(parallel.decode_sequences(req)==serial.decode_sequences(req));}
+        check(trace.entries[static_cast<std::size_t>(TraceOp::FfnFused)].calls==6);
+    }
+}
 static void nonfinite_logits_test(const std::string& path) {
     using namespace engine::cpu;
     LlamaModel model(path,8,1024*1024);model.set_threads(2);
@@ -131,7 +146,7 @@ static void scheduler_test(const std::string& path) {
 int main() {
     const std::string path="llama_model_fixture.tmp";
     try {
-        make_model(path); scheduler_test(path); parallel_trace_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
+        make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
         check(!m.set_packed_q8_head(true));check(m.packed_q8_head_bytes()==0);check(m.set_packed_q8_head(false));
         check(m.activation_policy()==engine::cpu::ActivationPolicy::FP32);
         m.set_q8_activations(true);check(m.activation_policy()==engine::cpu::ActivationPolicy::ExperimentalQ8);

@@ -1,0 +1,912 @@
+pair=0 mode=before
+floor_ns=56.7072
+round=1 tracing=1 elapsed_ms=30.0696 checksum=-745.723
+op=q calls=32 ms=0.33072
+op=k calls=32 ms=0.147901
+op=v calls=32 ms=0.159359
+op=attention calls=32 ms=0.287937
+op=attn_out calls=32 ms=0.301231
+op=down calls=32 ms=1.41927
+op=head calls=32 ms=17.0318
+op=ffn_fused calls=32 ms=3.30169
+op=pool_wait calls=64 ms=4.64329
+round=1 tracing=0 elapsed_ms=28.0016 checksum=-994.297
+round=2 tracing=0 elapsed_ms=28.5254 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=34.5484 checksum=-1491.45
+op=q calls=32 ms=0.438378
+op=k calls=32 ms=0.19103
+op=v calls=32 ms=0.233822
+op=attention calls=32 ms=0.51134
+op=attn_out calls=32 ms=0.37827
+op=down calls=32 ms=1.91387
+op=head calls=32 ms=18.1767
+op=ffn_fused calls=32 ms=3.72252
+op=pool_wait calls=64 ms=1.63864
+round=3 tracing=1 elapsed_ms=36.4873 checksum=-1740.02
+op=q calls=32 ms=0.419117
+op=k calls=32 ms=0.204152
+op=v calls=32 ms=0.187949
+op=attention calls=32 ms=0.472165
+op=attn_out calls=32 ms=0.390907
+op=down calls=32 ms=2.05982
+op=head calls=32 ms=19.0776
+op=ffn_fused calls=32 ms=4.08601
+op=pool_wait calls=64 ms=1.26086
+round=3 tracing=0 elapsed_ms=30.4593 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=35.0078 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=33.5533 checksum=-2485.74
+op=q calls=32 ms=0.329779
+op=k calls=32 ms=0.156368
+op=v calls=32 ms=0.161251
+op=attention calls=32 ms=0.361294
+op=attn_out calls=32 ms=0.318605
+op=down calls=32 ms=1.50323
+op=head calls=32 ms=19.1739
+op=ffn_fused calls=32 ms=3.66165
+op=pool_wait calls=64 ms=4.25897
+round=5 tracing=1 elapsed_ms=36.7268 checksum=-2734.32
+op=q calls=32 ms=0.364349
+op=k calls=32 ms=0.164401
+op=v calls=32 ms=0.18375
+op=attention calls=32 ms=0.326381
+op=attn_out calls=32 ms=0.337598
+op=down calls=32 ms=1.67498
+op=head calls=32 ms=21.5563
+op=ffn_fused calls=32 ms=3.87906
+op=pool_wait calls=64 ms=2.52241
+round=5 tracing=0 elapsed_ms=31.5787 checksum=-2982.89
+pair=0 mode=after
+floor_ns=64.3749
+round=1 tracing=1 elapsed_ms=32.7394 checksum=-745.723
+op=q calls=32 ms=0.356794
+op=k calls=32 ms=0.17618
+op=v calls=32 ms=0.176945
+op=attention calls=32 ms=0.339708
+op=attn_out calls=32 ms=0.342903
+op=down calls=32 ms=1.66948
+op=head calls=32 ms=17.225
+op=ffn_fused calls=32 ms=3.63642
+op=pool_wait calls=64 ms=2.72852
+round=1 tracing=0 elapsed_ms=32.3209 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.5337 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.0976 checksum=-1491.45
+op=q calls=32 ms=0.329251
+op=k calls=32 ms=0.167043
+op=v calls=32 ms=0.160508
+op=attention calls=32 ms=0.327041
+op=attn_out calls=32 ms=0.305123
+op=down calls=32 ms=1.46093
+op=head calls=32 ms=13.9984
+op=ffn_fused calls=32 ms=2.90745
+op=pool_wait calls=64 ms=1.69196
+round=3 tracing=1 elapsed_ms=35.0934 checksum=-1740.02
+op=q calls=32 ms=0.390338
+op=k calls=32 ms=0.199313
+op=v calls=32 ms=0.159395
+op=attention calls=32 ms=0.314602
+op=attn_out calls=32 ms=0.338911
+op=down calls=32 ms=1.52638
+op=head calls=32 ms=21.1249
+op=ffn_fused calls=32 ms=3.29635
+op=pool_wait calls=64 ms=3.39757
+round=3 tracing=0 elapsed_ms=27.8311 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.9441 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=27.2657 checksum=-2485.74
+op=q calls=32 ms=0.323912
+op=k calls=32 ms=0.190679
+op=v calls=32 ms=0.157843
+op=attention calls=32 ms=0.304779
+op=attn_out calls=32 ms=0.30116
+op=down calls=32 ms=1.52478
+op=head calls=32 ms=14.1242
+op=ffn_fused calls=32 ms=2.84466
+op=pool_wait calls=64 ms=1.83944
+round=5 tracing=1 elapsed_ms=28.5588 checksum=-2734.32
+op=q calls=32 ms=0.32961
+op=k calls=32 ms=0.152163
+op=v calls=32 ms=0.157753
+op=attention calls=32 ms=0.347933
+op=attn_out calls=32 ms=0.346697
+op=down calls=32 ms=1.50089
+op=head calls=32 ms=15.1356
+op=ffn_fused calls=32 ms=3.08104
+op=pool_wait calls=64 ms=2.52335
+round=5 tracing=0 elapsed_ms=30.0955 checksum=-2982.89
+pair=1 mode=after
+floor_ns=64.0722
+round=1 tracing=1 elapsed_ms=27.0991 checksum=-745.723
+op=q calls=32 ms=0.352889
+op=k calls=32 ms=0.150326
+op=v calls=32 ms=0.155575
+op=attention calls=32 ms=0.291802
+op=attn_out calls=32 ms=0.30177
+op=down calls=32 ms=1.50938
+op=head calls=32 ms=14.2931
+op=ffn_fused calls=32 ms=3.00707
+op=pool_wait calls=64 ms=1.91558
+round=1 tracing=0 elapsed_ms=26.4479 checksum=-994.297
+round=2 tracing=0 elapsed_ms=28.5754 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=26.4927 checksum=-1491.45
+op=q calls=32 ms=0.306236
+op=k calls=32 ms=0.153066
+op=v calls=32 ms=0.157871
+op=attention calls=32 ms=0.302395
+op=attn_out calls=32 ms=0.294373
+op=down calls=32 ms=1.42695
+op=head calls=32 ms=14.0005
+op=ffn_fused calls=32 ms=2.93135
+op=pool_wait calls=64 ms=1.86698
+round=3 tracing=1 elapsed_ms=27.2239 checksum=-1740.02
+op=q calls=32 ms=0.347358
+op=k calls=32 ms=0.153075
+op=v calls=32 ms=0.163925
+op=attention calls=32 ms=0.30154
+op=attn_out calls=32 ms=0.306038
+op=down calls=32 ms=1.47549
+op=head calls=32 ms=14.3483
+op=ffn_fused calls=32 ms=3.02742
+op=pool_wait calls=64 ms=1.61381
+round=3 tracing=0 elapsed_ms=26.3093 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=26.2017 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=26.5259 checksum=-2485.74
+op=q calls=32 ms=0.306044
+op=k calls=32 ms=0.152546
+op=v calls=32 ms=0.152767
+op=attention calls=32 ms=0.285459
+op=attn_out calls=32 ms=0.294102
+op=down calls=32 ms=1.4171
+op=head calls=32 ms=14.0385
+op=ffn_fused calls=32 ms=3.08816
+op=pool_wait calls=64 ms=1.99477
+round=5 tracing=1 elapsed_ms=27.4696 checksum=-2734.32
+op=q calls=32 ms=0.318217
+op=k calls=32 ms=0.183192
+op=v calls=32 ms=0.156539
+op=attention calls=32 ms=0.29473
+op=attn_out calls=32 ms=0.304287
+op=down calls=32 ms=1.44414
+op=head calls=32 ms=14.5154
+op=ffn_fused calls=32 ms=3.05228
+op=pool_wait calls=64 ms=1.51976
+round=5 tracing=0 elapsed_ms=26.2194 checksum=-2982.89
+pair=1 mode=before
+floor_ns=64.6567
+round=1 tracing=1 elapsed_ms=29.3914 checksum=-745.723
+op=q calls=32 ms=0.325325
+op=k calls=32 ms=0.152906
+op=v calls=32 ms=0.201603
+op=attention calls=32 ms=0.317573
+op=attn_out calls=32 ms=0.30341
+op=down calls=32 ms=1.4524
+op=head calls=32 ms=15.9891
+op=ffn_fused calls=32 ms=3.32892
+op=pool_wait calls=64 ms=3.34552
+round=1 tracing=0 elapsed_ms=28.4359 checksum=-994.297
+round=2 tracing=0 elapsed_ms=28.1134 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.7308 checksum=-1491.45
+op=q calls=32 ms=0.308062
+op=k calls=32 ms=0.146966
+op=v calls=32 ms=0.153184
+op=attention calls=32 ms=0.289009
+op=attn_out calls=32 ms=0.294931
+op=down calls=32 ms=1.48493
+op=head calls=32 ms=14.8683
+op=ffn_fused calls=32 ms=3.10838
+op=pool_wait calls=64 ms=2.52661
+round=3 tracing=1 elapsed_ms=28.4969 checksum=-1740.02
+op=q calls=32 ms=0.327151
+op=k calls=32 ms=0.152568
+op=v calls=32 ms=0.153896
+op=attention calls=32 ms=0.292151
+op=attn_out calls=32 ms=0.297728
+op=down calls=32 ms=1.4266
+op=head calls=32 ms=15.4544
+op=ffn_fused calls=32 ms=3.20441
+op=pool_wait calls=64 ms=2.45232
+round=3 tracing=0 elapsed_ms=29.6201 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.6987 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=28.7114 checksum=-2485.74
+op=q calls=32 ms=0.310794
+op=k calls=32 ms=0.147268
+op=v calls=32 ms=0.153094
+op=attention calls=32 ms=0.284277
+op=attn_out calls=32 ms=0.296111
+op=down calls=32 ms=1.4234
+op=head calls=32 ms=15.6712
+op=ffn_fused calls=32 ms=3.29046
+op=pool_wait calls=64 ms=3.47747
+round=5 tracing=1 elapsed_ms=30.6488 checksum=-2734.32
+op=q calls=32 ms=0.33216
+op=k calls=32 ms=0.155267
+op=v calls=32 ms=0.162012
+op=attention calls=32 ms=0.297959
+op=attn_out calls=32 ms=0.312249
+op=down calls=32 ms=1.4804
+op=head calls=32 ms=17.0215
+op=ffn_fused calls=32 ms=3.56052
+op=pool_wait calls=64 ms=3.89933
+round=5 tracing=0 elapsed_ms=28.3354 checksum=-2982.89
+pair=2 mode=before
+floor_ns=57.8461
+round=1 tracing=1 elapsed_ms=28.0782 checksum=-745.723
+op=q calls=32 ms=0.307484
+op=k calls=32 ms=0.147961
+op=v calls=32 ms=0.15407
+op=attention calls=32 ms=0.302801
+op=attn_out calls=32 ms=0.295222
+op=down calls=32 ms=1.55537
+op=head calls=32 ms=15.0412
+op=ffn_fused calls=32 ms=3.14755
+op=pool_wait calls=64 ms=2.66686
+round=1 tracing=0 elapsed_ms=28.3533 checksum=-994.297
+round=2 tracing=0 elapsed_ms=31.0404 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=28.6484 checksum=-1491.45
+op=q calls=32 ms=0.312259
+op=k calls=32 ms=0.166718
+op=v calls=32 ms=0.157268
+op=attention calls=32 ms=0.295223
+op=attn_out calls=32 ms=0.357637
+op=down calls=32 ms=1.49183
+op=head calls=32 ms=15.4015
+op=ffn_fused calls=32 ms=3.27759
+op=pool_wait calls=64 ms=2.70582
+round=3 tracing=1 elapsed_ms=29.5206 checksum=-1740.02
+op=q calls=32 ms=0.329853
+op=k calls=32 ms=0.152282
+op=v calls=32 ms=0.160702
+op=attention calls=32 ms=0.321198
+op=attn_out calls=32 ms=0.306019
+op=down calls=32 ms=1.50844
+op=head calls=32 ms=15.8479
+op=ffn_fused calls=32 ms=3.39697
+op=pool_wait calls=64 ms=2.89633
+round=3 tracing=0 elapsed_ms=27.7141 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.8949 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=32.0101 checksum=-2485.74
+op=q calls=32 ms=0.329834
+op=k calls=32 ms=0.152019
+op=v calls=32 ms=0.177875
+op=attention calls=32 ms=0.304376
+op=attn_out calls=32 ms=0.3046
+op=down calls=32 ms=1.50846
+op=head calls=32 ms=18.033
+op=ffn_fused calls=32 ms=3.93937
+op=pool_wait calls=64 ms=5.79152
+round=5 tracing=1 elapsed_ms=35.1091 checksum=-2734.32
+op=q calls=32 ms=0.332997
+op=k calls=32 ms=0.153967
+op=v calls=32 ms=0.173928
+op=attention calls=32 ms=0.308007
+op=attn_out calls=32 ms=0.353496
+op=down calls=32 ms=1.5029
+op=head calls=32 ms=20.3161
+op=ffn_fused calls=32 ms=4.6357
+op=pool_wait calls=64 ms=8.71096
+round=5 tracing=0 elapsed_ms=33.4719 checksum=-2982.89
+pair=2 mode=after
+floor_ns=57.0759
+round=1 tracing=1 elapsed_ms=31.9983 checksum=-745.723
+op=q calls=32 ms=0.35751
+op=k calls=32 ms=0.158938
+op=v calls=32 ms=0.162816
+op=attention calls=32 ms=0.318788
+op=attn_out calls=32 ms=0.328595
+op=down calls=32 ms=1.51397
+op=head calls=32 ms=17.822
+op=ffn_fused calls=32 ms=3.80108
+op=pool_wait calls=64 ms=5.48739
+round=1 tracing=0 elapsed_ms=28.3932 checksum=-994.297
+round=2 tracing=0 elapsed_ms=32.8415 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=37.5969 checksum=-1491.45
+op=q calls=32 ms=0.346624
+op=k calls=32 ms=0.162156
+op=v calls=32 ms=0.173277
+op=attention calls=32 ms=0.394743
+op=attn_out calls=32 ms=0.327629
+op=down calls=32 ms=1.64339
+op=head calls=32 ms=22.0597
+op=ffn_fused calls=32 ms=4.73366
+op=pool_wait calls=64 ms=9.65891
+round=3 tracing=1 elapsed_ms=36.0415 checksum=-1740.02
+op=q calls=32 ms=0.412701
+op=k calls=32 ms=0.163823
+op=v calls=32 ms=0.166983
+op=attention calls=32 ms=0.373944
+op=attn_out calls=32 ms=0.347225
+op=down calls=32 ms=1.6353
+op=head calls=32 ms=20.805
+op=ffn_fused calls=32 ms=4.1642
+op=pool_wait calls=64 ms=6.64152
+round=3 tracing=0 elapsed_ms=30.9983 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=31.7918 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=29.2922 checksum=-2485.74
+op=q calls=32 ms=0.312322
+op=k calls=32 ms=0.150618
+op=v calls=32 ms=0.155557
+op=attention calls=32 ms=0.304712
+op=attn_out calls=32 ms=0.32956
+op=down calls=32 ms=1.50723
+op=head calls=32 ms=15.8998
+op=ffn_fused calls=32 ms=3.48416
+op=pool_wait calls=64 ms=3.65173
+round=5 tracing=1 elapsed_ms=28.1077 checksum=-2734.32
+op=q calls=32 ms=0.316484
+op=k calls=32 ms=0.148323
+op=v calls=32 ms=0.153586
+op=attention calls=32 ms=0.329628
+op=attn_out calls=32 ms=0.297447
+op=down calls=32 ms=1.47542
+op=head calls=32 ms=15.2569
+op=ffn_fused calls=32 ms=3.1167
+op=pool_wait calls=64 ms=3.11003
+round=5 tracing=0 elapsed_ms=29.764 checksum=-2982.89
+pair=3 mode=after
+floor_ns=57.2513
+round=1 tracing=1 elapsed_ms=30.8598 checksum=-745.723
+op=q calls=32 ms=0.344494
+op=k calls=32 ms=0.151495
+op=v calls=32 ms=0.173045
+op=attention calls=32 ms=0.314995
+op=attn_out calls=32 ms=0.311303
+op=down calls=32 ms=1.52343
+op=head calls=32 ms=17.3841
+op=ffn_fused calls=32 ms=3.45872
+op=pool_wait calls=64 ms=5.29422
+round=1 tracing=0 elapsed_ms=29.1715 checksum=-994.297
+round=2 tracing=0 elapsed_ms=30.1794 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=31.0677 checksum=-1491.45
+op=q calls=32 ms=0.336537
+op=k calls=32 ms=0.177919
+op=v calls=32 ms=0.165175
+op=attention calls=32 ms=0.379853
+op=attn_out calls=32 ms=0.324267
+op=down calls=32 ms=1.55097
+op=head calls=32 ms=16.8816
+op=ffn_fused calls=32 ms=3.68168
+op=pool_wait calls=64 ms=3.99185
+round=3 tracing=1 elapsed_ms=29.0979 checksum=-1740.02
+op=q calls=32 ms=0.346275
+op=k calls=32 ms=0.158196
+op=v calls=32 ms=0.182276
+op=attention calls=32 ms=0.308554
+op=attn_out calls=32 ms=0.319076
+op=down calls=32 ms=1.63037
+op=head calls=32 ms=15.1623
+op=ffn_fused calls=32 ms=3.31047
+op=pool_wait calls=64 ms=1.8151
+round=3 tracing=0 elapsed_ms=29.6472 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.3467 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=28.17 checksum=-2485.74
+op=q calls=32 ms=0.356193
+op=k calls=32 ms=0.150421
+op=v calls=32 ms=0.156809
+op=attention calls=32 ms=0.309595
+op=attn_out calls=32 ms=0.303539
+op=down calls=32 ms=1.50635
+op=head calls=32 ms=15.2256
+op=ffn_fused calls=32 ms=3.07697
+op=pool_wait calls=64 ms=2.85973
+round=5 tracing=1 elapsed_ms=27.2223 checksum=-2734.32
+op=q calls=32 ms=0.352098
+op=k calls=32 ms=0.149287
+op=v calls=32 ms=0.155984
+op=attention calls=32 ms=0.324229
+op=attn_out calls=32 ms=0.320208
+op=down calls=32 ms=1.4384
+op=head calls=32 ms=14.392
+op=ffn_fused calls=32 ms=2.9576
+op=pool_wait calls=64 ms=1.95296
+round=5 tracing=0 elapsed_ms=30.022 checksum=-2982.89
+pair=3 mode=before
+floor_ns=57.6515
+round=1 tracing=1 elapsed_ms=28.6373 checksum=-745.723
+op=q calls=32 ms=0.354034
+op=k calls=32 ms=0.190225
+op=v calls=32 ms=0.206034
+op=attention calls=32 ms=0.306002
+op=attn_out calls=32 ms=0.328436
+op=down calls=32 ms=1.55607
+op=head calls=32 ms=15.1081
+op=ffn_fused calls=32 ms=3.11153
+op=pool_wait calls=64 ms=1.90699
+round=1 tracing=0 elapsed_ms=28.5538 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.6826 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=28.9343 checksum=-1491.45
+op=q calls=32 ms=0.3539
+op=k calls=32 ms=0.152589
+op=v calls=32 ms=0.17588
+op=attention calls=32 ms=0.300616
+op=attn_out calls=32 ms=0.304267
+op=down calls=32 ms=1.49815
+op=head calls=32 ms=15.4527
+op=ffn_fused calls=32 ms=3.19655
+op=pool_wait calls=64 ms=2.36973
+round=3 tracing=1 elapsed_ms=27.8798 checksum=-1740.02
+op=q calls=32 ms=0.305079
+op=k calls=32 ms=0.146627
+op=v calls=32 ms=0.171679
+op=attention calls=32 ms=0.314924
+op=attn_out calls=32 ms=0.312954
+op=down calls=32 ms=1.45618
+op=head calls=32 ms=14.805
+op=ffn_fused calls=32 ms=3.21615
+op=pool_wait calls=64 ms=2.42762
+round=3 tracing=0 elapsed_ms=27.6595 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.7745 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=28.6082 checksum=-2485.74
+op=q calls=32 ms=0.345249
+op=k calls=32 ms=0.164066
+op=v calls=32 ms=0.154326
+op=attention calls=32 ms=0.297912
+op=attn_out calls=32 ms=0.306007
+op=down calls=32 ms=1.47165
+op=head calls=32 ms=15.3486
+op=ffn_fused calls=32 ms=3.22242
+op=pool_wait calls=64 ms=2.68923
+round=5 tracing=1 elapsed_ms=29.2611 checksum=-2734.32
+op=q calls=32 ms=0.32706
+op=k calls=32 ms=0.153516
+op=v calls=32 ms=0.15891
+op=attention calls=32 ms=0.302373
+op=attn_out calls=32 ms=0.306636
+op=down calls=32 ms=1.50817
+op=head calls=32 ms=15.6688
+op=ffn_fused calls=32 ms=3.32313
+op=pool_wait calls=64 ms=2.71232
+round=5 tracing=0 elapsed_ms=29.5933 checksum=-2982.89
+pair=4 mode=before
+floor_ns=56.7227
+round=1 tracing=1 elapsed_ms=34.2204 checksum=-745.723
+op=q calls=32 ms=0.338926
+op=k calls=32 ms=0.163258
+op=v calls=32 ms=0.156748
+op=attention calls=32 ms=0.31254
+op=attn_out calls=32 ms=0.328081
+op=down calls=32 ms=1.45371
+op=head calls=32 ms=20.8754
+op=ffn_fused calls=32 ms=3.2097
+op=pool_wait calls=64 ms=4.36966
+round=1 tracing=0 elapsed_ms=27.8253 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.308 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.8497 checksum=-1491.45
+op=q calls=32 ms=0.325115
+op=k calls=32 ms=0.149435
+op=v calls=32 ms=0.154524
+op=attention calls=32 ms=0.30163
+op=attn_out calls=32 ms=0.298047
+op=down calls=32 ms=1.43753
+op=head calls=32 ms=14.7742
+op=ffn_fused calls=32 ms=3.10411
+op=pool_wait calls=64 ms=2.04341
+round=3 tracing=1 elapsed_ms=31.5783 checksum=-1740.02
+op=q calls=32 ms=0.342517
+op=k calls=32 ms=0.15668
+op=v calls=32 ms=0.176623
+op=attention calls=32 ms=0.308011
+op=attn_out calls=32 ms=0.351358
+op=down calls=32 ms=1.55807
+op=head calls=32 ms=17.2926
+op=ffn_fused calls=32 ms=3.56683
+op=pool_wait calls=64 ms=2.88867
+round=3 tracing=0 elapsed_ms=36.7459 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=40.2638 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=31.7664 checksum=-2485.74
+op=q calls=32 ms=0.37235
+op=k calls=32 ms=0.170258
+op=v calls=32 ms=0.206506
+op=attention calls=32 ms=0.336119
+op=attn_out calls=32 ms=0.342829
+op=down calls=32 ms=1.74566
+op=head calls=32 ms=16.3452
+op=ffn_fused calls=32 ms=3.67986
+op=pool_wait calls=64 ms=2.03381
+round=5 tracing=1 elapsed_ms=29.2295 checksum=-2734.32
+op=q calls=32 ms=0.402537
+op=k calls=32 ms=0.162182
+op=v calls=32 ms=0.165681
+op=attention calls=32 ms=0.322151
+op=attn_out calls=32 ms=0.333367
+op=down calls=32 ms=1.54885
+op=head calls=32 ms=15.4071
+op=ffn_fused calls=32 ms=3.16272
+op=pool_wait calls=64 ms=2.0652
+round=5 tracing=0 elapsed_ms=30.9987 checksum=-2982.89
+pair=4 mode=after
+floor_ns=59.6966
+round=1 tracing=1 elapsed_ms=29.0743 checksum=-745.723
+op=q calls=32 ms=0.351383
+op=k calls=32 ms=0.154416
+op=v calls=32 ms=0.16157
+op=attention calls=32 ms=0.305763
+op=attn_out calls=32 ms=0.36429
+op=down calls=32 ms=1.60579
+op=head calls=32 ms=15.6311
+op=ffn_fused calls=32 ms=3.31806
+op=pool_wait calls=64 ms=2.66621
+round=1 tracing=0 elapsed_ms=28.9274 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.4688 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=31.3529 checksum=-1491.45
+op=q calls=32 ms=0.404144
+op=k calls=32 ms=0.190011
+op=v calls=32 ms=0.209707
+op=attention calls=32 ms=0.367085
+op=attn_out calls=32 ms=0.332707
+op=down calls=32 ms=1.62219
+op=head calls=32 ms=16.1342
+op=ffn_fused calls=32 ms=3.72093
+op=pool_wait calls=64 ms=1.79411
+round=3 tracing=1 elapsed_ms=29.0525 checksum=-1740.02
+op=q calls=32 ms=0.370214
+op=k calls=32 ms=0.190432
+op=v calls=32 ms=0.165415
+op=attention calls=32 ms=0.358206
+op=attn_out calls=32 ms=0.324672
+op=down calls=32 ms=1.57811
+op=head calls=32 ms=14.8261
+op=ffn_fused calls=32 ms=3.49174
+op=pool_wait calls=64 ms=1.73731
+round=3 tracing=0 elapsed_ms=29.4781 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=29.4599 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=27.5152 checksum=-2485.74
+op=q calls=32 ms=0.318581
+op=k calls=32 ms=0.177459
+op=v calls=32 ms=0.157126
+op=attention calls=32 ms=0.316642
+op=attn_out calls=32 ms=0.328415
+op=down calls=32 ms=1.48572
+op=head calls=32 ms=14.1962
+op=ffn_fused calls=32 ms=3.1991
+op=pool_wait calls=64 ms=1.40627
+round=5 tracing=1 elapsed_ms=29.4999 checksum=-2734.32
+op=q calls=32 ms=0.344583
+op=k calls=32 ms=0.158828
+op=v calls=32 ms=0.164438
+op=attention calls=32 ms=0.326095
+op=attn_out calls=32 ms=0.353594
+op=down calls=32 ms=1.57995
+op=head calls=32 ms=15.368
+op=ffn_fused calls=32 ms=3.45631
+op=pool_wait calls=64 ms=1.83253
+round=5 tracing=0 elapsed_ms=28.8012 checksum=-2982.89
+pair=5 mode=after
+floor_ns=61.2461
+round=1 tracing=1 elapsed_ms=35.2184 checksum=-745.723
+op=q calls=32 ms=0.346616
+op=k calls=32 ms=0.158283
+op=v calls=32 ms=0.178878
+op=attention calls=32 ms=0.359328
+op=attn_out calls=32 ms=0.320701
+op=down calls=32 ms=1.51431
+op=head calls=32 ms=20.3495
+op=ffn_fused calls=32 ms=4.56158
+op=pool_wait calls=64 ms=8.76545
+round=1 tracing=0 elapsed_ms=33.1689 checksum=-994.297
+round=2 tracing=0 elapsed_ms=33.9335 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=31.3044 checksum=-1491.45
+op=q calls=32 ms=0.36152
+op=k calls=32 ms=0.185397
+op=v calls=32 ms=0.174408
+op=attention calls=32 ms=0.332568
+op=attn_out calls=32 ms=0.349307
+op=down calls=32 ms=1.83364
+op=head calls=32 ms=16.0547
+op=ffn_fused calls=32 ms=3.79997
+op=pool_wait calls=64 ms=2.06375
+round=3 tracing=1 elapsed_ms=27.8985 checksum=-1740.02
+op=q calls=32 ms=0.333154
+op=k calls=32 ms=0.151525
+op=v calls=32 ms=0.158864
+op=attention calls=32 ms=0.307272
+op=attn_out calls=32 ms=0.319946
+op=down calls=32 ms=1.47926
+op=head calls=32 ms=14.8396
+op=ffn_fused calls=32 ms=3.20824
+op=pool_wait calls=64 ms=2.45204
+round=3 tracing=0 elapsed_ms=27.6699 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=29.407 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=29.7939 checksum=-2485.74
+op=q calls=32 ms=0.401271
+op=k calls=32 ms=0.176966
+op=v calls=32 ms=0.172957
+op=attention calls=32 ms=0.338001
+op=attn_out calls=32 ms=0.322334
+op=down calls=32 ms=1.56271
+op=head calls=32 ms=15.9094
+op=ffn_fused calls=32 ms=3.47598
+op=pool_wait calls=64 ms=3.04074
+round=5 tracing=1 elapsed_ms=29.5256 checksum=-2734.32
+op=q calls=32 ms=0.361108
+op=k calls=32 ms=0.156467
+op=v calls=32 ms=0.162768
+op=attention calls=32 ms=0.310458
+op=attn_out calls=32 ms=0.352237
+op=down calls=32 ms=1.59968
+op=head calls=32 ms=15.8855
+op=ffn_fused calls=32 ms=3.34123
+op=pool_wait calls=64 ms=3.16468
+round=5 tracing=0 elapsed_ms=28.2844 checksum=-2982.89
+pair=5 mode=before
+floor_ns=57.0266
+round=1 tracing=1 elapsed_ms=30.2305 checksum=-745.723
+op=q calls=32 ms=0.351917
+op=k calls=32 ms=0.160539
+op=v calls=32 ms=0.166717
+op=attention calls=32 ms=0.342465
+op=attn_out calls=32 ms=0.328648
+op=down calls=32 ms=1.59399
+op=head calls=32 ms=15.6729
+op=ffn_fused calls=32 ms=3.37966
+op=pool_wait calls=64 ms=1.78786
+round=1 tracing=0 elapsed_ms=28.7874 checksum=-994.297
+round=2 tracing=0 elapsed_ms=28.7139 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=31.8929 checksum=-1491.45
+op=q calls=32 ms=0.371505
+op=k calls=32 ms=0.166971
+op=v calls=32 ms=0.173668
+op=attention calls=32 ms=0.318875
+op=attn_out calls=32 ms=0.335014
+op=down calls=32 ms=1.63638
+op=head calls=32 ms=17.5513
+op=ffn_fused calls=32 ms=3.31507
+op=pool_wait calls=64 ms=3.30219
+round=3 tracing=1 elapsed_ms=28.4589 checksum=-1740.02
+op=q calls=32 ms=0.328826
+op=k calls=32 ms=0.154193
+op=v calls=32 ms=0.161331
+op=attention calls=32 ms=0.294814
+op=attn_out calls=32 ms=0.334621
+op=down calls=32 ms=1.47631
+op=head calls=32 ms=15.2586
+op=ffn_fused calls=32 ms=3.14563
+op=pool_wait calls=64 ms=2.09604
+round=3 tracing=0 elapsed_ms=29.7615 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=31.6648 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=34.1744 checksum=-2485.74
+op=q calls=32 ms=0.372246
+op=k calls=32 ms=0.200161
+op=v calls=32 ms=0.182589
+op=attention calls=32 ms=0.376834
+op=attn_out calls=32 ms=0.388282
+op=down calls=32 ms=1.79723
+op=head calls=32 ms=18.5052
+op=ffn_fused calls=32 ms=3.83085
+op=pool_wait calls=64 ms=3.56705
+round=5 tracing=1 elapsed_ms=32.0407 checksum=-2734.32
+op=q calls=32 ms=0.395384
+op=k calls=32 ms=0.168399
+op=v calls=32 ms=0.193112
+op=attention calls=32 ms=0.417356
+op=attn_out calls=32 ms=0.337505
+op=down calls=32 ms=1.70451
+op=head calls=32 ms=16.9454
+op=ffn_fused calls=32 ms=3.82381
+op=pool_wait calls=64 ms=3.084
+round=5 tracing=0 elapsed_ms=30.4907 checksum=-2982.89
+pair=6 mode=before
+floor_ns=56.5484
+round=1 tracing=1 elapsed_ms=27.9376 checksum=-745.723
+op=q calls=32 ms=0.329898
+op=k calls=32 ms=0.149425
+op=v calls=32 ms=0.155766
+op=attention calls=32 ms=0.293155
+op=attn_out calls=32 ms=0.301547
+op=down calls=32 ms=1.49448
+op=head calls=32 ms=14.6383
+op=ffn_fused calls=32 ms=2.86698
+op=pool_wait calls=64 ms=1.74812
+round=1 tracing=0 elapsed_ms=28.8553 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.4253 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.361 checksum=-1491.45
+op=q calls=32 ms=0.301422
+op=k calls=32 ms=0.160979
+op=v calls=32 ms=0.153021
+op=attention calls=32 ms=0.28613
+op=attn_out calls=32 ms=0.297964
+op=down calls=32 ms=1.41109
+op=head calls=32 ms=14.3687
+op=ffn_fused calls=32 ms=2.80113
+op=pool_wait calls=64 ms=1.76527
+round=3 tracing=1 elapsed_ms=27.1966 checksum=-1740.02
+op=q calls=32 ms=0.29966
+op=k calls=32 ms=0.183202
+op=v calls=32 ms=0.15221
+op=attention calls=32 ms=0.287147
+op=attn_out calls=32 ms=0.310341
+op=down calls=32 ms=1.42574
+op=head calls=32 ms=14.3372
+op=ffn_fused calls=32 ms=2.75311
+op=pool_wait calls=64 ms=1.64149
+round=3 tracing=0 elapsed_ms=28.0511 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=27.195 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=27.1689 checksum=-2485.74
+op=q calls=32 ms=0.296709
+op=k calls=32 ms=0.14593
+op=v calls=32 ms=0.152281
+op=attention calls=32 ms=0.286038
+op=attn_out calls=32 ms=0.31591
+op=down calls=32 ms=1.42981
+op=head calls=32 ms=14.2598
+op=ffn_fused calls=32 ms=2.793
+op=pool_wait calls=64 ms=1.5685
+round=5 tracing=1 elapsed_ms=27.1255 checksum=-2734.32
+op=q calls=32 ms=0.314629
+op=k calls=32 ms=0.146553
+op=v calls=32 ms=0.153401
+op=attention calls=32 ms=0.300674
+op=attn_out calls=32 ms=0.295671
+op=down calls=32 ms=1.40431
+op=head calls=32 ms=14.271
+op=ffn_fused calls=32 ms=2.7201
+op=pool_wait calls=64 ms=1.59984
+round=5 tracing=0 elapsed_ms=27.3664 checksum=-2982.89
+pair=6 mode=after
+floor_ns=56.4069
+round=1 tracing=1 elapsed_ms=39.0101 checksum=-745.723
+op=q calls=32 ms=0.367643
+op=k calls=32 ms=0.168384
+op=v calls=32 ms=0.229598
+op=attention calls=32 ms=0.364834
+op=attn_out calls=32 ms=0.351146
+op=down calls=32 ms=1.75164
+op=head calls=32 ms=23.2497
+op=ffn_fused calls=32 ms=4.53481
+op=pool_wait calls=64 ms=6.76396
+round=1 tracing=0 elapsed_ms=39.6997 checksum=-994.297
+round=2 tracing=0 elapsed_ms=29.0036 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.498 checksum=-1491.45
+op=q calls=32 ms=0.327213
+op=k calls=32 ms=0.148586
+op=v calls=32 ms=0.155556
+op=attention calls=32 ms=0.296196
+op=attn_out calls=32 ms=0.298171
+op=down calls=32 ms=1.45903
+op=head calls=32 ms=14.4831
+op=ffn_fused calls=32 ms=3.23985
+op=pool_wait calls=64 ms=2.17406
+round=3 tracing=1 elapsed_ms=26.4791 checksum=-1740.02
+op=q calls=32 ms=0.308242
+op=k calls=32 ms=0.146474
+op=v calls=32 ms=0.153722
+op=attention calls=32 ms=0.309168
+op=attn_out calls=32 ms=0.294069
+op=down calls=32 ms=1.39266
+op=head calls=32 ms=13.922
+op=ffn_fused calls=32 ms=3.01451
+op=pool_wait calls=64 ms=1.92007
+round=3 tracing=0 elapsed_ms=30.0909 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=30.4164 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=30.5398 checksum=-2485.74
+op=q calls=32 ms=0.377833
+op=k calls=32 ms=0.156842
+op=v calls=32 ms=0.16994
+op=attention calls=32 ms=0.368611
+op=attn_out calls=32 ms=0.332508
+op=down calls=32 ms=1.52138
+op=head calls=32 ms=16.5163
+op=ffn_fused calls=32 ms=3.57881
+op=pool_wait calls=64 ms=3.14788
+round=5 tracing=1 elapsed_ms=28.0473 checksum=-2734.32
+op=q calls=32 ms=0.326574
+op=k calls=32 ms=0.150371
+op=v calls=32 ms=0.174173
+op=attention calls=32 ms=0.330412
+op=attn_out calls=32 ms=0.308618
+op=down calls=32 ms=1.46774
+op=head calls=32 ms=15.0367
+op=ffn_fused calls=32 ms=3.08699
+op=pool_wait calls=64 ms=2.53659
+round=5 tracing=0 elapsed_ms=29.3912 checksum=-2982.89
+pair=7 mode=after
+floor_ns=61.3629
+round=1 tracing=1 elapsed_ms=28.0946 checksum=-745.723
+op=q calls=32 ms=0.311392
+op=k calls=32 ms=0.154999
+op=v calls=32 ms=0.155213
+op=attention calls=32 ms=0.342883
+op=attn_out calls=32 ms=0.359803
+op=down calls=32 ms=1.4304
+op=head calls=32 ms=15.0258
+op=ffn_fused calls=32 ms=2.88793
+op=pool_wait calls=64 ms=2.77889
+round=1 tracing=0 elapsed_ms=29.3134 checksum=-994.297
+round=2 tracing=0 elapsed_ms=27.4733 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=28.9466 checksum=-1491.45
+op=q calls=32 ms=0.318066
+op=k calls=32 ms=0.155574
+op=v calls=32 ms=0.163754
+op=attention calls=32 ms=0.295932
+op=attn_out calls=32 ms=0.332696
+op=down calls=32 ms=1.56027
+op=head calls=32 ms=15.282
+op=ffn_fused calls=32 ms=2.97407
+op=pool_wait calls=64 ms=2.60435
+round=3 tracing=1 elapsed_ms=27.0788 checksum=-1740.02
+op=q calls=32 ms=0.345369
+op=k calls=32 ms=0.147078
+op=v calls=32 ms=0.153323
+op=attention calls=32 ms=0.296131
+op=attn_out calls=32 ms=0.300013
+op=down calls=32 ms=1.41852
+op=head calls=32 ms=14.3984
+op=ffn_fused calls=32 ms=2.76651
+op=pool_wait calls=64 ms=2.22745
+round=3 tracing=0 elapsed_ms=30.0842 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=28.6536 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=29.752 checksum=-2485.74
+op=q calls=32 ms=0.343526
+op=k calls=32 ms=0.157159
+op=v calls=32 ms=0.177985
+op=attention calls=32 ms=0.352923
+op=attn_out calls=32 ms=0.312577
+op=down calls=32 ms=1.61825
+op=head calls=32 ms=15.6954
+op=ffn_fused calls=32 ms=3.14371
+op=pool_wait calls=64 ms=1.78791
+round=5 tracing=1 elapsed_ms=31.4711 checksum=-2734.32
+op=q calls=32 ms=0.343204
+op=k calls=32 ms=0.172025
+op=v calls=32 ms=0.218624
+op=attention calls=32 ms=0.33757
+op=attn_out calls=32 ms=0.347089
+op=down calls=32 ms=1.60679
+op=head calls=32 ms=16.9964
+op=ffn_fused calls=32 ms=3.42206
+op=pool_wait calls=64 ms=4.24275
+round=5 tracing=0 elapsed_ms=29.9114 checksum=-2982.89
+pair=7 mode=before
+floor_ns=58.19
+round=1 tracing=1 elapsed_ms=28.3589 checksum=-745.723
+op=q calls=32 ms=0.331428
+op=k calls=32 ms=0.150685
+op=v calls=32 ms=0.156547
+op=attention calls=32 ms=0.304231
+op=attn_out calls=32 ms=0.305505
+op=down calls=32 ms=1.5038
+op=head calls=32 ms=14.8149
+op=ffn_fused calls=32 ms=3.27636
+op=pool_wait calls=64 ms=2.24649
+round=1 tracing=0 elapsed_ms=29.2543 checksum=-994.297
+round=2 tracing=0 elapsed_ms=28.3153 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=27.5542 checksum=-1491.45
+op=q calls=32 ms=0.310008
+op=k calls=32 ms=0.148228
+op=v calls=32 ms=0.17309
+op=attention calls=32 ms=0.291278
+op=attn_out calls=32 ms=0.29737
+op=down calls=32 ms=1.45011
+op=head calls=32 ms=14.6074
+op=ffn_fused calls=32 ms=3.07346
+op=pool_wait calls=64 ms=1.66267
+round=3 tracing=1 elapsed_ms=28.8603 checksum=-1740.02
+op=q calls=32 ms=0.332996
+op=k calls=32 ms=0.153081
+op=v calls=32 ms=0.166181
+op=attention calls=32 ms=0.305259
+op=attn_out calls=32 ms=0.314663
+op=down calls=32 ms=1.52876
+op=head calls=32 ms=15.2606
+op=ffn_fused calls=32 ms=3.32281
+op=pool_wait calls=64 ms=1.90006
+round=3 tracing=0 elapsed_ms=28.1883 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=28.0148 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=28.1799 checksum=-2485.74
+op=q calls=32 ms=0.372185
+op=k calls=32 ms=0.156017
+op=v calls=32 ms=0.162098
+op=attention calls=32 ms=0.294198
+op=attn_out calls=32 ms=0.30998
+op=down calls=32 ms=1.56312
+op=head calls=32 ms=14.7347
+op=ffn_fused calls=32 ms=3.1198
+op=pool_wait calls=64 ms=1.9094
+round=5 tracing=1 elapsed_ms=28.0168 checksum=-2734.32
+op=q calls=32 ms=0.340679
+op=k calls=32 ms=0.152942
+op=v calls=32 ms=0.172706
+op=attention calls=32 ms=0.334763
+op=attn_out calls=32 ms=0.312201
+op=down calls=32 ms=1.45937
+op=head calls=32 ms=14.7263
+op=ffn_fused calls=32 ms=3.1831
+op=pool_wait calls=64 ms=1.76693
+round=5 tracing=0 elapsed_ms=28.1202 checksum=-2982.89

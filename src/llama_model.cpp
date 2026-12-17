@@ -246,6 +246,12 @@ struct LlamaModel::Impl {
             });
             return;
         }
+        // Experimental Q8 four-token output head: partition independent inputs.
+        if(packed && n==4 && matrix.rows()>=8192 && pool && pool->size()==2) {
+            pool->run(2,[&](std::size_t a,std::size_t b){const auto start=2*a,end=2*b;
+                matrix.multiply_q8(packed+start*(matrix.cols()/32),output+start*matrix.rows(),end-start);});
+            return;
+        }
         const auto tiles=n/4+(n%4!=0);
         auto work=[&](std::size_t start,std::size_t count) {
             if(packed && matrix.supports_q8_activations()) matrix.multiply_q8(packed+start*(matrix.cols()/32),output+start*matrix.rows(),count);
@@ -490,7 +496,10 @@ struct LlamaModel::Impl {
         attn.resize(n*width);proj.resize(n*width);gate.resize(n*hidden);up.resize(n*hidden);down.resize(n*width);
         scores.resize(maxpos+1+head_dim);
         auto& flat_logits=continuous_logits;
-        flat_logits.resize(n*vocab);
+        const auto& output_head=(output?*output:*embedding);
+        const bool direct_head=n==4 && !observer && !q8_activations && output_head.type()==8 &&
+            output_head.q8_fp32_rows8_bytes()!=0 && cpu_features().avx2 && cpu_features().fma && cpu_features().f16c;
+        if(!direct_head)flat_logits.resize(n*vocab);
         std::vector<std::vector<float>> result(n,std::vector<float>(vocab));
         const float* angles=rope_for(0,maxpos+1);
         try {
@@ -533,11 +542,14 @@ struct LlamaModel::Impl {
                     // Call the matrix kernels directly: project_batch may itself
                     // dispatch to this non-reentrant pool. The caller measures the
                     // combined wall time; workers do not update Trace.
-                    if(n==4 && !q8_activations && pool && pool->size()==2 && l.gate.rows()<8192 && l.up.rows()<8192) {
+                    if(n==4 && pool && pool->size()==2 && l.gate.rows()<8192 && l.up.rows()<8192) {
                         TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size());
                         pool->run(2,[&](std::size_t a,std::size_t b){for(auto i=a;i<b;++i){
-                            if(i==0)l.gate.multiply_batch(norm.data(),gate.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
-                            else l.up.multiply_batch(norm.data(),up.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
+                            const auto& matrix=i==0?l.gate:l.up;auto* dst=i==0?gate.data():up.data();
+                            const auto* packed=fp.for_matrix(matrix);
+                            if(packed && matrix.supports_q8_activations())matrix.multiply_q8(packed,dst,n);
+                            else if(q8_activations)for(std::size_t t=0;t<n;++t)matrix.multiply(norm.data()+t*width,dst+t*matrix.rows());
+                            else matrix.multiply_batch(norm.data(),dst,n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
                         }});
                     } else {
                         {TraceScope scope(trace,TraceOp::Gate,l.gate.byte_size()*n);project_batch(l.gate,norm.data(),gate.data(),n,&fp);}
@@ -556,12 +568,20 @@ struct LlamaModel::Impl {
             observe("result_norm",std::size_t(-1),norm.data(),n*width);
             const auto& head=(output?*output:*embedding);
             auto hp=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),n,width);
-            {TraceScope scope(trace,TraceOp::Head,head.byte_size()*n);project_batch(head,norm.data(),flat_logits.data(),n,&hp);}
-            observe("result_output",std::size_t(-1),flat_logits.data(),n*vocab);
+            {TraceScope scope(trace,TraceOp::Head,head.byte_size()*n);
+             if(direct_head){
+                auto work=[&](std::size_t a,std::size_t b){const auto first=a*8,last=std::min(vocab,b*8);
+                    float* out[4]={result[0].data()+first,result[1].data()+first,result[2].data()+first,result[3].data()+first};
+                    if(!head.multiply_batch4_q8_packed_rows_scattered(norm.data(),out,first,last-first))throw std::runtime_error("packed Q8 batch unavailable");};
+                const auto groups=vocab/8+(vocab%8!=0);
+                if(pool && pool->size()>1)pool->run(groups,work);else work(0,groups);
+             }else project_batch(head,norm.data(),flat_logits.data(),n,&hp);
+            }
+            if(!direct_head)observe("result_output",std::size_t(-1),flat_logits.data(),n*vocab);
             for(std::size_t t=0;t<n;++t) {
-                const auto* source=flat_logits.data()+t*vocab;
+                const auto* source=direct_head?result[t].data():flat_logits.data()+t*vocab;
                 if(!finite_logits(source,vocab))throw std::runtime_error("non-finite logits");
-                std::memcpy(result[t].data(),source,vocab*sizeof(float));
+                if(!direct_head)std::memcpy(result[t].data(),source,vocab*sizeof(float));
             }
         } catch(...) {
             for(auto* state:seq)for(auto& cache:state->caches)if(cache.size()>state->position)cache.rewind(state->position);

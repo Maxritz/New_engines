@@ -1,0 +1,17 @@
+mode=q8-packed text_windows=4 quality_ticks=128 timing_ticks=32 values=16384000 top1=494/512 top5_ordered=385/512 top5_overlap=2512/2560 max_abs=0.364503 rms=0.050229 nll_fp32=5.37495 nll_q8=5.37479 delta_nll=-0.000168934 ppl_fp32=215.93 ppl_q8=215.894
+prep_fp32_ms=219.593 prep_candidate_ms=231.519 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=3275.94
+round=2 mode=approx ms=2809.72
+round=3 mode=approx ms=2810.58
+round=3 mode=fp32 ms=3063.3
+round=4 mode=fp32 ms=3167.31
+round=4 mode=approx ms=2719.21
+round=5 mode=approx ms=2667.42
+round=5 mode=fp32 ms=3102.58
+round=6 mode=fp32 ms=3035.23
+round=6 mode=approx ms=2620.77
+round=7 mode=approx ms=2953.39
+round=7 mode=fp32 ms=3222.67
+round=8 mode=fp32 ms=2998.54
+round=8 mode=approx ms=2754.32
+checksum=-5251.56

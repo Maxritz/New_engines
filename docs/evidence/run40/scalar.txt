@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/scalar
+    Start 6: tensor_test
+1/2 Test #6: tensor_test ......................   Passed    0.02 sec
+    Start 8: llama_model_test
+2/2 Test #8: llama_model_test .................   Passed    0.62 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   0.64 sec

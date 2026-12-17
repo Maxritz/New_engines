@@ -1,0 +1,10 @@
+captured=1024 layer=0 head=0 d=96 seed=42 plaintext_window=12000
+mode=fp16 context=256 attention_cos=1 attention_rms=1.15697e-05 same_max_key=1 fp32_bytes=196608 estimated_encoded_bytes=98304
+mode=fp16 context=512 attention_cos=1 attention_rms=9.66934e-06 same_max_key=1 fp32_bytes=393216 estimated_encoded_bytes=196608
+mode=fp16 context=1024 attention_cos=1 attention_rms=8.86262e-06 same_max_key=1 fp32_bytes=786432 estimated_encoded_bytes=393216
+mode=q8-block32 context=256 attention_cos=0.999985 attention_rms=0.000305376 same_max_key=1 fp32_bytes=196608 estimated_encoded_bytes=55296
+mode=q8-block32 context=512 attention_cos=0.999986 attention_rms=0.000327256 same_max_key=1 fp32_bytes=393216 estimated_encoded_bytes=110592
+mode=q8-block32 context=1024 attention_cos=0.99999 attention_rms=0.000257207 same_max_key=1 fp32_bytes=786432 estimated_encoded_bytes=221184
+mode=planar4-mse context=256 attention_cos=0.996526 attention_rms=0.00472391 same_max_key=1 fp32_bytes=196608 estimated_encoded_bytes=26624
+mode=planar4-mse context=512 attention_cos=0.994365 attention_rms=0.00646759 same_max_key=1 fp32_bytes=393216 estimated_encoded_bytes=53248
+mode=planar4-mse context=1024 attention_cos=0.995357 attention_rms=0.00592663 same_max_key=0 fp32_bytes=786432 estimated_encoded_bytes=106496

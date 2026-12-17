@@ -148,7 +148,7 @@ static void rows8_multiply(const Block* data,const float* x,float* y,std::size_t
 // Four token vectors against the existing eight-row FP32 Q8 layout.
 template<class Block>
 __attribute__((target("avx2,fma,f16c")))
-static void rows8_batch4(const Block* data,const float* x,float* y,std::size_t first,std::size_t count,std::size_t stride,std::size_t cols) {
+static void rows8_batch4(const Block* data,const float* x,float* const y[4],std::size_t first,std::size_t count,std::size_t cols) {
     const auto blocks=cols/32,end=first+count;
     for(std::size_t group=first/8;group<end/8+(end%8!=0);++group) {
         __m256 total[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
@@ -163,7 +163,7 @@ static void rows8_batch4(const Block* data,const float* x,float* y,std::size_t f
             for(int t=0;t<4;++t)total[t]=_mm256_fmadd_ps(dot[t],scale,total[t]);
         }
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
-        for(int t=0;t<4;++t){alignas(32) float tmp[8];_mm256_store_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t*stride+r-first]=tmp[r-group*8];}
+        for(int t=0;t<4;++t){alignas(32) float tmp[8];_mm256_store_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t][r-first]=tmp[r-group*8];}
     }
 }
 // Eight rows in SIMD lanes; four adjacent quantized columns per lane.
@@ -406,7 +406,16 @@ bool Matrix::multiply_batch4_q8_packed_rows_strided(const float* input,float* ou
     if(!input || !output)throw std::invalid_argument("null packed batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("packed batch too large");
 #ifdef ENGINE_TENSOR_X86
-    if(type()==8 && bool(rows8_) && can_f32_avx() && cpu_features().f16c){if(count)rows8_batch4(rows8_->data(),input,output,first,count,stride,cols_);return true;}
+    if(type()==8 && bool(rows8_) && can_f32_avx() && cpu_features().f16c){if(count){float* out[4]={output,output+stride,output+2*stride,output+3*stride};rows8_batch4(rows8_->data(),input,out,first,count,cols_);}return true;}
+#endif
+    return false;
+}
+bool Matrix::multiply_batch4_q8_packed_rows_scattered(const float* input,float* const output[4],std::size_t first,std::size_t count) const {
+    if(first>rows_ || count>rows_-first)throw std::out_of_range("invalid packed batch row range");
+    if(!input || !output || !output[0] || !output[1] || !output[2] || !output[3])throw std::invalid_argument("null packed batch");
+    if(cols_>std::numeric_limits<std::size_t>::max()/4)throw std::overflow_error("packed batch too large");
+#ifdef ENGINE_TENSOR_X86
+    if(type()==8 && rows8_ && can_f32_avx() && cpu_features().f16c){if(count)rows8_batch4(rows8_->data(),input,output,first,count,cols_);return true;}
 #endif
     return false;
 }

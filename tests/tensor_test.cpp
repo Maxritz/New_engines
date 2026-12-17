@@ -109,6 +109,15 @@ int main() {
                  for(std::size_t first=0;first<nr;++first)for(std::size_t count=1;count<=nr-first;++count){std::fill(val.begin(),val.end(),-999.f);
                     const bool supported=head.multiply_batch4_q8_packed_rows_strided(activ.data(),val.data()+1,first,count,stride);
                     for(int t=0;t<nt;++t)for(std::size_t j=0;j<stride;++j){if(supported && j>=1 && j<1+count){const auto want=base[t*nr+first+j-1];check(std::isfinite(val[t*stride+j]) && std::abs(val[t*stride+j]-want)<0.003f+0.0001f*std::abs(want));}else check(val[t*stride+j]==-999.f);}
+                 }
+                 for(std::size_t first=0;first<nr;++first)for(std::size_t count=0;count<=nr-first;++count){
+                    std::vector<std::vector<float>> scattered(nt,std::vector<float>(count+2,-999.f));
+                    float* ptr[nt];for(int t=0;t<nt;++t)ptr[t]=scattered[t].data()+1;
+                    const bool supported=head.multiply_batch4_q8_packed_rows_scattered(activ.data(),ptr,first,count);
+                    for(int t=0;t<nt;++t){check(scattered[t].front()==-999.f && scattered[t].back()==-999.f);
+                        for(std::size_t j=0;j<count;++j){const auto want=base[t*nr+first+j];
+                            if(supported)check(std::isfinite(ptr[t][j]) && std::abs(ptr[t][j]-want)<0.003f+0.0001f*std::abs(want));
+                            else check(ptr[t][j]==-999.f);}}
                  }}
                 std::vector<float> single_chain(nr);head.multiply(inp.data(),single_chain.data());
                 head.set_q8_rows8_four(true);
