@@ -1,4 +1,5 @@
 #include "engine/tensor.h"
+#include "engine/cpu.h"
 #include "engine/quant.h"
 #include <cstdint>
 #include <cstring>
@@ -47,8 +48,7 @@ Matrix::Matrix(gguf::TensorData data) : data_(std::move(data)) {
 }
 bool Matrix::prepare_q8_fp32_rows8() {
 #ifdef ENGINE_TENSOR_X86
-    __builtin_cpu_init();
-    if(type()!=8 || !__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma"))return false;
+    if(type()!=8 || !cpu_features().avx2 || !cpu_features().fma)return false;
     if(!rows8_.empty())return true;
     const auto groups=rows_/8+(rows_%8!=0),blocks=cols_/32;
     if(groups>std::numeric_limits<std::size_t>::max()/blocks || groups*blocks>std::numeric_limits<std::size_t>::max()/sizeof(Rows8Block))throw std::overflow_error("packed head size overflow");
@@ -64,7 +64,7 @@ bool Matrix::prepare_q8_fp32_rows8() {
 }
 bool Matrix::prepare_q8_integer_rows8() {
 #ifdef ENGINE_TENSOR_X86
-    __builtin_cpu_init();if((type()!=8 && type()!=20 && type()!=6) || !__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma") || !__builtin_cpu_supports("f16c"))return false;
+    if((type()!=8 && type()!=20 && type()!=6) || !cpu_features().avx2 || !cpu_features().fma || !cpu_features().f16c)return false;
     if(!q8_rows8_.empty())return true;
     static_assert(sizeof(IntegerRows8Block)==272,"unexpected Q8 packed block size");
     const auto groups=rows_/8+(rows_%8!=0),blocks=cols_/32;
@@ -89,64 +89,35 @@ std::size_t Matrix::q8_integer_rows8_bytes() const{return q8_rows8_.size()*sizeo
 void Matrix::clear_q8_fp32_rows8(){std::vector<Rows8Block>().swap(rows8_);}
 std::size_t Matrix::q8_fp32_rows8_bytes() const{return rows8_.size()*sizeof(Rows8Block);}
 #ifdef ENGINE_TENSOR_X86
-// Template keeps the private packed block type local to Matrix.
-template<class Block>
+// Keep reduction order and conversion policy explicit while sharing loop and
+// slicing logic. F16C is isolated in a separately targeted helper so the
+// software-conversion instantiation remains safe on AVX2 CPUs without F16C.
+__attribute__((target("avx2,f16c")))
+static __m256 rows8_scale_f16c(const std::uint16_t* scale){
+    return _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(scale)));
+}
+template<bool F16C,bool FOUR,class Block>
 __attribute__((target("avx2,fma")))
 static void rows8_multiply(const Block* data,const float* x,float* y,std::size_t first,std::size_t count,std::size_t cols) {
     const auto blocks=cols/32,end=first+count;
-    for(std::size_t group=first/8;group<end/8+(end%8!=0);++group) {
+    for(std::size_t group=first/8;group<end/8+(end%8!=0);++group){
         auto sum=_mm256_setzero_ps();
         for(std::size_t b=0;b<blocks;++b){const auto& p=data[group*blocks+b];auto dot=_mm256_setzero_ps();
-            for(int k=0;k<32;++k){const auto bytes=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k]));
-                const auto values=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes));
-                dot=_mm256_fmadd_ps(values,_mm256_set1_ps(x[b*32+k]),dot);}
-            alignas(32) float scales[8];
-            for(int i=0;i<8;++i) scales[i]=fp16_to_fp32(reinterpret_cast<const std::uint8_t*>(&p.scale[i]));
-            sum=_mm256_fmadd_ps(dot,_mm256_load_ps(scales),sum);
+            if constexpr(FOUR){__m256 d0=dot,d1=dot,d2=dot,d3=dot;
+                for(int k=0;k<32;k+=4){
+                    d0=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k])))),_mm256_set1_ps(x[b*32+k]),d0);
+                    d1=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+1])))),_mm256_set1_ps(x[b*32+k+1]),d1);
+                    d2=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+2])))),_mm256_set1_ps(x[b*32+k+2]),d2);
+                    d3=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+3])))),_mm256_set1_ps(x[b*32+k+3]),d3);
+                }dot=_mm256_add_ps(_mm256_add_ps(d0,d1),_mm256_add_ps(d2,d3));
+            }else for(int k=0;k<32;++k){const auto bytes=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k]));
+                dot=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes)),_mm256_set1_ps(x[b*32+k]),dot);}
+            __m256 scales;
+            if constexpr(F16C)scales=rows8_scale_f16c(p.scale);
+            else {alignas(32) float temp[8];for(int i=0;i<8;++i)temp[i]=fp16_to_fp32(reinterpret_cast<const std::uint8_t*>(&p.scale[i]));scales=_mm256_load_ps(temp);}
+            sum=_mm256_fmadd_ps(dot,scales,sum);
         }
         alignas(32)float tmp[8];_mm256_store_ps(tmp,sum);
-        const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
-        for(auto r=begin;r<last;++r)y[r-first]=tmp[r-group*8];
-    }
-}
-template<class Block>
-__attribute__((target("avx2,fma,f16c")))
-static void rows8_multiply_f16c(const Block* data,const float* x,float* y,std::size_t first,std::size_t count,std::size_t cols) {
-    const auto blocks=cols/32,end=first+count;
-    for(std::size_t group=first/8;group<end/8+(end%8!=0);++group) {
-        auto sum=_mm256_setzero_ps();
-        for(std::size_t b=0;b<blocks;++b){const auto& p=data[group*blocks+b];auto dot=_mm256_setzero_ps();
-            for(int k=0;k<32;++k){const auto bytes=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k]));
-                const auto values=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes));
-                dot=_mm256_fmadd_ps(values,_mm256_set1_ps(x[b*32+k]),dot);}
-            const auto half=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p.scale));
-            sum=_mm256_fmadd_ps(dot,_mm256_cvtph_ps(half),sum);
-        }
-        alignas(32)float tmp[8];_mm256_store_ps(tmp,sum);
-        const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
-        for(auto r=begin;r<last;++r)y[r-first]=tmp[r-group*8];
-    }
-}
-// Four independent dot chains hide FMA latency; reduction changes rounding.
-template<class Block>
-__attribute__((target("avx2,fma,f16c")))
-static void rows8_multiply_four(const Block* data,const float* x,float* y,std::size_t first,std::size_t count,std::size_t cols) {
-    const auto blocks=cols/32,end=first+count;
-    for(std::size_t group=first/8;group<end/8+(end%8!=0);++group) {
-        auto sum=_mm256_setzero_ps();
-        for(std::size_t b=0;b<blocks;++b) {
-            const auto& p=data[group*blocks+b];
-            __m256 d0=_mm256_setzero_ps(),d1=d0,d2=d0,d3=d0;
-            for(int k=0;k<32;k+=4) {
-                d0=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+0])))),_mm256_set1_ps(x[b*32+k]),d0);
-                d1=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+1])))),_mm256_set1_ps(x[b*32+k+1]),d1);
-                d2=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+2])))),_mm256_set1_ps(x[b*32+k+2]),d2);
-                d3=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p.weights[k+3])))),_mm256_set1_ps(x[b*32+k+3]),d3);
-            }
-            auto dot=_mm256_add_ps(_mm256_add_ps(d0,d1),_mm256_add_ps(d2,d3));
-            sum=_mm256_fmadd_ps(dot,_mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p.scale))),sum);
-        }
-        alignas(32) float tmp[8];_mm256_store_ps(tmp,sum);
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
         for(auto r=begin;r<last;++r)y[r-first]=tmp[r-group*8];
     }
@@ -214,6 +185,21 @@ static void integer_rows8(const Block* data,const Q8ActivationBlock* x,float* y,
     if(count-t)integer_rows8_tile<1>(data,x+t*blocks,y+t*rows,first,rows,cols);
 }
 #endif
+#ifdef ENGINE_TENSOR_X86
+__attribute__((target("avx2,fma")))
+static void f32_gemv(const std::uint8_t* weights,const float* input,float* output,std::size_t rows,std::size_t cols){
+    for(std::size_t r=0;r<rows;++r){__m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;std::size_t c=0;
+        for(;cols-c>=32;c+=32){__m256 w0,w1,w2,w3;const auto* p=weights+(r*cols+c)*4;
+            std::memcpy(&w0,p,32);std::memcpy(&w1,p+32,32);std::memcpy(&w2,p+64,32);std::memcpy(&w3,p+96,32);
+            s0=_mm256_fmadd_ps(w0,_mm256_loadu_ps(input+c),s0);s1=_mm256_fmadd_ps(w1,_mm256_loadu_ps(input+c+8),s1);
+            s2=_mm256_fmadd_ps(w2,_mm256_loadu_ps(input+c+16),s2);s3=_mm256_fmadd_ps(w3,_mm256_loadu_ps(input+c+24),s3);
+        }
+        s0=_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3));alignas(32) float lanes[8];_mm256_store_ps(lanes,s0);float sum=0;for(float lane:lanes)sum+=lane;
+        for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
+    }
+}
+static bool can_f32_avx(){return cpu_features().avx2 && cpu_features().fma;}
+#endif
 void Matrix::multiply(const float* input, float* output) const { multiply_rows(input,output,0,rows_); }
 void Matrix::multiply_rows_iq4_rows2(const float* input,float* output,std::size_t first,std::size_t count,bool f16c) const {
     if(type()!=20){multiply_rows(input,output,first,count,f16c);return;}
@@ -226,13 +212,16 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     if (!input || !output) throw std::invalid_argument("null matrix vector");
 #ifdef ENGINE_TENSOR_X86
     if(!rows8_.empty()){if(count){
-        static const bool f16c=[](){__builtin_cpu_init();return bool(__builtin_cpu_supports("f16c"));}();
-        if(f16c && rows8_f16c_ && rows8_four_)rows8_multiply_four(rows8_.data(),input,output,first,count,cols_);
-        else if(f16c && rows8_f16c_)rows8_multiply_f16c(rows8_.data(),input,output,first,count,cols_);
-        else rows8_multiply(rows8_.data(),input,output,first,count,cols_);
+        const bool f16c=cpu_features().f16c;
+        if(f16c && rows8_f16c_ && rows8_four_)rows8_multiply<true,true>(rows8_.data(),input,output,first,count,cols_);
+        else if(f16c && rows8_f16c_)rows8_multiply<true,false>(rows8_.data(),input,output,first,count,cols_);
+        else rows8_multiply<false,false>(rows8_.data(),input,output,first,count,cols_);
     }return;}
 #endif
     const auto* p=data_.bytes.data()+first*row_bytes_;
+#ifdef ENGINE_TENSOR_X86
+    if(type()==0 && cols_>=32 && can_f32_avx()){f32_gemv(p,input,output,count,cols_);return;}
+#endif
     if(f16c && (type()==20 || type()==12 || type()==6 || type()==7)) {
         if(!gemv_fp32_f16c(type(),p,input,output,count,cols_))throw std::runtime_error("invalid f16c GEMV");
         return;
@@ -259,6 +248,41 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
         }
     }
 }
+#ifdef ENGINE_TENSOR_X86
+// Four independent token dots reuse each loaded weight vector; no packed copy.
+// GGUF F32 is little-endian and x86 is little-endian. memcpy avoids aliasing
+// and alignment assumptions for the byte-backed weight storage.
+__attribute__((target("avx2,fma")))
+static void f32_gemm4(const std::uint8_t* weights,const float* input,float* output,std::size_t rows,std::size_t cols) {
+    for(std::size_t r=0;r<rows;++r){
+        __m256 a0=_mm256_setzero_ps(),a1=a0,a2=a0,a3=a0;std::size_t c=0;
+        for(;cols-c>=8;c+=8){__m256 w;std::memcpy(&w,weights+(r*cols+c)*4,32);
+            a0=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+c),a0);
+            a1=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+cols+c),a1);
+            a2=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+2*cols+c),a2);
+            a3=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+3*cols+c),a3);
+        }
+        alignas(32) float lanes[4][8];_mm256_store_ps(lanes[0],a0);_mm256_store_ps(lanes[1],a1);_mm256_store_ps(lanes[2],a2);_mm256_store_ps(lanes[3],a3);
+        for(std::size_t t=0;t<4;++t){float sum=0;for(float x:lanes[t])sum+=x;for(std::size_t j=c;j<cols;++j)sum+=f32(weights+(r*cols+j)*4)*input[t*cols+j];output[t*rows+r]=sum;}
+    }
+}
+#ifdef ENGINE_EXPERIMENTAL_DEQUANT_GEMM
+// Dequantize each block once per four-token tile. Activations stay FP32.
+// This is intentionally bounded to one block of temporary storage per worker.
+__attribute__((target("avx2,fma")))
+static void quant_f32_gemm4(std::uint32_t type,const std::uint8_t* weights,const float* input,float* output,std::size_t rows,std::size_t cols,std::size_t row_bytes){
+    const std::size_t block=type==8?32:256, bytes=type==8?34:210;
+    for(std::size_t r=0;r<rows;++r){__m256 acc[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<cols/block;++b){alignas(32) float decoded[256];const auto* src=weights+r*row_bytes+b*bytes;
+            if(type==8){const float scale=fp16_to_fp32(src);for(std::size_t j=0;j<32;++j)decoded[j]=scale*(src[j+2]<128?int(src[j+2]):int(src[j+2])-256);}
+            else if(!dequant_k_block(14,src,decoded))throw std::runtime_error("Q6_K dequantization failed");
+            for(std::size_t c=0;c<block;c+=8){const auto w=_mm256_load_ps(decoded+c);for(std::size_t t=0;t<4;++t)acc[t]=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+t*cols+b*block+c),acc[t]);}
+        }
+        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t){_mm256_store_ps(lanes,acc[t]);float sum=0;for(float x:lanes)sum+=x;output[t*rows+r]=sum;}
+    }
+}
+#endif // ENGINE_EXPERIMENTAL_DEQUANT_GEMM
+#endif
 void Matrix::multiply_batch(const float* input,float* output,std::size_t count,bool rows2,bool f16c) const {
     if(!input || !output) throw std::invalid_argument("null matrix batch");
     if(count>std::numeric_limits<std::size_t>::max()/cols_ || count>std::numeric_limits<std::size_t>::max()/rows_)
@@ -267,6 +291,21 @@ void Matrix::multiply_batch(const float* input,float* output,std::size_t count,b
 #ifdef ENGINE_BATCH_AUDIT
     BatchDispatchCounts* audit=(batch_audit && type()<32)?&batch_audit->by_type[type()]:nullptr;
     if(audit)++audit->calls;
+#endif
+#ifdef ENGINE_TENSOR_X86
+    if((type()==0
+#ifdef ENGINE_EXPERIMENTAL_DEQUANT_GEMM
+        || type()==8 || type()==14
+#endif
+       ) && can_f32_avx() && cols_>=8)for(;count-t>=4;t+=4){
+#ifdef ENGINE_BATCH_AUDIT
+        if(audit)audit->n4+=4;
+#endif
+        if(type()==0)f32_gemm4(data_.bytes.data(),input+t*cols_,output+t*rows_,rows_,cols_);
+#ifdef ENGINE_EXPERIMENTAL_DEQUANT_GEMM
+        else quant_f32_gemm4(type(),data_.bytes.data(),input+t*cols_,output+t*rows_,rows_,cols_,row_bytes_);
+#endif
+    }
 #endif
     if(rows2 && (type()==20 || type()==12)) for(;t+3<count;t+=4) {
 #ifdef ENGINE_BATCH_AUDIT

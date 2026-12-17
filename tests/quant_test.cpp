@@ -1,4 +1,5 @@
 #include "engine/quant.h"
+#include "engine/cpu.h"
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -248,6 +249,18 @@ int main() {
         if (!engine::cpu::dequant_32_block(7,block,out) || out[0]!=19 || out[16]!=4) return 1;
         std::fill(std::begin(block),std::end(block),0); block[1]=0x3c; block[2]=0xf0;
         if (!engine::cpu::dequant_32_block(20,block,out) || out[0]!=-127 || out[16]!=113) return 1;
+    }
+    // Exact-order multi-row Q4_K/Q8_K prototype vs the cached-scale path.
+    if(engine::cpu::cpu_features().avx2 && engine::cpu::cpu_features().fma){std::mt19937 gen(287);
+      for(std::size_t nr:{1u,2u,3u,7u,8u,9u})for(std::size_t nc:{256u,512u,768u}){
+        std::vector<std::uint8_t> w(nr*(nc/256)*144);for(auto&z:w)z=std::uint8_t(gen());
+        for(std::size_t i=0;i<nr*(nc/256);++i){auto* p=w.data()+i*144;p[0]=0;p[1]=0x38;p[2]=0;p[3]=0xb4;}
+        std::vector<engine::cpu::Q8ActivationBlock> q(nc/32);for(auto&b:q){b.scale=0.013f;b.sum=0;for(auto&v:b.values){v=std::int8_t(int(gen()%256)-128);b.sum+=v;}b.affine_sum=b.scale*b.sum;}
+        q[0].values[0]=-128;q[0].sum=0;for(auto v:q[0].values)q[0].sum+=v;
+        std::vector<float> baseline(nr),actual(nr);if(!engine::cpu::gemm_q8_activations(12,w.data(),q.data(),baseline.data(),nr,nc,1,true) || !engine::cpu::gemv_q4k_q8_rows2_experimental(w.data(),q.data(),actual.data(),nr,nc))return 1;
+        for(std::size_t r=0;r<nr;++r)if(!std::isfinite(actual[r]) || actual[r]!=baseline[r]){std::cerr<<"Q4K rows2 order mismatch rows="<<nr<<" cols="<<nc<<" row="<<r<<" ref="<<baseline[r]<<" got="<<actual[r]<<'\n';return 1;}
+      }
+      if(engine::cpu::gemv_q4k_q8_rows2_experimental(nullptr,nullptr,nullptr,1,255))return 1;
     }
     std::cout << "quantized GEMV tests passed\n";
 }

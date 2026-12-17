@@ -37,13 +37,18 @@ public:
     // Like the model itself, tracing is not thread-safe.
     void set_trace(Trace* trace);
     void set_tensor_observer(TensorObserver observer, void* user = nullptr);
+    // Diagnostic only: when enabled, prefill layer stages contain all tokens
+    // in token-major order instead of the final token. Final norm/logits stay last-token.
+    void set_observe_all_prefill_tokens(bool enabled);
+    // Copy committed, token-major KV state for a layer; diagnostics, not thread-safe.
+    void copy_kv_cache(std::size_t layer, std::vector<float>& keys, std::vector<float>& values) const;
     // Persistent CPU workers including calling thread, 1..64. Model is not thread-safe.
     void set_threads(std::size_t threads);
     std::size_t threads() const;
+    // Experimental bounded active wait; zero (default) uses sleeping workers.
+    void set_pool_spin_iterations(std::size_t iterations);
     // Opt-in eight-token tiled gate/up scheduling and SiLU during prefill.
     void set_fused_ffn(bool enabled);
-    // Experimental 2-output-row x 4-token FP32 IQ4_NL/Q4_K prefill tile.
-    void set_prefill_rows2(bool enabled);
     // Opt-in F16C scale conversion in FP32-activation GEMM8.
     void set_prefill_f16c(bool enabled);
     // Opt-in F16C scale conversion in eligible FP32 decode GEMV.

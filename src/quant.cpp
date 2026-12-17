@@ -1,4 +1,5 @@
 #include "engine/quant.h"
+#include "engine/cpu.h"
 #include <cstring>
 #include <algorithm>
 #include <cmath>
@@ -59,7 +60,7 @@ std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t co
         throw std::invalid_argument("invalid Q8 activation dimensions");
     std::vector<Q8ActivationBlock> result(count*(cols/32));
 #ifdef ENGINE_QUANT_X86
-    __builtin_cpu_init();static const bool use_avx=__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    static const bool use_avx=cpu_features().avx2 && cpu_features().fma;
     if(use_avx){pack_q8_blocks_avx(x,result.data(),result.size());return result;}
 #endif
     for(std::size_t b=0;b<result.size();++b) {
@@ -107,7 +108,7 @@ std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size
         if(!std::isfinite(inv))throw std::invalid_argument("ggml Q8 scale overflow");
         for(unsigned sub=0;sub<group/32;++sub){auto& block=out[t*(cols/32)+start/32+sub];block.scale=k_format?d:round_fp16(d);block.sum=0;
 #ifdef ENGINE_QUANT_X86
-            static const bool use_avx=[](){__builtin_cpu_init();return bool(__builtin_cpu_supports("avx2"));}();
+            static const bool use_avx=cpu_features().avx2;
             if(use_avx){ggml_pack_block_avx(p+sub*32,inv,k_format,block);block.affine_sum=block.scale*block.sum;continue;}
 #endif
             for(unsigned j=0;j<32;++j){const float v=p[sub*32+j]*inv;int q=k_format?int(std::nearbyint(v)):int(std::round(v));q=std::max(-128,std::min(127,q));block.values[j]=std::int8_t(q);block.sum+=q;}
@@ -290,8 +291,7 @@ bool gemv_iq4_nl_scalar(const std::uint8_t* a,const float* x,float* y,std::size_
 #ifdef ENGINE_QUANT_X86
 namespace {
 bool has_avx2_fma() {
-    __builtin_cpu_init();
-    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    return cpu_features().avx2 && cpu_features().fma;
 }
 __attribute__((target("avx2,fma")))
 float sum8(__m256 value) {
@@ -1054,6 +1054,28 @@ void gemm_q8_avx_tile(std::uint32_t type,const std::uint8_t* weights,const Q8Act
         for(int t=0;t<N;++t)y[t*rows+r]=sum8(sums[t])+offsets[t];
     }
 }
+// Q4_K integer decode, two output rows share each loaded activation vector.
+// Preserve each row's group traversal, eight accumulation lanes, FMA order,
+// scalar offset order and final horizontal reduction from gemm_q8_avx_tile.
+__attribute__((target("avx2,fma")))
+static void q4k_q8_rows2_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols){
+    const std::size_t xb=cols/32,rowbytes=cols/256*144;const auto mask=_mm_set1_epi8(15);const auto one=_mm256_set1_epi16(1);
+    for(std::size_t r=0;r<rows;r+=2){const std::size_t nr=std::min<std::size_t>(2,rows-r);__m256 sums[2]={_mm256_setzero_ps(),_mm256_setzero_ps()};float offsets[2]={0,0},ds[2]={0,0},ms[2]={0,0};
+        for(std::size_t b=0;b<xb;++b){const auto& v=x[b];const auto acts=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(v.values));const auto g=b%8;
+            for(std::size_t i=0;i<nr;++i){const auto* p=weights+(r+i)*rowbytes+(b/8)*144;const auto* sc=p+4;
+                if(g==0){ds[i]=fp16_to_fp32(p);ms[i]=fp16_to_fp32(p+2);}
+                const int scale=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
+                const int min=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
+                auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+16+(g/2)*32));auto hi=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+32+(g/2)*32));
+                if(g%2){lo=_mm_srli_epi16(lo,4);hi=_mm_srli_epi16(hi,4);}const auto w=_mm256_set_m128i(_mm_and_si128(hi,mask),_mm_and_si128(lo,mask));
+                const auto pairs=_mm256_maddubs_epi16(w,acts);const auto dot=_mm256_madd_epi16(pairs,one);
+                sums[i]=_mm256_fmadd_ps(_mm256_cvtepi32_ps(dot),_mm256_set1_ps(v.scale*(ds[i]*scale)),sums[i]);
+                offsets[i]+=v.scale*(-ms[i]*min)*float(v.sum);
+            }
+        }
+        for(std::size_t i=0;i<nr;++i)y[r+i]=sum8(sums[i])+offsets[i];
+    }
+}
 template<bool CacheK>
 __attribute__((target("avx2,fma")))
 void gemm_q8_avx(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
@@ -1106,6 +1128,15 @@ bool gemv_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std
 }
 }
 #endif
+bool gemv_q4k_q8_rows2_experimental(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols){
+    if(cols%256 || (rows && cols && !weights) || (cols && !x) || (rows && !y) || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) || rows*(cols/256)>std::numeric_limits<std::size_t>::max()/144)return false;
+    if(!rows)return true;
+    if(!cols){std::fill_n(y,rows,0.f);return true;}
+#ifdef ENGINE_QUANT_X86
+    if(has_avx2_fma()){q4k_q8_rows2_avx(weights,x,y,rows,cols);return true;}
+#endif
+    return false;
+}
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
     if((type!=20 && type!=12 && type!=6 && type!=7 && type!=8) || (type==12?cols%256:cols%32) ||
@@ -1236,7 +1267,7 @@ bool gemv_iq4_nl_rows2(const std::uint8_t* a,const float* x,float* y,std::size_t
 }
 bool gemv_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
 #ifdef ENGINE_QUANT_X86
-    __builtin_cpu_init();static const bool can=has_avx2_fma() && __builtin_cpu_supports("f16c");
+    static const bool can=has_avx2_fma() && cpu_features().f16c;
     if(can){switch(type){case 20:return gemv_iq4_avx_f16c(a,x,y,rows,cols);case 12:return gemv_q4_k_avx_f16c(a,x,y,rows,cols);case 6:return gemv_q5_avx_f16c<false>(a,x,y,rows,cols);case 7:return gemv_q5_avx_f16c<true>(a,x,y,rows,cols);default:break;}}
 #endif
     switch(type){case 20:return gemv_iq4_nl(a,x,y,rows,cols);case 12:return gemv_q4_k(a,x,y,rows,cols);case 6:return gemv_q5_0(a,x,y,rows,cols);case 7:return gemv_q5_1(a,x,y,rows,cols);default:return false;}
@@ -1244,8 +1275,7 @@ bool gemv_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,floa
 // Optional prefill experiment. Falls back to the standard eight-token path.
 bool gemm8_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
 #ifdef ENGINE_QUANT_X86
-    __builtin_cpu_init();
-    static const bool can=has_avx2_fma() && __builtin_cpu_supports("f16c");
+    static const bool can=has_avx2_fma() && cpu_features().f16c;
     if(can) {switch(type){case 20:return gemm8_avx_f16c<false>(a,x,y,rows,cols);case 12:return gemm8_avx_f16c<true>(a,x,y,rows,cols);case 6:return gemm8_q5_avx_f16c<false>(a,x,y,rows,cols);case 7:return gemm8_q5_avx_f16c<true>(a,x,y,rows,cols);default:return false;}}
 #endif
     switch(type){case 20:return gemm8_quant<false>(a,x,y,rows,cols);case 12:return gemm8_quant<true>(a,x,y,rows,cols);case 6:return gemm8_q5<false>(a,x,y,rows,cols);case 7:return gemm8_q5<true>(a,x,y,rows,cols);default:return false;}

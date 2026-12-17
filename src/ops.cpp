@@ -1,4 +1,5 @@
 #include "engine/ops.h"
+#include "engine/cpu.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -55,7 +56,7 @@ bool attention_strided(const float* query,const float* keys,const float* values,
     for(std::size_t t=0;t<length;++t) {
         double sum=0; const auto* key=keys+t*stride;
 #ifdef ENGINE_OPS_X86
-        static const bool avx=[](){__builtin_cpu_init();return bool(__builtin_cpu_supports("avx2"));}();
+        static const bool avx=cpu_features().avx2;
         if(avx && width>=16)sum=dot_attention_avx(query,key,width);
         else
 #endif

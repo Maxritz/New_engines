@@ -1,0 +1,70 @@
+[ 25%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 87%] Built target engine_llama
+[ 87%] Building CXX object CMakeFiles/llama_compare.dir/bench/llama_compare.cpp.o
+/home/user/New_engines/bench/llama_compare.cpp: In function ‘int main(int, char**)’:
+/home/user/New_engines/bench/llama_compare.cpp:51:43: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   51 |                 auto b=llama_batch_get_one(prefix.data(),prefix.size());if(llama_decode(ctx,b)!=0) throw std::runtime_error("reference prefill failed");
+      |                        ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/user/New_engines/bench/llama_compare.cpp:6:
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/bench/llama_compare.cpp:51:88: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   51 |                 auto b=llama_batch_get_one(prefix.data(),prefix.size());if(llama_decode(ctx,b)!=0) throw std::runtime_error("reference prefill failed");
+      |                                                                            ~~~~~~~~~~~~^~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/bench/llama_compare.cpp:53:68: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   53 |                 for(auto& id:generated) {auto d=llama_batch_get_one(&id,1);if(llama_decode(ctx,d)!=0)throw std::runtime_error("reference decode failed");}
+      |                                                 ~~~~~~~~~~~~~~~~~~~^~~~~~~
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/bench/llama_compare.cpp:53:91: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   53 |                 for(auto& id:generated) {auto d=llama_batch_get_one(&id,1);if(llama_decode(ctx,d)!=0)throw std::runtime_error("reference decode failed");}
+      |                                                                               ~~~~~~~~~~~~^~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+[100%] Linking CXX executable llama_compare
+[100%] Built target llama_compare
+[ 25%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 87%] Built target engine_llama
+[100%] Building CXX object CMakeFiles/scalar_intermediate_llama_compare.dir/tests/scalar_intermediate_llama_compare.cpp.o
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp: In lambda function:
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:58:323: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   58 |  auto run=[&](const std::string& name,std::vector<llama_token> ids,bool prefill){c.engine.clear();c.ref.clear();c.error.clear();auto logits=prefill?ours.prefill(ids):ours.decode(ids.at(0));std::vector<std::vector<float>> seq_logits;for(auto id:ids)seq_logits.push_back(sequential.decode(id));auto batch=llama_batch_get_one(ids.data(),ids.size());std::vector<int8_t> want(ids.size(),1);batch.logits=want.data();if(llama_decode(ctx,batch))throw std::runtime_error("llama decode");compare(name,logits);
+      |                                                                                                                                                                                                                                                                                                                ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:8:
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:58:426: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   58 |  auto run=[&](const std::string& name,std::vector<llama_token> ids,bool prefill){c.engine.clear();c.ref.clear();c.error.clear();auto logits=prefill?ours.prefill(ids):ours.decode(ids.at(0));std::vector<std::vector<float>> seq_logits;for(auto id:ids)seq_logits.push_back(sequential.decode(id));auto batch=llama_batch_get_one(ids.data(),ids.size());std::vector<int8_t> want(ids.size(),1);batch.logits=want.data();if(llama_decode(ctx,batch))throw std::runtime_error("llama decode");compare(name,logits);
+      |                                                                                                                                                                                                                                                                                                                                                                                                                              ~~~~~~~~~~~~^~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+[100%] Linking CXX executable scalar_intermediate_llama_compare
+[100%] Built target scalar_intermediate_llama_compare

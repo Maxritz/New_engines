@@ -5,6 +5,13 @@
 #endif
 
 namespace engine::cpu {
+const CpuFeatures& cpu_features() {
+    static const CpuFeatures features=[](){CpuFeatures f;
+#ifdef ENGINE_X86_TARGET
+        __builtin_cpu_init();f.avx2=__builtin_cpu_supports("avx2");f.fma=__builtin_cpu_supports("fma");f.f16c=__builtin_cpu_supports("f16c");
+#endif
+        return f;}();return features;
+}
 void gemv_scalar(const float* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
     for (std::size_t r = 0; r < rows; ++r) {
         float sum = 0;
@@ -34,8 +41,7 @@ static void gemv_avx2(const float* a, const float* x, float* y, std::size_t rows
     }
 }
 static bool has_avx2() {
-    __builtin_cpu_init();
-    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    return cpu_features().avx2 && cpu_features().fma;
 }
 #endif
 Gemv gemv() {

@@ -1,5 +1,6 @@
 #include "engine/tensor.h"
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -32,6 +33,24 @@ int main() {
         float partial[1]={};m.multiply_rows(x,partial,1,1);check(std::abs(partial[0]-y[1])<1e-6f);
         bool range_bad=false;try {m.multiply_rows(x,partial,2,1);}catch(const std::out_of_range&){range_bad=true;}check(range_bad);
         bool bad=false; try { m.row(2,row); } catch(const std::out_of_range&) { bad=true; } check(bad);
+        // F32 batch vs independent double reference across row/column/token tails.
+        { std::mt19937 gen(701);
+          for(std::size_t nr:{1u,3u,8u,17u})for(std::size_t nc:{1u,7u,8u,9u,31u,32u,33u,97u,288u})for(std::size_t nt:{1u,2u,3u,4u,5u,7u,8u,9u,17u}){
+            Bytes bytes;std::vector<float>w(nr*nc),x(nt*nc),out(nt*nr);
+            for(auto& v:w){v=float(int(gen()%2001)-1000)/173.f;std::uint32_t bits;std::memcpy(&bits,&v,4);put(bytes,bits,4);}
+            for(auto&v:x)v=float(int(gen()%2001)-1000)/197.f;
+            engine::cpu::Matrix a(make(0,nc,nr,std::move(bytes)));a.multiply_batch(x.data(),out.data(),nt);
+            for(std::size_t t=0;t<nt;++t)for(std::size_t r=0;r<nr;++r){double want=0;for(std::size_t c=0;c<nc;++c)want+=double(w[r*nc+c])*x[t*nc+c];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.002+0.00002*std::abs(want));}
+          }
+        }
+        // Q8_0/Q6_K batch paths including token/row tails, against independent
+        // double accumulation over separately decoded weights.
+        { std::mt19937 gen(501);for(int type:{8,14})for(std::size_t nr:{1u,3u,9u})for(int nt:{1,3,4,5,8,9}){
+            const std::size_t nc=type==8?96:512, block=type==8?32:256,bs=type==8?34:210;Bytes bytes(nr*(nc/block)*bs);
+            for(std::size_t b=0;b<nr*(nc/block);++b){auto* p=bytes.data()+b*bs;for(std::size_t j=0;j<bs;++j)p[j]=std::uint8_t(gen());if(type==8){p[0]=0;p[1]=0x38;}else{p[208]=0;p[209]=0x38;}}
+            engine::cpu::Matrix a(make(type,nc,nr,std::move(bytes)));std::vector<float>x(nt*nc),out(nt*nr),w(nc);for(auto&v:x)v=float(int(gen()%2001)-1000)/800.f;a.multiply_batch(x.data(),out.data(),nt);
+            for(std::size_t r=0;r<nr;++r){a.row(r,w.data());for(int t=0;t<nt;++t){double want=0;for(std::size_t j=0;j<nc;++j)want+=double(w[j])*x[t*nc+j];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.05+0.00004*std::abs(want));}}
+        }}
         // Packed Q8_0 head: arbitrary row slices, padded tails and negative weights/scales.
         std::mt19937 rng(7);
         for(std::size_t nr:{std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(17)}) {

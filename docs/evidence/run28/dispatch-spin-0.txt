@@ -1,0 +1,3 @@
+threads=1 spin=0 no_op_dispatch_us=0.007945 samples_us=0.007945,0.007998,0.008006,0.019499,0.007758,0.007709,0.0078495,0.007977,0.0077345, calls_per_worker=18100
+threads=2 spin=0 no_op_dispatch_us=53.1702 samples_us=52.0382,57.3036,52.4194,52.998,54.3682,38.0432,62.0603,53.1702,60.0398, calls_per_worker=18100
+threads=4 spin=0 no_op_dispatch_us=64.1654 samples_us=61.9505,66.1211,65.6949,71.8532,50.9121,63.0382,60.6456,65.2091,64.1654, calls_per_worker=18100
