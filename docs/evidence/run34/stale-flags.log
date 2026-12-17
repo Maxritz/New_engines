@@ -1,0 +1,3 @@
+--pool-spin exit=2
+--decode-f16c exit=2
+--decode-iq4-rows2 exit=2

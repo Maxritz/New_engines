@@ -8,7 +8,7 @@ struct Trace;
 // Fixed worker set; caller participates. One submitting thread, no nested runs.
 class ThreadPool {
 public:
-    explicit ThreadPool(std::size_t threads,std::size_t spin_iterations=0);
+    explicit ThreadPool(std::size_t threads);
     ~ThreadPool();
     ThreadPool(const ThreadPool&)=delete;
     ThreadPool& operator=(const ThreadPool&)=delete;

@@ -517,42 +517,6 @@ bool gemv_iq4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows
     }
     return true;
 }
-// Two weight rows share each input-vector load, retaining per-row accumulation order.
-__attribute__((target("avx2,fma")))
-bool gemv_iq4_rows2_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
-    constexpr std::size_t bytes=18;const auto max=std::numeric_limits<std::size_t>::max();
-    if(cols%32 || (cols/32 && rows>max/(cols/32)) || rows*(cols/32)>max/bytes)return false;
-    const auto blocks=cols/32;
-    const auto table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
-    const auto mask=_mm_set1_epi8(15);
-    std::size_t r=0;
-    for(;r+1<rows;r+=2){
-        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,t0=s0,t1=s0,t2=s0,t3=s0;
-        for(std::size_t b=0;b<blocks;++b){
-            const auto* p=a+(r*blocks+b)*bytes;const auto* q=p+blocks*bytes;
-            const auto pr=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
-            const auto qr=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q+2));
-            const auto pl=_mm_shuffle_epi8(table,_mm_and_si128(pr,mask));
-            const auto ph=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(pr,4),mask));
-            const auto ql=_mm_shuffle_epi8(table,_mm_and_si128(qr,mask));
-            const auto qh=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(qr,4),mask));
-            const auto ps=_mm256_set1_ps(fp16_to_fp32(p)),qs=_mm256_set1_ps(fp16_to_fp32(q));
-            const auto x0=_mm256_loadu_ps(x+b*32),x1=_mm256_loadu_ps(x+b*32+8),x2=_mm256_loadu_ps(x+b*32+16),x3=_mm256_loadu_ps(x+b*32+24);
-#define ENGINE_IQ4_ROWS2_ACC(S,T,P,Q,X) \
-            S=_mm256_fmadd_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(P)),ps),X,S); \
-            T=_mm256_fmadd_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(Q)),qs),X,T)
-            ENGINE_IQ4_ROWS2_ACC(s0,t0,pl,ql,x0);
-            ENGINE_IQ4_ROWS2_ACC(s1,t1,_mm_srli_si128(pl,8),_mm_srli_si128(ql,8),x1);
-            ENGINE_IQ4_ROWS2_ACC(s2,t2,ph,qh,x2);
-            ENGINE_IQ4_ROWS2_ACC(s3,t3,_mm_srli_si128(ph,8),_mm_srli_si128(qh,8),x3);
-#undef ENGINE_IQ4_ROWS2_ACC
-        }
-        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
-        y[r+1]=sum8(_mm256_add_ps(_mm256_add_ps(t0,t1),_mm256_add_ps(t2,t3)));
-    }
-    if(r<rows)return gemv_iq4_avx(a+r*blocks*bytes,x,y+r,1,cols);
-    return true;
-}
 // Decode each IQ4 block once for a pair of independent input vectors.
 __attribute__((target("avx2,fma")))
 bool gemv2_iq4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
@@ -939,63 +903,6 @@ bool gemv_iq4_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t
     return true;
 }
 
-// Experimental 2-output-row x 4-token AVX2 tile. Weight blocks are decoded
-// once per row and reused for all four token vectors; activations are loaded
-// once per group and reused across the two rows. Kept separate from defaults.
-template<bool K>
-__attribute__((target("avx2,fma")))
-static bool gemm4_rows2_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
-    constexpr std::size_t block=K?256:32, bytes=K?144:18;
-    const auto blocks=cols/block;
-    const auto mask=_mm_set1_epi8(15);
-    const auto lut=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
-    for(std::size_t r=0;r<rows;r+=2) {
-        const auto nr=std::min<std::size_t>(2,rows-r);
-        __m256 sums[2][4];for(int i=0;i<2;++i)for(int t=0;t<4;++t)sums[i][t]=_mm256_setzero_ps();
-        for(std::size_t b=0;b<blocks;++b) {
-            const auto* p0=a+(r*blocks+b)*bytes;
-            const auto* p1=nr==2?p0+blocks*bytes:p0;
-            const auto groups=block/32;
-            for(std::size_t group=0;group<groups;++group) {
-                __m128i lo[2],hi[2]; __m256 scale[2],offset[2];
-                const std::uint8_t* p[2]={p0,p1};
-                for(int i=0;i<2;++i) {
-                    if constexpr(K) {
-                        const auto* sc=p[i]+4; const auto* q=p[i]+16+(group/2)*32;
-                        int sca=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
-                        int mn=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
-                        scale[i]=_mm256_set1_ps(fp16_to_fp32(p[i])*sca);
-                        offset[i]=_mm256_set1_ps(fp16_to_fp32(p[i]+2)*mn);
-                        lo[i]=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q));
-                        hi[i]=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q+16));
-                        if(group%2){lo[i]=_mm_srli_epi16(lo[i],4);hi[i]=_mm_srli_epi16(hi[i],4);}
-                        lo[i]=_mm_and_si128(lo[i],mask);hi[i]=_mm_and_si128(hi[i],mask);
-                    } else {
-                        const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p[i]+2));
-                        lo[i]=_mm_shuffle_epi8(lut,_mm_and_si128(raw,mask));
-                        hi[i]=_mm_shuffle_epi8(lut,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
-                        scale[i]=_mm256_set1_ps(fp16_to_fp32(p[i])); offset[i]=_mm256_setzero_ps();
-                    }
-                }
-                for(int g=0;g<4;++g) {
-                    __m256 w[2];
-                    for(int i=0;i<2;++i) {
-                        auto v=g<2?lo[i]:hi[i]; if(g%2)v=_mm_srli_si128(v,8);
-                        auto q=K?_mm256_cvtepu8_epi32(v):_mm256_cvtepi8_epi32(v);
-                        w[i]=_mm256_sub_ps(_mm256_mul_ps(scale[i],_mm256_cvtepi32_ps(q)),offset[i]);
-                    }
-                    const auto* v=x+b*block+group*32+g*8;
-                    for(int t=0;t<4;++t) {auto xv=_mm256_loadu_ps(v+t*cols);
-                        sums[0][t]=_mm256_fmadd_ps(w[0],xv,sums[0][t]);
-                        if(nr==2)sums[1][t]=_mm256_fmadd_ps(w[1],xv,sums[1][t]);
-                    }
-                }
-            }
-        }
-        for(std::size_t i=0;i<nr;++i)for(int t=0;t<4;++t)y[t*rows+r+i]=sum8(sums[i][t]);
-    }
-    return true;
-}
 // Input activations exclude -128: the adjacent-pair dot cannot saturate i16.
 __attribute__((target("avx2,fma"),always_inline))
 inline __m256i dot_q8_lanes(__m256i weights,const std::int8_t* input) {
@@ -1054,28 +961,6 @@ void gemm_q8_avx_tile(std::uint32_t type,const std::uint8_t* weights,const Q8Act
         for(int t=0;t<N;++t)y[t*rows+r]=sum8(sums[t])+offsets[t];
     }
 }
-// Q4_K integer decode, two output rows share each loaded activation vector.
-// Preserve each row's group traversal, eight accumulation lanes, FMA order,
-// scalar offset order and final horizontal reduction from gemm_q8_avx_tile.
-__attribute__((target("avx2,fma")))
-static void q4k_q8_rows2_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols){
-    const std::size_t xb=cols/32,rowbytes=cols/256*144;const auto mask=_mm_set1_epi8(15);const auto one=_mm256_set1_epi16(1);
-    for(std::size_t r=0;r<rows;r+=2){const std::size_t nr=std::min<std::size_t>(2,rows-r);__m256 sums[2]={_mm256_setzero_ps(),_mm256_setzero_ps()};float offsets[2]={0,0},ds[2]={0,0},ms[2]={0,0};
-        for(std::size_t b=0;b<xb;++b){const auto& v=x[b];const auto acts=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(v.values));const auto g=b%8;
-            for(std::size_t i=0;i<nr;++i){const auto* p=weights+(r+i)*rowbytes+(b/8)*144;const auto* sc=p+4;
-                if(g==0){ds[i]=fp16_to_fp32(p);ms[i]=fp16_to_fp32(p+2);}
-                const int scale=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
-                const int min=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
-                auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+16+(g/2)*32));auto hi=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+32+(g/2)*32));
-                if(g%2){lo=_mm_srli_epi16(lo,4);hi=_mm_srli_epi16(hi,4);}const auto w=_mm256_set_m128i(_mm_and_si128(hi,mask),_mm_and_si128(lo,mask));
-                const auto pairs=_mm256_maddubs_epi16(w,acts);const auto dot=_mm256_madd_epi16(pairs,one);
-                sums[i]=_mm256_fmadd_ps(_mm256_cvtepi32_ps(dot),_mm256_set1_ps(v.scale*(ds[i]*scale)),sums[i]);
-                offsets[i]+=v.scale*(-ms[i]*min)*float(v.sum);
-            }
-        }
-        for(std::size_t i=0;i<nr;++i)y[r+i]=sum8(sums[i])+offsets[i];
-    }
-}
 template<bool CacheK>
 __attribute__((target("avx2,fma")))
 void gemm_q8_avx(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
@@ -1128,15 +1013,6 @@ bool gemv_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std
 }
 }
 #endif
-bool gemv_q4k_q8_rows2_experimental(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols){
-    if(cols%256 || (rows && cols && !weights) || (cols && !x) || (rows && !y) || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) || rows*(cols/256)>std::numeric_limits<std::size_t>::max()/144)return false;
-    if(!rows)return true;
-    if(!cols){std::fill_n(y,rows,0.f);return true;}
-#ifdef ENGINE_QUANT_X86
-    if(has_avx2_fma()){q4k_q8_rows2_avx(weights,x,y,rows,cols);return true;}
-#endif
-    return false;
-}
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
     if((type!=20 && type!=12 && type!=6 && type!=7 && type!=8) || (type==12?cols%256:cols%32) ||
@@ -1259,12 +1135,6 @@ bool gemm8_quant(const std::uint8_t* a,const float* x,float* y,std::size_t rows,
     return true;
 }
 // Optional GEMV experiment with F16C block scales; regular runtime fallbacks.
-bool gemv_iq4_nl_rows2(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
-#ifdef ENGINE_QUANT_X86
-    if(has_avx2_fma())return gemv_iq4_rows2_avx(a,x,y,rows,cols);
-#endif
-    return gemv_iq4_nl(a,x,y,rows,cols);
-}
 bool gemv_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
 #ifdef ENGINE_QUANT_X86
     static const bool can=has_avx2_fma() && cpu_features().f16c;
@@ -1279,19 +1149,6 @@ bool gemm8_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,flo
     if(can) {switch(type){case 20:return gemm8_avx_f16c<false>(a,x,y,rows,cols);case 12:return gemm8_avx_f16c<true>(a,x,y,rows,cols);case 6:return gemm8_q5_avx_f16c<false>(a,x,y,rows,cols);case 7:return gemm8_q5_avx_f16c<true>(a,x,y,rows,cols);default:return false;}}
 #endif
     switch(type){case 20:return gemm8_quant<false>(a,x,y,rows,cols);case 12:return gemm8_quant<true>(a,x,y,rows,cols);case 6:return gemm8_q5<false>(a,x,y,rows,cols);case 7:return gemm8_q5<true>(a,x,y,rows,cols);default:return false;}
-}
-bool gemm4_fp32_rows2(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
-    const std::size_t block=type==20?32:type==12?256:0,bytes=type==20?18:144;
-    const auto max=std::numeric_limits<std::size_t>::max();
-    if(!block || cols%block || rows>max/4 || cols>max/4 || (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes || (rows && cols && (!a || !x || !y)))return false;
-    if(!rows)return true;
-    if(!cols){if(!y)return false;std::fill_n(y,rows*4,0.f);return true;}
-#ifdef ENGINE_QUANT_X86
-    if(has_avx2_fma())return type==20?gemm4_rows2_avx<false>(a,x,y,rows,cols):gemm4_rows2_avx<true>(a,x,y,rows,cols);
-#endif
-    auto fn=type==20?gemv_iq4_nl_scalar:gemv_q4_k_scalar;
-    for(std::size_t t=0;t<4;++t)if(!fn(a,x+t*cols,y+t*rows,rows,cols))return false;
-    return true;
 }
 bool gemm8_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm8_quant<false>(a,x,y,rows,cols); }
 bool gemm8_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm8_quant<true>(a,x,y,rows,cols); }

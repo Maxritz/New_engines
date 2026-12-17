@@ -109,18 +109,13 @@ int main() {
                     const bool supported=head.multiply_batch4_q8_packed_rows_strided(activ.data(),val.data()+1,first,count,stride);
                     for(int t=0;t<nt;++t)for(std::size_t j=0;j<stride;++j){if(supported && j>=1 && j<1+count){const auto want=base[t*nr+first+j-1];check(std::isfinite(val[t*stride+j]) && std::abs(val[t*stride+j]-want)<0.003f+0.0001f*std::abs(want));}else check(val[t*stride+j]==-999.f);}
                  }}
-                std::vector<float> without_f16c(nr);
-                head.set_q8_rows8_f16c(false); head.multiply(inp.data(),without_f16c.data());
-                head.set_q8_rows8_f16c(true); head.multiply(inp.data(),got.data());
-                for(std::size_t r=0;r<nr;++r)check(got[r]==without_f16c[r]);
+                std::vector<float> single_chain(nr);head.multiply(inp.data(),single_chain.data());
                 head.set_q8_rows8_four(true);
                 for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){
                     head.multiply_rows(inp.data(),got.data(),first,n);
-                    for(std::size_t j=0;j<n;++j)check(std::abs(without_f16c[first+j]-got[j])<0.002f+std::abs(without_f16c[first+j])*0.0001f);
+                    for(std::size_t j=0;j<n;++j)check(std::abs(single_chain[first+j]-got[j])<0.002f+std::abs(single_chain[first+j])*0.0001f);
                 }
-                head.set_q8_rows8_f16c(false);head.multiply(inp.data(),got.data());
-                for(std::size_t r=0;r<nr;++r)check(got[r]==without_f16c[r]);
-                head.set_q8_rows8_four(false);head.set_q8_rows8_f16c(true);
+                head.set_q8_rows8_four(false);
                 head.clear_q8_fp32_rows8();check(head.q8_fp32_rows8_bytes()==0);head.multiply(inp.data(),got.data());
                 for(std::size_t r=0;r<nr;++r)check(got[r]==baseline[r]);
             }

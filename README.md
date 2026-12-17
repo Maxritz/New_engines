@@ -236,9 +236,7 @@ still-pending FP32 GEMM and ggml-compatible Q8 experiments.
 ### RUN-013: row×token GEMM and ggml Q8 research
 
 The former model-level `set_prefill_rows2` option was removed after its
-substantial regression versus GEMM8. `rows2_prefill_bench` retains the
-actual-weight kernel comparison for research; it no longer switches the model
-path. The optional
+substantial regression versus GEMM8; its unused research kernel was removed in RUN-033. The optional
 `ggml_q8_format_compare` benchmark requires an independently built reference
 library: configure with `-DGGML_REF_LIBDIR=/path/to/llama-build/bin`. It uses
 reference Q8_0/Q8_K quantizers and generic dots, adapts blocks to our existing
@@ -261,11 +259,10 @@ architecture/split-model limitations.
 `--no-flash` to force it off. This is reference attention only; this engine's
 CPU tiled attention is not GPU FA2. The opt-in packed Q8 head now converts
 its FP16 scales with F16C when supported and falls back otherwise;
-`head_f16c_compare` alternates conversion policies for measurement. Two-model
+Runtime CPU detection selects the safe fallback automatically. Historical two-model
 samples and precision/host caveats are in Sherlock RUN-015.
 
-Experimental projection-scale F16C toggles (`set_prefill_f16c`,
-`set_decode_f16c`) default off; they require AVX2/FMA/F16C and fall back to
+Experimental prefill projection-scale F16C (`set_prefill_f16c`) defaults off; it requires AVX2/FMA/F16C and falls back to
 existing kernels. Initial noisy measurements did not show a reliable combined
 prefill/decode improvement. See `.opencode/sherlock-analysis.md` RUN-016 for
 workloads, correctness scope, and remaining limitations.
@@ -278,11 +275,6 @@ The optional packed Q8_0 head supports `set_packed_head_four(true)`, an
 experimental F16C four-chain FP32 dot reduction. It changes rounding and falls
 back when F16C is unavailable or disabled. Initial local model benchmarks and
 parity checks are in RUN-018; the packed-head memory copy is still required.
-
-`set_decode_iq4_rows2(true)` is an opt-in FP32 IQ4_NL gate/up decode
-experiment with scalar/type fallbacks. It reuses input loads across two weight
-rows; model-level gains were inconclusive and it does not affect prefill.
-See RUN-019 for reference comparisons and limitations.
 
 Experimental `set_ggml_q8_activations(true)` routes supported weight types
 through in-engine ggml-style Q8_0, Q8_1 and Q8_K activations; unsupported
@@ -319,3 +311,7 @@ Current progress and unresolved limitations: [RUN-027](docs/SHERLOCK_RUN27_FP32_
 See [RUN-028](docs/SHERLOCK_RUN28_INFRASTRUCTURE.md) for scratch/RoPE reuse, dispatch measurements and open limitations.
 
 For four-token continuous batches, the opt-in `LlamaModel::set_packed_q8_head(true)` can accelerate a Q8 output head on supported CPUs, at the cost of extra memory and a one-time packing step. It is not enabled by default. The end-to-end measurements, precision caveats, and validation are in [RUN-032](docs/SHERLOCK_RUN32_BATCH_HEAD.md).
+
+RUN-033 removes the model-level `set_decode_iq4_rows2` and `set_decode_f16c` switches (an API change), and schedules eligible four-sequence continuous FFN gate/up projections concurrently. See the [flag audit and measurements](docs/SHERLOCK_RUN33_FLAG_AUDIT.md); the remaining experimental controls have not yet all been pruned.
+
+RUN-034 audits the remaining public switches and removes the pool-spin and packed-head F16C override controls (an API change). KV caches now grow on demand up to their configured context instead of allocating it all at admission; allocation failures may therefore occur during decoding, and reset retains allocated storage. See the [audit, external-project assessment and measurements](docs/SHERLOCK_RUN34_PRUNING_KV.md).

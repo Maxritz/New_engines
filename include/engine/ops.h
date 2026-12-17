@@ -32,7 +32,8 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
                             double* scratch,std::size_t queries,std::size_t prefix,
                             std::size_t width,std::size_t q_stride,std::size_t kv_stride);
 
-// Single sequence/layer/head. Storage is contiguous token-major FP32.
+// Single sequence/layer/head. Storage is contiguous token-major FP32 and grows
+// on demand up to capacity; pointers may change after any append.
 class KVCache {
 public:
     KVCache(std::size_t width, std::size_t capacity);
