@@ -32,16 +32,12 @@ public:
     bool prepare_q8_integer_rows8();
     void clear_q8_integer_rows8();
     std::size_t q8_integer_rows8_bytes() const;
-    // Permit F16C scale conversion in the optional packed layout.
-    void set_q8_rows8_f16c(bool enabled) { rows8_f16c_=enabled; }
     // Experimental independent accumulation chains for packed F16C head.
     void set_q8_rows8_four(bool enabled) { rows8_four_=enabled; }
     // Buffers must be exactly cols() and rows(), respectively, and nonoverlapping.
     void multiply(const float* input, float* output) const;
     // Output contains exactly count rows starting at first; input/output do not overlap.
     void multiply_rows(const float* input, float* output, std::size_t first, std::size_t count, bool f16c=false) const;
-    // Experimental IQ4 two-row GEMV, regular fallback on other types.
-    void multiply_rows_iq4_rows2(const float*,float*,std::size_t first,std::size_t count,bool f16c=false) const;
     // Batch-major contiguous vectors; input/output must not overlap.
     void multiply_batch(const float* input, float* output, std::size_t count, BatchConversion conversion=BatchConversion::Default) const;
     // Same layout, but only [first_row, first_row+row_count) per input.
@@ -69,7 +65,6 @@ private:
     std::vector<Rows8Block> rows8_;
     std::vector<IntegerRows8Block> q8_rows8_;
     bool q4k_scale_cache_=false;
-    bool rows8_f16c_=true;
     bool rows8_four_=false;
     std::size_t rows_, cols_, row_bytes_;
 };

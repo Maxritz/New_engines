@@ -2,6 +2,7 @@
 #include "engine/cpu.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 #if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
@@ -126,10 +127,24 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
 KVCache::KVCache(std::size_t width, std::size_t capacity) : width_(width), capacity_(capacity) {
     if (!width || !capacity || width > std::numeric_limits<std::size_t>::max() / capacity)
         throw std::invalid_argument("invalid KV cache dimensions");
-    keys_.resize(width * capacity); values_.resize(width * capacity);
+    // Backing storage grows with use; logical capacity remains fixed.
 }
 bool KVCache::append(const float* key, const float* value) {
     if (length_ == capacity_ || !key || !value) return false;
+    const auto needed=(length_+1)*width_;
+    std::vector<float> key_copy,value_copy;
+    if(needed>keys_.size() || needed>values_.size()) {
+        // Inputs may refer to existing cache entries, whose addresses can move.
+        const auto in=[&](const float* p,const std::vector<float>& v){
+            if(v.empty())return false;std::less<const float*> less;
+            return !less(p,v.data()) && less(p,v.data()+v.size());
+        };
+        if(in(key,keys_) || in(key,values_)){key_copy.assign(key,key+width_);key=key_copy.data();}
+        if(in(value,keys_) || in(value,values_)){value_copy.assign(value,value+width_);value=value_copy.data();}
+        const auto allocated=std::min(keys_.size(),values_.size())/width_;
+        const auto next=allocated==0?std::min<std::size_t>(8,capacity_):allocated+std::min(allocated,capacity_-allocated);
+        keys_.resize(next*width_);values_.resize(next*width_);
+    }
     std::copy_n(key, width_, keys_.data() + length_ * width_);
     std::copy_n(value, width_, values_.data() + length_ * width_);
     ++length_; return true;

@@ -18,10 +18,8 @@ int main(){using namespace engine::cpu;std::mt19937 rng(13624);
   if(!gemv(weights,x.data(),a.data(),rows,cols)||!gemv_fp32_f16c(type,weights,x.data(),b.data(),rows,cols))return 1;
   for(std::size_t i=0;i<rows;++i)if(a[i]!=b[i]){std::cerr<<"gemv mismatch type="<<type<<" cols="<<cols<<'\n';return 1;}
   if(type==12){for(std::size_t n:{1u,2u,3u,4u,7u,8u}){auto q=pack_ggml_q8_activations(x.data(),n,cols,true);if(!gemm_q8_activations(type,weights,q.data(),a.data(),rows,cols,n,false)||!gemm_q8_activations(type,weights,q.data(),b.data(),rows,cols,n,true))return 1;for(std::size_t i=0;i<n*rows;++i)if(a[i]!=b[i])return 1;}}
-  if(type==20){if(!gemv_iq4_nl_rows2(weights,x.data(),b.data(),rows,cols))return 1;for(std::size_t i=0;i<rows;++i)if(a[i]!=b[i])return 1;}
 
  }
- if(gemv_iq4_nl_rows2(nullptr,nullptr,nullptr,3,33))return 1;
  if(gemm8_fp32_f16c(999,nullptr,nullptr,nullptr,0,0)||gemv_fp32_f16c(999,nullptr,nullptr,nullptr,0,0))return 1;
  std::cout<<"F16C scale conversion kernel comparisons passed\n";
 }

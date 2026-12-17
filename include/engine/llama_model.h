@@ -37,8 +37,9 @@ public:
     // returns an empty vector while still committing the chunk's KV state.
     std::vector<float> prefill(const std::vector<std::int32_t>& tokens,bool want_logits);
     // Continuous batch lifecycle. The caller owns scheduling and may add/remove
-    // sequences between calls. Each sequence reserves a full context-sized KV
-    // cache, separate from the default prefill/decode sequence and other IDs.
+    // sequences between calls. Each sequence has a full context-sized KV
+    // cache limit, separate from the default prefill/decode sequence and other IDs.
+    // KV backing memory grows on demand up to the configured context limit.
     // All IDs in a batch must be distinct; one token per sequence per call.
     // On any failure all positions and committed KV lengths remain unchanged.
     // Returns logits per input in the same order. Empty batches are rejected.
@@ -64,16 +65,10 @@ public:
     // Persistent CPU workers including calling thread, 1..64. Model is not thread-safe.
     void set_threads(std::size_t threads);
     std::size_t threads() const;
-    // Experimental bounded active wait; zero (default) uses sleeping workers.
-    void set_pool_spin_iterations(std::size_t iterations);
     // Opt-in eight-token tiled gate/up scheduling and SiLU during prefill.
     void set_fused_ffn(bool enabled);
     // Opt-in F16C scale conversion in FP32-activation GEMM8.
     void set_prefill_f16c(bool enabled);
-    // Opt-in F16C scale conversion in eligible FP32 decode GEMV.
-    void set_decode_f16c(bool enabled);
-    // Experimental IQ4 two-row decode gate/up GEMV.
-    void set_decode_iq4_rows2(bool enabled);
     // Experimental two-thread scheduling for exactly eight prefill tokens.
     void set_short_prefill_parallel(bool enabled);
     // Combine Q/K/V batch scheduling into a single worker-pool dispatch.
@@ -100,8 +95,6 @@ public:
     // Opt-in additional packed Q8_0 head layout for integer activation dots.
     bool set_integer_q8_head(bool enabled);
     std::size_t integer_q8_head_bytes() const;
-    // Optional conversion policy for controlled packed-head experiments.
-    void set_packed_head_f16c(bool enabled);
     // Opt-in four-chain packed head dot product; rounding may differ.
     void set_packed_head_four(bool enabled);
     // Experimental approximate Q8 activations for supported quantized weights;

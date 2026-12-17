@@ -1,0 +1,5 @@
+thread pool tests passed
+CPU transformer ops tests passed
+Llama and restricted MoE model tests passed
+tensor binding tests passed
+quantized GEMV tests passed

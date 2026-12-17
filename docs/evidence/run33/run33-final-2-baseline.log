@@ -1,0 +1,61 @@
+floor_ns=47.0578
+round=1 tracing=1 elapsed_ms=36.6832 checksum=-745.723
+op=q calls=32 ms=0.38402
+op=k calls=32 ms=0.184543
+op=v calls=32 ms=0.199969
+op=attention calls=32 ms=0.427543
+op=attn_out calls=32 ms=0.403201
+op=gate calls=32 ms=1.95745
+op=up calls=32 ms=1.84837
+op=down calls=32 ms=1.72865
+op=head calls=32 ms=19.7656
+op=pool_wait calls=32 ms=3.49058
+round=1 tracing=0 elapsed_ms=37.6844 checksum=-994.297
+round=2 tracing=0 elapsed_ms=35.4944 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=39.1106 checksum=-1491.45
+op=q calls=32 ms=0.4495
+op=k calls=32 ms=0.211986
+op=v calls=32 ms=0.19027
+op=attention calls=32 ms=0.390618
+op=attn_out calls=32 ms=0.406708
+op=gate calls=32 ms=2.11159
+op=up calls=32 ms=1.94682
+op=down calls=32 ms=1.80174
+op=head calls=32 ms=21.809
+op=pool_wait calls=32 ms=5.44228
+round=3 tracing=1 elapsed_ms=36.2207 checksum=-1740.02
+op=q calls=32 ms=0.350148
+op=k calls=32 ms=0.174322
+op=v calls=32 ms=0.189391
+op=attention calls=32 ms=0.34619
+op=attn_out calls=32 ms=0.331529
+op=gate calls=32 ms=1.883
+op=up calls=32 ms=1.83842
+op=down calls=32 ms=1.72479
+op=head calls=32 ms=19.7004
+op=pool_wait calls=32 ms=4.14029
+round=3 tracing=0 elapsed_ms=42.9164 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=43.6043 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=44.61 checksum=-2485.74
+op=q calls=32 ms=0.440694
+op=k calls=32 ms=0.215953
+op=v calls=32 ms=0.1881
+op=attention calls=32 ms=0.378676
+op=attn_out calls=32 ms=0.419813
+op=gate calls=32 ms=2.19371
+op=up calls=32 ms=2.10852
+op=down calls=32 ms=1.88144
+op=head calls=32 ms=27.0862
+op=pool_wait calls=32 ms=11.5114
+round=5 tracing=1 elapsed_ms=44.6195 checksum=-2734.32
+op=q calls=32 ms=0.423361
+op=k calls=32 ms=0.233514
+op=v calls=32 ms=0.188013
+op=attention calls=32 ms=0.353255
+op=attn_out calls=32 ms=0.409577
+op=gate calls=32 ms=2.25686
+op=up calls=32 ms=2.16265
+op=down calls=32 ms=1.7544
+op=head calls=32 ms=27.1409
+op=pool_wait calls=32 ms=11.2033
+round=5 tracing=0 elapsed_ms=42.9839 checksum=-2982.89

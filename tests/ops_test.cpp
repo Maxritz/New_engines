@@ -66,6 +66,12 @@ int main() {
         check(kv.rewind(1) && !kv.rewind(2) && kv.append(k2,b) && kv.append(k1,a) && !kv.append(k1,a));
         kv.reset(); check(kv.size()==0 && kv.append(k2,b) && kv.keys()[1]==1);
         check(attention(q,kv.keys(),kv.values(),out,1,2) && near(out[0],6));
+        // Growth across 8/16 boundaries, aliases into prior storage, reset and rewind.
+        { KVCache grow(2,17);for(int i=0;i<8;++i)check(grow.append(k1,a));
+          check(grow.append(grow.keys(),grow.values()) && grow.keys()[16]==1 && grow.values()[16]==2);
+          for(int i=9;i<17;++i)check(grow.append(k2,b));check(!grow.append(k1,a));
+          for(int i=0;i<8;++i)check(grow.keys()[2*i]==1 && grow.values()[2*i]==2);
+          check(grow.rewind(2) && grow.append(k1,a));grow.reset();check(grow.append(k2,b) && grow.keys()[1]==1); }
         bool threw=false; try { KVCache invalid(0,3); } catch (const std::invalid_argument&) { threw=true; } check(threw);
         std::cout << "CPU transformer ops tests passed\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }

@@ -67,12 +67,9 @@ struct LlamaModel::Impl {
         if(observer)observer(observer_user,name,layer,data,count);
     }
     std::unique_ptr<ThreadPool> pool;
-    std::size_t pool_spin=0;
     bool fused_ffn=false;
     bool prefill_f16c=false;
-    bool decode_f16c=false;
     bool short_prefill_parallel=false;
-    bool decode_iq4_rows2=false;
     bool fused_qkv=false;
     bool decode_ffn_parallel=false;
     bool decode_ffn_tile_activation=false;
@@ -203,8 +200,8 @@ struct LlamaModel::Impl {
             else matrix.multiply_q8(packed,output,1);
         }
         else if(pool && pool->size()>1 && matrix.rows()>=1024) {
-            pool->run(matrix.rows(),[&](std::size_t a,std::size_t b){matrix.multiply_rows(input,output+a,a,b-a,decode_f16c);});
-        } else matrix.multiply_rows(input,output,0,matrix.rows(),decode_f16c);
+            pool->run(matrix.rows(),[&](std::size_t a,std::size_t b){matrix.multiply_rows(input,output+a,a,b-a);});
+        } else matrix.multiply_rows(input,output,0,matrix.rows());
     }
     void project_batch(const Matrix& matrix,const float* input,float* output,std::size_t n,const Packed* p=nullptr) {
         const auto* packed=p?p->for_matrix(matrix):nullptr;
@@ -509,8 +506,19 @@ struct LlamaModel::Impl {
                     project_moe(l,norm.data(),down.data(),n);observe("ffn_moe_out",li,down.data(),n*width);
                 } else {
                     auto fp=pack_if(pack_need(l.gate)|pack_need(l.up),norm.data(),n,width);
-                    {TraceScope scope(trace,TraceOp::Gate,l.gate.byte_size()*n);project_batch(l.gate,norm.data(),gate.data(),n,&fp);}
-                    {TraceScope scope(trace,TraceOp::Up,l.up.byte_size()*n);project_batch(l.up,norm.data(),up.data(),n,&fp);}
+                    // One four-token tile otherwise leaves the second worker idle.
+                    // Call the matrix kernels directly: project_batch may itself
+                    // dispatch to this non-reentrant pool. Traced calls stay serial
+                    // because Trace is not safe for concurrent worker updates.
+                    if(n==4 && !q8_activations && pool && pool->size()==2 && l.gate.rows()<8192 && l.up.rows()<8192 && !trace) {
+                        pool->run(2,[&](std::size_t a,std::size_t b){for(auto i=a;i<b;++i){
+                            if(i==0)l.gate.multiply_batch(norm.data(),gate.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
+                            else l.up.multiply_batch(norm.data(),up.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
+                        }});
+                    } else {
+                        {TraceScope scope(trace,TraceOp::Gate,l.gate.byte_size()*n);project_batch(l.gate,norm.data(),gate.data(),n,&fp);}
+                        {TraceScope scope(trace,TraceOp::Up,l.up.byte_size()*n);project_batch(l.up,norm.data(),up.data(),n,&fp);}
+                    }
                     observe("ffn_gate",li,gate.data(),n*hidden);observe("ffn_up",li,up.data(),n*hidden);
                     silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);observe("ffn_swiglu",li,gate.data(),n*hidden);
                     auto dp=pack_if(pack_need(l.down),gate.data(),n,hidden);
@@ -585,8 +593,7 @@ struct LlamaModel::Impl {
                     auto part=[&](const Matrix& m,float* dst,std::size_t first,std::size_t end){if(first==end)return;
                         const auto* packed=fq->for_matrix(m);
                         if(packed)m.multiply_q8_rows(packed,dst+first,1,first,end-first);
-                        else if(decode_iq4_rows2)m.multiply_rows_iq4_rows2(norm.data(),dst+first,first,end-first,decode_f16c);
-                        else m.multiply_rows(norm.data(),dst+first,first,end-first,decode_f16c);
+                        else m.multiply_rows(norm.data(),dst+first,first,end-first);
                     };
                     if(decode_ffn_tile_activation) {
                         std::vector<float> observed_gate;if(observer)observed_gate.resize(hidden);
@@ -606,11 +613,9 @@ struct LlamaModel::Impl {
                     }
                 } else {
                     { TraceScope scope(trace,TraceOp::Gate,l.gate.byte_size());
-                      if(decode_iq4_rows2 && !fq->for_matrix(l.gate) && (!pool || pool->size()==1))l.gate.multiply_rows_iq4_rows2(norm.data(),gate.data(),0,hidden,decode_f16c);
-                      else project(l.gate,norm.data(),gate.data(),fq); }
+                      project(l.gate,norm.data(),gate.data(),fq); }
                     { TraceScope scope(trace,TraceOp::Up,l.up.byte_size());
-                      if(decode_iq4_rows2 && !fq->for_matrix(l.up) && (!pool || pool->size()==1))l.up.multiply_rows_iq4_rows2(norm.data(),up.data(),0,hidden,decode_f16c);
-                      else project(l.up,norm.data(),up.data(),fq); }
+                      project(l.up,norm.data(),up.data(),fq); }
                     observe("ffn_gate",li,gate.data(),hidden);observe("ffn_up",li,up.data(),hidden);
                     silu_multiply(gate.data(),up.data(),gate.data(),hidden);
                 }
@@ -656,6 +661,7 @@ void LlamaModel::copy_sequence_kv(std::uint64_t id,std::size_t layer,std::vector
     if(&keys==&values)throw std::invalid_argument("KV output vectors must be distinct");
     const auto& state=impl_->sequences.at(id);if(layer>=state.caches.size())throw std::out_of_range("invalid KV layer");
     const auto& c=state.caches[layer];const auto count=c.size()*impl_->kv_width;
+    if(!count){keys.clear();values.clear();return;}
     keys.assign(c.keys(),c.keys()+count);values.assign(c.values(),c.values()+count);
 }
 std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {return impl_->continuous_decode(batch);}
@@ -666,20 +672,14 @@ void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::v
     if(layer>=impl_->layers.size())throw std::out_of_range("invalid KV layer");
     const auto& cache=impl_->layers[layer].cache;
     const auto count=cache.size()*impl_->kv_width;
+    if(!count){keys.clear();values.clear();return;}
     keys.assign(cache.keys(),cache.keys()+count); values.assign(cache.values(),cache.values()+count);
 }
 void LlamaModel::set_trace(Trace* trace) { impl_->trace=trace; if(impl_->pool) impl_->pool->set_trace(trace); }
 void LlamaModel::set_threads(std::size_t threads) { if(!threads || threads>64)throw std::invalid_argument("invalid thread count");
-    if(threads==1)impl_->pool.reset();else { impl_->pool=std::make_unique<ThreadPool>(threads,impl_->pool_spin); impl_->pool->set_trace(impl_->trace); } }
-void LlamaModel::set_pool_spin_iterations(std::size_t iterations) {
-    if(iterations>1000000)throw std::invalid_argument("spin count exceeds limit");
-    if(impl_->pool){auto replacement=std::make_unique<ThreadPool>(impl_->pool->size(),iterations);replacement->set_trace(impl_->trace);impl_->pool=std::move(replacement);}
-    impl_->pool_spin=iterations;
-}
+    if(threads==1)impl_->pool.reset();else { impl_->pool=std::make_unique<ThreadPool>(threads); impl_->pool->set_trace(impl_->trace); } }
 std::size_t LlamaModel::threads() const { return impl_->pool?impl_->pool->size():1; }
-void LlamaModel::set_decode_iq4_rows2(bool enabled) { impl_->decode_iq4_rows2=enabled; }
 void LlamaModel::set_short_prefill_parallel(bool enabled) { impl_->short_prefill_parallel=enabled; }
-void LlamaModel::set_decode_f16c(bool enabled) { impl_->decode_f16c=enabled; }
 void LlamaModel::set_prefill_f16c(bool enabled) { impl_->prefill_f16c=enabled; }
 void LlamaModel::set_fused_ffn(bool enabled) { impl_->fused_ffn=enabled; }
 void LlamaModel::set_fused_qkv(bool enabled) { impl_->fused_qkv=enabled; }
@@ -729,9 +729,6 @@ bool LlamaModel::set_integer_q8_head(bool enabled) {
 }
 std::size_t LlamaModel::integer_q8_head_bytes() const {return (impl_->output?*impl_->output:*impl_->embedding).q8_integer_rows8_bytes();}
 void LlamaModel::set_packed_head_four(bool enabled) { (impl_->output?*impl_->output:*impl_->embedding).set_q8_rows8_four(enabled); }
-void LlamaModel::set_packed_head_f16c(bool enabled) {
-    auto& head=(impl_->output?*impl_->output:*impl_->embedding);head.set_q8_rows8_f16c(enabled);
-}
 std::size_t LlamaModel::packed_q8_head_bytes() const {
     const auto& head=(impl_->output?*impl_->output:*impl_->embedding);return head.q8_fp32_rows8_bytes();
 }

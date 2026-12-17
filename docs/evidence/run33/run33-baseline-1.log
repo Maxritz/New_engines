@@ -1,0 +1,61 @@
+floor_ns=47.2916
+round=1 tracing=1 elapsed_ms=34.4907 checksum=-745.723
+op=q calls=32 ms=0.421101
+op=k calls=32 ms=0.173634
+op=v calls=32 ms=0.165574
+op=attention calls=32 ms=0.35183
+op=attn_out calls=32 ms=0.36362
+op=gate calls=32 ms=1.85129
+op=up calls=32 ms=1.84254
+op=down calls=32 ms=1.65238
+op=head calls=32 ms=18.1161
+op=pool_wait calls=32 ms=1.62016
+round=1 tracing=0 elapsed_ms=37.3865 checksum=-994.297
+round=2 tracing=0 elapsed_ms=39.5756 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=58.2286 checksum=-1491.45
+op=q calls=32 ms=0.688661
+op=k calls=32 ms=0.348312
+op=v calls=32 ms=0.263913
+op=attention calls=32 ms=0.747763
+op=attn_out calls=32 ms=0.685863
+op=gate calls=32 ms=3.2348
+op=up calls=32 ms=3.20598
+op=down calls=32 ms=2.6319
+op=head calls=32 ms=30.3044
+op=pool_wait calls=32 ms=3.19965
+round=3 tracing=1 elapsed_ms=56.0704 checksum=-1740.02
+op=q calls=32 ms=0.446442
+op=k calls=32 ms=0.242372
+op=v calls=32 ms=0.200907
+op=attention calls=32 ms=0.515441
+op=attn_out calls=32 ms=0.431283
+op=gate calls=32 ms=2.44893
+op=up calls=32 ms=2.33971
+op=down calls=32 ms=2.11694
+op=head calls=32 ms=35.2079
+op=pool_wait calls=32 ms=4.48504
+round=3 tracing=0 elapsed_ms=47.9651 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=37.5242 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=36.7066 checksum=-2485.74
+op=q calls=32 ms=0.376298
+op=k calls=32 ms=0.205784
+op=v calls=32 ms=0.210915
+op=attention calls=32 ms=0.412772
+op=attn_out calls=32 ms=0.339848
+op=gate calls=32 ms=1.83477
+op=up calls=32 ms=1.8291
+op=down calls=32 ms=1.74199
+op=head calls=32 ms=19.931
+op=pool_wait calls=32 ms=3.90248
+round=5 tracing=1 elapsed_ms=35.1146 checksum=-2734.32
+op=q calls=32 ms=0.354119
+op=k calls=32 ms=0.16909
+op=v calls=32 ms=0.166118
+op=attention calls=32 ms=0.371
+op=attn_out calls=32 ms=0.342712
+op=gate calls=32 ms=1.87205
+op=up calls=32 ms=1.8821
+op=down calls=32 ms=1.7312
+op=head calls=32 ms=18.6002
+op=pool_wait calls=32 ms=2.75764
+round=5 tracing=0 elapsed_ms=40.0161 checksum=-2982.89

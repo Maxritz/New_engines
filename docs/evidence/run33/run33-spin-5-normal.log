@@ -1,0 +1,61 @@
+floor_ns=46.8085
+round=1 tracing=1 elapsed_ms=38.7358 checksum=-745.723
+op=q calls=32 ms=0.420262
+op=k calls=32 ms=0.238572
+op=v calls=32 ms=0.186753
+op=attention calls=32 ms=0.391392
+op=attn_out calls=32 ms=0.392266
+op=gate calls=32 ms=2.12759
+op=up calls=32 ms=2.0391
+op=down calls=32 ms=1.83806
+op=head calls=32 ms=20.143
+op=pool_wait calls=32 ms=2.4587
+round=1 tracing=0 elapsed_ms=36.5321 checksum=-994.297
+round=2 tracing=0 elapsed_ms=38.5334 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=37.4752 checksum=-1491.45
+op=q calls=32 ms=0.379659
+op=k calls=32 ms=0.185573
+op=v calls=32 ms=0.175933
+op=attention calls=32 ms=0.371624
+op=attn_out calls=32 ms=0.355116
+op=gate calls=32 ms=2.08774
+op=up calls=32 ms=2.04974
+op=down calls=32 ms=1.80928
+op=head calls=32 ms=19.5959
+op=pool_wait calls=32 ms=2.49286
+round=3 tracing=1 elapsed_ms=37.6716 checksum=-1740.02
+op=q calls=32 ms=0.365762
+op=k calls=32 ms=0.173893
+op=v calls=32 ms=0.177365
+op=attention calls=32 ms=0.375247
+op=attn_out calls=32 ms=0.374503
+op=gate calls=32 ms=1.89815
+op=up calls=32 ms=1.86187
+op=down calls=32 ms=1.83984
+op=head calls=32 ms=20.6037
+op=pool_wait calls=32 ms=4.59197
+round=3 tracing=0 elapsed_ms=35.4031 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=36.2096 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=36.6735 checksum=-2485.74
+op=q calls=32 ms=0.394797
+op=k calls=32 ms=0.214417
+op=v calls=32 ms=0.172776
+op=attention calls=32 ms=0.383096
+op=attn_out calls=32 ms=0.353829
+op=gate calls=32 ms=1.87686
+op=up calls=32 ms=1.84496
+op=down calls=32 ms=1.64983
+op=head calls=32 ms=19.9536
+op=pool_wait calls=32 ms=4.0754
+round=5 tracing=1 elapsed_ms=34.001 checksum=-2734.32
+op=q calls=32 ms=0.355879
+op=k calls=32 ms=0.169817
+op=v calls=32 ms=0.192148
+op=attention calls=32 ms=0.327811
+op=attn_out calls=32 ms=0.332239
+op=gate calls=32 ms=1.90221
+op=up calls=32 ms=1.89716
+op=down calls=32 ms=1.72337
+op=head calls=32 ms=17.4094
+op=pool_wait calls=32 ms=1.65759
+round=5 tracing=0 elapsed_ms=35.8414 checksum=-2982.89

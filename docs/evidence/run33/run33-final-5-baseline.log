@@ -1,0 +1,61 @@
+floor_ns=46.7092
+round=1 tracing=1 elapsed_ms=45.7183 checksum=-745.723
+op=q calls=32 ms=0.442641
+op=k calls=32 ms=0.241034
+op=v calls=32 ms=0.195487
+op=attention calls=32 ms=0.438273
+op=attn_out calls=32 ms=0.417828
+op=gate calls=32 ms=2.19311
+op=up calls=32 ms=2.2076
+op=down calls=32 ms=2.08419
+op=head calls=32 ms=25.2617
+op=pool_wait calls=32 ms=6.36234
+round=1 tracing=0 elapsed_ms=49.5998 checksum=-994.297
+round=2 tracing=0 elapsed_ms=45.2851 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=35.9104 checksum=-1491.45
+op=q calls=32 ms=0.358702
+op=k calls=32 ms=0.172524
+op=v calls=32 ms=0.16414
+op=attention calls=32 ms=0.356451
+op=attn_out calls=32 ms=0.338327
+op=gate calls=32 ms=1.95712
+op=up calls=32 ms=1.93351
+op=down calls=32 ms=1.7299
+op=head calls=32 ms=19.1465
+op=pool_wait calls=32 ms=3.50124
+round=3 tracing=1 elapsed_ms=35.1879 checksum=-1740.02
+op=q calls=32 ms=0.356116
+op=k calls=32 ms=0.173694
+op=v calls=32 ms=0.192482
+op=attention calls=32 ms=0.331257
+op=attn_out calls=32 ms=0.340359
+op=gate calls=32 ms=1.89297
+op=up calls=32 ms=1.85032
+op=down calls=32 ms=1.68816
+op=head calls=32 ms=18.8496
+op=pool_wait calls=32 ms=2.5255
+round=3 tracing=0 elapsed_ms=37.6247 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=42.8018 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=50.6172 checksum=-2485.74
+op=q calls=32 ms=0.537382
+op=k calls=32 ms=0.255449
+op=v calls=32 ms=0.217184
+op=attention calls=32 ms=0.493921
+op=attn_out calls=32 ms=0.508229
+op=gate calls=32 ms=2.53992
+op=up calls=32 ms=2.36081
+op=down calls=32 ms=2.03833
+op=head calls=32 ms=29.9431
+op=pool_wait calls=32 ms=10.8824
+round=5 tracing=1 elapsed_ms=62.9993 checksum=-2734.32
+op=q calls=32 ms=0.800626
+op=k calls=32 ms=0.372281
+op=v calls=32 ms=0.265044
+op=attention calls=32 ms=0.674928
+op=attn_out calls=32 ms=0.662387
+op=gate calls=32 ms=3.49297
+op=up calls=32 ms=3.38325
+op=down calls=32 ms=2.63079
+op=head calls=32 ms=33.8151
+op=pool_wait calls=32 ms=6.90932
+round=5 tracing=0 elapsed_ms=51.9694 checksum=-2982.89

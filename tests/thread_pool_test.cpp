@@ -9,8 +9,8 @@
 int main(){
     try{
         bool bad=false;try{engine::cpu::ThreadPool invalid(0);}catch(const std::invalid_argument&){bad=true;}if(!bad)return 1;
-        for(std::size_t spin:{std::size_t(0),std::size_t(512)}) for(std::size_t nthreads:{std::size_t(1),std::size_t(2),std::size_t(4)}){
-            engine::cpu::ThreadPool pool(nthreads,spin);engine::cpu::Trace trace;pool.set_trace(&trace);std::vector<int> x(103);
+        for(std::size_t nthreads:{std::size_t(1),std::size_t(2),std::size_t(4)}){
+            engine::cpu::ThreadPool pool(nthreads);engine::cpu::Trace trace;pool.set_trace(&trace);std::vector<int> x(103);
             for(int round=0;round<200;++round){pool.run(x.size(),[&](std::size_t a,std::size_t b){for(auto i=a;i<b;++i)++x[i];});}
             for(auto v:x)if(v!=200)return 1;
             if(trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::PoolWait)].calls != (nthreads>1?200u:0u))return 1;

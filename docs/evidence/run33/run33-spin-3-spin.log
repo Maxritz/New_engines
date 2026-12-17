@@ -1,0 +1,61 @@
+floor_ns=56.6399
+round=1 tracing=1 elapsed_ms=38.1496 checksum=-745.723
+op=q calls=32 ms=0.375937
+op=k calls=32 ms=0.186984
+op=v calls=32 ms=0.223081
+op=attention calls=32 ms=0.462403
+op=attn_out calls=32 ms=0.369591
+op=gate calls=32 ms=1.97624
+op=up calls=32 ms=1.85633
+op=down calls=32 ms=1.80062
+op=head calls=32 ms=19.8332
+op=pool_wait calls=32 ms=3.35654
+round=1 tracing=0 elapsed_ms=40.8057 checksum=-994.297
+round=2 tracing=0 elapsed_ms=38.7295 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=35.9989 checksum=-1491.45
+op=q calls=32 ms=0.378218
+op=k calls=32 ms=0.178564
+op=v calls=32 ms=0.170737
+op=attention calls=32 ms=0.359973
+op=attn_out calls=32 ms=0.340099
+op=gate calls=32 ms=1.88915
+op=up calls=32 ms=1.87417
+op=down calls=32 ms=1.8248
+op=head calls=32 ms=18.0731
+op=pool_wait calls=32 ms=2.40831
+round=3 tracing=1 elapsed_ms=35.9867 checksum=-1740.02
+op=q calls=32 ms=0.380061
+op=k calls=32 ms=0.197533
+op=v calls=32 ms=0.172739
+op=attention calls=32 ms=0.373398
+op=attn_out calls=32 ms=0.366728
+op=gate calls=32 ms=1.96422
+op=up calls=32 ms=1.85523
+op=down calls=32 ms=1.75253
+op=head calls=32 ms=18.1674
+op=pool_wait calls=32 ms=2.15029
+round=3 tracing=0 elapsed_ms=35.8973 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=36.6222 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=36.9036 checksum=-2485.74
+op=q calls=32 ms=0.406551
+op=k calls=32 ms=0.185043
+op=v calls=32 ms=0.174188
+op=attention calls=32 ms=0.36676
+op=attn_out calls=32 ms=0.39386
+op=gate calls=32 ms=2.01634
+op=up calls=32 ms=1.99587
+op=down calls=32 ms=1.73191
+op=head calls=32 ms=18.6769
+op=pool_wait calls=32 ms=2.67801
+round=5 tracing=1 elapsed_ms=36.356 checksum=-2734.32
+op=q calls=32 ms=0.37603
+op=k calls=32 ms=0.172234
+op=v calls=32 ms=0.164871
+op=attention calls=32 ms=0.34959
+op=attn_out calls=32 ms=0.381006
+op=gate calls=32 ms=1.94712
+op=up calls=32 ms=1.94078
+op=down calls=32 ms=1.71468
+op=head calls=32 ms=18.3585
+op=pool_wait calls=32 ms=2.69662
+round=5 tracing=0 elapsed_ms=35.8879 checksum=-2982.89

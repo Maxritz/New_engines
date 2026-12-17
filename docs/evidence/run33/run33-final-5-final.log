@@ -1,0 +1,61 @@
+floor_ns=46.8131
+round=1 tracing=1 elapsed_ms=35.5706 checksum=-745.723
+op=q calls=32 ms=0.368183
+op=k calls=32 ms=0.175859
+op=v calls=32 ms=0.17274
+op=attention calls=32 ms=0.329353
+op=attn_out calls=32 ms=0.418287
+op=gate calls=32 ms=1.82421
+op=up calls=32 ms=1.8636
+op=down calls=32 ms=1.78017
+op=head calls=32 ms=18.0105
+op=pool_wait calls=32 ms=3.01188
+round=1 tracing=0 elapsed_ms=33.6422 checksum=-994.297
+round=2 tracing=0 elapsed_ms=35.4102 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=41.7548 checksum=-1491.45
+op=q calls=32 ms=0.45662
+op=k calls=32 ms=0.25192
+op=v calls=32 ms=0.280284
+op=attention calls=32 ms=0.406927
+op=attn_out calls=32 ms=0.448773
+op=gate calls=32 ms=2.35017
+op=up calls=32 ms=2.24169
+op=down calls=32 ms=1.95156
+op=head calls=32 ms=22.3188
+op=pool_wait calls=32 ms=6.04596
+round=3 tracing=1 elapsed_ms=47.5448 checksum=-1740.02
+op=q calls=32 ms=0.473806
+op=k calls=32 ms=0.213246
+op=v calls=32 ms=0.191277
+op=attention calls=32 ms=0.479619
+op=attn_out calls=32 ms=0.39749
+op=gate calls=32 ms=2.29002
+op=up calls=32 ms=2.41925
+op=down calls=32 ms=2.13133
+op=head calls=32 ms=25.6855
+op=pool_wait calls=32 ms=6.39714
+round=3 tracing=0 elapsed_ms=40.3933 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=33.1215 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=50.1941 checksum=-2485.74
+op=q calls=32 ms=0.609504
+op=k calls=32 ms=0.312016
+op=v calls=32 ms=0.256886
+op=attention calls=32 ms=0.685615
+op=attn_out calls=32 ms=0.59093
+op=gate calls=32 ms=3.12142
+op=up calls=32 ms=2.658
+op=down calls=32 ms=2.10449
+op=head calls=32 ms=26.1227
+op=pool_wait calls=32 ms=5.52792
+round=5 tracing=1 elapsed_ms=61.693 checksum=-2734.32
+op=q calls=32 ms=0.768503
+op=k calls=32 ms=0.335156
+op=v calls=32 ms=0.292786
+op=attention calls=32 ms=0.635703
+op=attn_out calls=32 ms=0.64525
+op=gate calls=32 ms=3.681
+op=up calls=32 ms=3.33021
+op=down calls=32 ms=2.88555
+op=head calls=32 ms=33.9272
+op=pool_wait calls=32 ms=9.63955
+round=5 tracing=0 elapsed_ms=49.4028 checksum=-2982.89

@@ -222,20 +222,14 @@ static void f32_gemv(const std::uint8_t* weights,const float* input,float* outpu
 static bool can_f32_avx(){return cpu_features().avx2 && cpu_features().fma;}
 #endif
 void Matrix::multiply(const float* input, float* output) const { multiply_rows(input,output,0,rows_); }
-void Matrix::multiply_rows_iq4_rows2(const float* input,float* output,std::size_t first,std::size_t count,bool f16c) const {
-    if(type()!=20){multiply_rows(input,output,first,count,f16c);return;}
-    if(first>rows_ || count>rows_-first)throw std::out_of_range("invalid matrix row range");
-    if(!input || !output)throw std::invalid_argument("null matrix vector");
-    if(!gemv_iq4_nl_rows2(data_.bytes.data()+first*row_bytes_,input,output,count,cols_))throw std::runtime_error("invalid IQ4 GEMV");
-}
 void Matrix::multiply_rows(const float* input,float* output,std::size_t first,std::size_t count,bool f16c) const {
     if(first>rows_ || count>rows_-first) throw std::out_of_range("invalid matrix row range");
     if (!input || !output) throw std::invalid_argument("null matrix vector");
 #ifdef ENGINE_TENSOR_X86
     if(!rows8_.empty()){if(count){
         const bool f16c=cpu_features().f16c;
-        if(f16c && rows8_f16c_ && rows8_four_)rows8_multiply<true,true>(rows8_.data(),input,output,first,count,cols_);
-        else if(f16c && rows8_f16c_)rows8_multiply<true,false>(rows8_.data(),input,output,first,count,cols_);
+        if(f16c && rows8_four_)rows8_multiply<true,true>(rows8_.data(),input,output,first,count,cols_);
+        else if(f16c)rows8_multiply<true,false>(rows8_.data(),input,output,first,count,cols_);
         else rows8_multiply<false,false>(rows8_.data(),input,output,first,count,cols_);
     }return;}
 #endif

@@ -45,8 +45,10 @@ static void make_model(const std::string& path,std::uint32_t context=8,bool moe=
 }
 static void continuous_test(const std::string& path) {
     using engine::cpu::LlamaModel;using engine::cpu::SequenceToken;
-    LlamaModel batch(path,8,1024*1024);std::vector<std::unique_ptr<LlamaModel>> refs;
+    LlamaModel batch(path,8,1024*1024);batch.set_threads(2);std::vector<std::unique_ptr<LlamaModel>> refs;
     for(std::uint64_t id=0;id<10;++id){batch.create_sequence(id);refs.emplace_back(std::make_unique<LlamaModel>(path,8,1024*1024));}
+    {std::vector<float> keys{9},values{9};batch.copy_sequence_kv(0,0,keys,values);check(keys.empty() && values.empty());
+     keys.push_back(9);values.push_back(9);batch.copy_kv_cache(0,keys,values);check(keys.empty() && values.empty());}
     auto compare=[&](const std::vector<SequenceToken>& in){
         auto out=batch.decode_sequences(in);check(out.size()==in.size());
         for(std::size_t j=0;j<in.size();++j){auto id=in[j].sequence_id;auto expected=refs[id]->decode(in[j].token);
