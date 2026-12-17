@@ -1,4 +1,5 @@
 #include "engine/llama_model.h"
+#include "engine/microbatch.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -6,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -84,10 +86,52 @@ static void continuous_test(const std::string& path) {
     while(batch.sequence_position(9)<8)compare({{9,1}});
     bad=false;try{batch.decode_sequences({{0,1},{9,1}});}catch(const std::out_of_range&){bad=true;}check(bad && batch.sequence_position(0)==1);
 }
+static void parallel_trace_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel traced(path,8,1024*1024),plain(path,8,1024*1024);traced.set_threads(2);plain.set_threads(2);
+    for(int i=0;i<4;++i){traced.create_sequence(i);plain.create_sequence(i);}
+    Trace trace;traced.set_trace(&trace);
+    for(int t=0;t<3;++t){std::vector<SequenceToken> input;for(int i=0;i<4;++i)input.push_back({std::uint64_t(i),std::int32_t((t+i)%7+1)});auto a=traced.decode_sequences(input),b=plain.decode_sequences(input);check(a==b);}
+    check(trace.entries[static_cast<std::size_t>(TraceOp::FfnFused)].calls==6);
+    check(trace.entries[static_cast<std::size_t>(TraceOp::Gate)].calls==0);
+    traced.set_trace(nullptr);
+}
+static void nonfinite_logits_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel model(path,8,1024*1024);model.set_threads(2);
+    for(int i=0;i<4;++i)model.create_sequence(i);
+    // Fault injection at the observed logits boundary. The borrowed buffer is
+    // actually mutable scratch, even though ordinary observers must treat it as const.
+    auto poison=[](void* user,const char* name,std::size_t,const float* x,std::size_t n){
+        if(std::string(name)=="result_output")const_cast<float*>(x)[n-1]=*static_cast<float*>(user);
+    };
+    for(float value:{std::numeric_limits<float>::quiet_NaN(),std::numeric_limits<float>::infinity(),-std::numeric_limits<float>::infinity()}) {
+        model.set_tensor_observer(poison,&value);bool bad=false;
+        try{model.decode_sequences({{0,1},{1,2},{2,3},{3,4}});}catch(const std::runtime_error&){bad=true;}
+        check(bad);for(int i=0;i<4;++i)check(model.sequence_position(i)==0);
+    }
+    model.set_tensor_observer(nullptr);check(model.decode_sequences({{0,1},{1,2},{2,3},{3,4}}).size()==4);
+}
+static void scheduler_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel model(path,8,1024*1024),reference(path,8,1024*1024);
+    for(int i=0;i<5;++i){model.create_sequence(i);reference.create_sequence(i);}
+    MicrobatchScheduler q(model,5,2);check(q.flush().requests.empty());
+    for(int i=0;i<5;++i)q.enqueue({std::uint64_t(i),std::int32_t(i+1)});
+    bool bad=false;try{q.enqueue({0,1});}catch(const std::length_error&){bad=true;}check(bad);
+    for(int offset=0;offset<5;offset+=2){auto r=q.flush();auto expected=reference.decode_sequences(r.requests);check(r.requests.size()==std::size_t(std::min(2,5-offset)));
+        for(std::size_t j=0;j<r.requests.size();++j){check(r.requests[j].sequence_id==std::size_t(offset)+j);for(std::size_t k=0;k<r.logits[j].size();++k)check(std::abs(r.logits[j][k]-expected[j][k])<1e-6f);}}
+    q.enqueue({0,1});bad=false;try{q.enqueue({0,2});}catch(const std::invalid_argument&){bad=true;}check(bad && q.pending()==1);
+    check(q.cancel(0) && !q.cancel(0));bad=false;try{q.enqueue({99,1});}catch(const std::out_of_range&){bad=true;}check(bad && !q.pending());
+    q.enqueue({0,1});q.enqueue({1,1});
+    auto fail=[](void*,const char* name,std::size_t,const float*,std::size_t){if(std::string(name)=="result_output")throw std::runtime_error("injected");};
+    model.set_tensor_observer(fail);bad=false;try{q.flush();}catch(const std::runtime_error&){bad=true;}check(bad && q.pending()==2 && model.sequence_position(0)==1 && model.sequence_position(1)==1);
+    model.set_tensor_observer(nullptr);auto done=q.flush();check(done.requests.size()==2 && q.pending()==0 && model.sequence_position(0)==2);
+}
 int main() {
     const std::string path="llama_model_fixture.tmp";
     try {
-        make_model(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
+        make_model(path); scheduler_test(path); parallel_trace_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
         check(!m.set_packed_q8_head(true));check(m.packed_q8_head_bytes()==0);check(m.set_packed_q8_head(false));
         check(m.activation_policy()==engine::cpu::ActivationPolicy::FP32);
         m.set_q8_activations(true);check(m.activation_policy()==engine::cpu::ActivationPolicy::ExperimentalQ8);

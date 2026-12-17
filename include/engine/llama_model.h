@@ -79,7 +79,9 @@ public:
     void set_decode_ffn_tile_activation(bool enabled);
     // Experimental: cache a second Q8_0 head layout for FP32 activations.
     // Returns false if the head format/CPU is unsupported; memory is extra.
+    // Identical live instances may share this process-local prepared layout.
     bool set_packed_q8_head(bool enabled);
+    // Logical layout bytes for this instance; shared layouts are not additive.
     std::size_t packed_q8_head_bytes() const;
     // Opt-in Q4_K/Q8_K block scale reuse for FFN down.
     void set_q4k_scale_cache(bool enabled);

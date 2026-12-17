@@ -193,7 +193,7 @@ representative corpus/perplexity evaluation; do not infer production quality.
 `prefill(tokens, false)` commits a non-final prompt chunk without computing
 the vocabulary head; it returns an empty vector. Call `prefill(last_chunk)`
 when logits are needed. This is a building block, **not** a continuous-batching
-scheduler, paged KV cache, request cancellation mechanism, or serving API.
+scheduler, paged KV cache, request cancellation mechanism, or serving API by itself.
 
 `set_decode_ffn_parallel(true)` opts into one worker-pool dispatch over gate
 and up rows for decode; default is off. This differs from parallelizing each
@@ -206,16 +206,18 @@ vary by precision and host. `decode_ffn_tile_bench` compares all three modes.
 
 The suggestion documents contain wider scheduler, MoE and GPU proposals and
 unverified hardware/performance claims. None should be treated as implemented
-or as a guarantee: there is no HIP backend, paged KV, continuous batching or
-measured Zen 3 result in this prototype.
+or as a guarantee: there is no HIP backend, paged KV or measured Zen 3 result
+in this prototype. Caller-driven continuous batching is supported.
 
 Q8 activation GEMM now specializes 8/4/2/1-token tiles. On supported x86
 `q8_tile_compare MODEL.gguf` alternates the former dynamic loop against the
 specialized implementation. `head_transposed_bench` is an isolated experimental head-layout benchmark.
 `set_packed_q8_head(true)` explicitly enables this layout in the model for
 FP32-activation Q8_0 head GEMV, returning false if unsupported. It retains a
-second copy of the head weights; query `packed_q8_head_bytes()` for the extra
-allocation and disable it with `set_packed_q8_head(false)`. This allocation
+second representation of the head weights; query `packed_q8_head_bytes()` for
+its logical size and disable it with `set_packed_q8_head(false)`. Identical live
+instances in the same process can share this immutable layout; the reported
+per-instance sizes are then not additive. This allocation
 is outside the model's weight allocation limit. The default remains off;
 `fp32_head_model_bench MODEL.gguf` measures model decode and setup cost.
 The result is mathematically FP32 activation arithmetic but floating-point
@@ -315,3 +317,20 @@ For four-token continuous batches, the opt-in `LlamaModel::set_packed_q8_head(tr
 RUN-033 removes the model-level `set_decode_iq4_rows2` and `set_decode_f16c` switches (an API change), and schedules eligible four-sequence continuous FFN gate/up projections concurrently. See the [flag audit and measurements](docs/SHERLOCK_RUN33_FLAG_AUDIT.md); the remaining experimental controls have not yet all been pruned.
 
 RUN-034 audits the remaining public switches and removes the pool-spin and packed-head F16C override controls (an API change). KV caches now grow on demand up to their configured context instead of allocating it all at admission; allocation failures may therefore occur during decoding, and reset retains allocated storage. See the [audit, external-project assessment and measurements](docs/SHERLOCK_RUN34_PRUNING_KV.md).
+
+
+### Bounded microbatch queue and prepared-head sharing
+
+`engine/microbatch.h` provides a single-submitter, caller-driven bounded FIFO
+for independent sequence tokens. `enqueue` rejects a full queue and duplicate
+sequence IDs; `flush` immediately executes at most the configured batch size,
+returns logits in FIFO order, and retains the queue if decode throws. `cancel`
+removes a queued request. The model must outlive the scheduler and callers must
+not separately reset/remove queued sequences. This is not a background server,
+thread-safe admission service, deadline scheduler or latency guarantee.
+
+Packed Q8 heads of identical live matrices are shared in-process after exact
+weight-byte and shape validation. A mutex serializes preparation; weak entries
+retain no packed payload after the last user releases it. Original weights are
+still stored per model instance. See [RUN-038](docs/SHERLOCK_RUN38_CACHE_MICROBATCH.md)
+for costs, tests and limitations.

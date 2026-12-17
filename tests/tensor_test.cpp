@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <random>
+#include <thread>
 #include <stdexcept>
 #include <vector>
 
@@ -192,6 +193,16 @@ int main() {
                 check(decoded[i]==want); expected+=want;
             }
             check(vy[0]==expected);
+        }
+        { // Shared layout: equal content, different content, lifecycle and concurrent preparation.
+            Bytes raw(9*34,0);for(std::size_t r=0;r<9;++r){raw[r*34+1]=0x3c;for(int k=0;k<32;++k)raw[r*34+2+k]=std::uint8_t(r+k);}
+            auto changed=raw;changed[2]^=7;
+            engine::cpu::Matrix a(make(8,32,9,raw)),b(make(8,32,9,raw)),c(make(8,32,9,changed));
+            float xx[32],aa[9],bb[9],cc[9],ccref[9];for(float& v:xx)v=1.f;
+            c.multiply(xx,ccref);
+            bool ok1=false,ok2=false;std::thread t1([&]{ok1=a.prepare_q8_fp32_rows8();}),t2([&]{ok2=b.prepare_q8_fp32_rows8();});t1.join();t2.join();check(ok1==ok2);
+            if(ok1){check(c.prepare_q8_fp32_rows8());a.multiply(xx,aa);b.multiply(xx,bb);c.multiply(xx,cc);for(int k=0;k<9;++k){check(aa[k]==bb[k]);check(cc[k]==ccref[k]);}check(aa[0]!=cc[0]);
+                a.clear_q8_fp32_rows8();b.multiply(xx,bb);for(int k=0;k<9;++k)check(aa[k]==bb[k]);}
         }
         bad=false; try { engine::cpu::Matrix invalid(make(8,31,1,Bytes(34))); } catch(const std::invalid_argument&) { bad=true; } check(bad);
         bad=false; try { engine::cpu::Matrix invalid(make(15,256,1,Bytes(292))); } catch(const std::invalid_argument&) { bad=true; } check(bad);

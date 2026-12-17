@@ -6,6 +6,11 @@
 #include "engine/thread_pool.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define ENGINE_LLAMA_X86 1
+#endif
 #include <limits>
 #include <numeric>
 #include <stdexcept>
@@ -34,6 +39,24 @@ float real(const gguf::Model& m,const std::string& key,float fallback) {
 const gguf::Tensor& tensor(const gguf::Model& model,const std::string& name) {
     for(const auto& t:model.tensors) if(t.name==name) return t;
     throw std::runtime_error("missing tensor: "+name);
+}
+#ifdef ENGINE_LLAMA_X86
+__attribute__((target("avx2")))
+bool finite_logits_avx2(const float* x,std::size_t n) {
+    const auto exponent=_mm256_set1_epi32(0x7f800000);std::size_t i=0;
+    for(;n-i>=8;i+=8){auto bits=_mm256_castps_si256(_mm256_loadu_ps(x+i));
+        auto is_nonfinite=_mm256_cmpeq_epi32(_mm256_and_si256(bits,exponent),exponent);
+        if(_mm256_movemask_epi8(is_nonfinite))return false;}
+    for(;i<n;++i)if(!std::isfinite(x[i]))return false;
+    return true;
+}
+#endif
+bool finite_logits(const float* x,std::size_t n) {
+#ifdef ENGINE_LLAMA_X86
+    if(cpu_features().avx2)return finite_logits_avx2(x,n);
+#endif
+    for(std::size_t i=0;i<n;++i)if(!std::isfinite(x[i]))return false;
+    return true;
 }
 // Compute one position's angles once, then reuse them for every layer and head.
 void prepare_rope(float* angles,std::size_t dim,std::size_t pos,float base) {
@@ -508,9 +531,10 @@ struct LlamaModel::Impl {
                     auto fp=pack_if(pack_need(l.gate)|pack_need(l.up),norm.data(),n,width);
                     // One four-token tile otherwise leaves the second worker idle.
                     // Call the matrix kernels directly: project_batch may itself
-                    // dispatch to this non-reentrant pool. Traced calls stay serial
-                    // because Trace is not safe for concurrent worker updates.
-                    if(n==4 && !q8_activations && pool && pool->size()==2 && l.gate.rows()<8192 && l.up.rows()<8192 && !trace) {
+                    // dispatch to this non-reentrant pool. The caller measures the
+                    // combined wall time; workers do not update Trace.
+                    if(n==4 && !q8_activations && pool && pool->size()==2 && l.gate.rows()<8192 && l.up.rows()<8192) {
+                        TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size());
                         pool->run(2,[&](std::size_t a,std::size_t b){for(auto i=a;i<b;++i){
                             if(i==0)l.gate.multiply_batch(norm.data(),gate.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
                             else l.up.multiply_batch(norm.data(),up.data(),n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
@@ -534,8 +558,10 @@ struct LlamaModel::Impl {
             auto hp=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),n,width);
             {TraceScope scope(trace,TraceOp::Head,head.byte_size()*n);project_batch(head,norm.data(),flat_logits.data(),n,&hp);}
             observe("result_output",std::size_t(-1),flat_logits.data(),n*vocab);
-            for(std::size_t t=0;t<n;++t)for(std::size_t i=0;i<vocab;++i) {
-                const auto z=flat_logits[t*vocab+i];if(!std::isfinite(z))throw std::runtime_error("non-finite logits");result[t][i]=z;
+            for(std::size_t t=0;t<n;++t) {
+                const auto* source=flat_logits.data()+t*vocab;
+                if(!finite_logits(source,vocab))throw std::runtime_error("non-finite logits");
+                std::memcpy(result[t].data(),source,vocab*sizeof(float));
             }
         } catch(...) {
             for(auto* state:seq)for(auto& cache:state->caches)if(cache.size()>state->position)cache.rewind(state->position);

@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <utility>
 #include <algorithm>
+#include <mutex>
 #if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
 #include <immintrin.h>
 #define ENGINE_TENSOR_X86 1
@@ -49,15 +50,37 @@ Matrix::Matrix(gguf::TensorData data) : data_(std::move(data)) {
 bool Matrix::prepare_q8_fp32_rows8() {
 #ifdef ENGINE_TENSOR_X86
     if(type()!=8 || !cpu_features().avx2 || !cpu_features().fma)return false;
-    if(!rows8_.empty())return true;
+    if(rows8_)return true;
     const auto groups=rows_/8+(rows_%8!=0),blocks=cols_/32;
     if(groups>std::numeric_limits<std::size_t>::max()/blocks || groups*blocks>std::numeric_limits<std::size_t>::max()/sizeof(Rows8Block))throw std::overflow_error("packed head size overflow");
-    std::vector<Rows8Block> result(groups*blocks);
+    // Only live matrices retain a layout. Weak entries avoid a process-wide
+    // memory cache and are swept on every preparation. Full byte verification
+    // prevents stale data and hash collisions; layout is process-local.
+    struct Entry { std::size_t rows,cols; std::weak_ptr<const std::vector<Rows8Block>> value; };
+    static std::mutex mutex;
+    static std::vector<Entry> entries;
+    std::lock_guard<std::mutex> lock(mutex);
+    for(auto it=entries.begin();it!=entries.end();) {
+        auto candidate=it->value.lock();
+        if(!candidate){it=entries.erase(it);continue;}
+        if(it->rows==rows_ && it->cols==cols_) {
+            bool equal=true;
+            for(std::size_t r=0;r<rows_ && equal;++r)for(std::size_t b=0;b<blocks && equal;++b) {
+                const auto* p=data_.bytes.data()+r*row_bytes_+b*34;
+                const auto& block=(*candidate)[(r/8)*blocks+b];
+                if(std::memcmp(&block.scale[r%8],p,2)!=0){equal=false;break;}
+                for(std::size_t k=0;k<32;++k)if(std::memcmp(&block.weights[k][r%8],p+2+k,1)!=0){equal=false;break;}
+            }
+            if(equal){rows8_=std::move(candidate);return true;}
+        }
+        ++it;
+    }
+    auto result=std::make_shared<std::vector<Rows8Block>>(groups*blocks);
     for(std::size_t r=0;r<rows_;++r)for(std::size_t b=0;b<blocks;++b){
-        const auto* p=data_.bytes.data()+r*row_bytes_+b*34;auto& dst=result[(r/8)*blocks+b];std::memcpy(&dst.scale[r%8],p,2);
+        const auto* p=data_.bytes.data()+r*row_bytes_+b*34;auto& dst=(*result)[(r/8)*blocks+b];std::memcpy(&dst.scale[r%8],p,2);
         for(int k=0;k<32;++k)std::memcpy(&dst.weights[k][r%8],p+2+k,1);
     }
-    rows8_=std::move(result);return true;
+    entries.push_back({rows_,cols_,result});rows8_=std::move(result);return true;
 #else
     return false;
 #endif
@@ -86,8 +109,8 @@ bool Matrix::prepare_q8_integer_rows8() {
 }
 void Matrix::clear_q8_integer_rows8(){std::vector<IntegerRows8Block>().swap(q8_rows8_);}
 std::size_t Matrix::q8_integer_rows8_bytes() const{return q8_rows8_.size()*sizeof(IntegerRows8Block);}
-void Matrix::clear_q8_fp32_rows8(){std::vector<Rows8Block>().swap(rows8_);}
-std::size_t Matrix::q8_fp32_rows8_bytes() const{return rows8_.size()*sizeof(Rows8Block);}
+void Matrix::clear_q8_fp32_rows8(){rows8_.reset();}
+std::size_t Matrix::q8_fp32_rows8_bytes() const{return rows8_?rows8_->size()*sizeof(Rows8Block):0;}
 #ifdef ENGINE_TENSOR_X86
 // Keep reduction order and conversion policy explicit while sharing loop and
 // slicing logic. F16C is isolated in a separately targeted helper so the
@@ -226,11 +249,11 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     if(first>rows_ || count>rows_-first) throw std::out_of_range("invalid matrix row range");
     if (!input || !output) throw std::invalid_argument("null matrix vector");
 #ifdef ENGINE_TENSOR_X86
-    if(!rows8_.empty()){if(count){
+    if(bool(rows8_)){if(count){
         const bool f16c=cpu_features().f16c;
-        if(f16c && rows8_four_)rows8_multiply<true,true>(rows8_.data(),input,output,first,count,cols_);
-        else if(f16c)rows8_multiply<true,false>(rows8_.data(),input,output,first,count,cols_);
-        else rows8_multiply<false,false>(rows8_.data(),input,output,first,count,cols_);
+        if(f16c && rows8_four_)rows8_multiply<true,true>(rows8_->data(),input,output,first,count,cols_);
+        else if(f16c)rows8_multiply<true,false>(rows8_->data(),input,output,first,count,cols_);
+        else rows8_multiply<false,false>(rows8_->data(),input,output,first,count,cols_);
     }return;}
 #endif
     const auto* p=data_.bytes.data()+first*row_bytes_;
@@ -383,7 +406,7 @@ bool Matrix::multiply_batch4_q8_packed_rows_strided(const float* input,float* ou
     if(!input || !output)throw std::invalid_argument("null packed batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("packed batch too large");
 #ifdef ENGINE_TENSOR_X86
-    if(type()==8 && !rows8_.empty() && can_f32_avx() && cpu_features().f16c){if(count)rows8_batch4(rows8_.data(),input,output,first,count,stride,cols_);return true;}
+    if(type()==8 && bool(rows8_) && can_f32_avx() && cpu_features().f16c){if(count)rows8_batch4(rows8_->data(),input,output,first,count,stride,cols_);return true;}
 #endif
     return false;
 }

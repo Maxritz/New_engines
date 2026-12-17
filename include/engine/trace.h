@@ -4,6 +4,8 @@
 #include <cstdint>
 
 namespace engine::cpu {
+// FfnFused can represent overlapping gate/up wall time; it is not additive
+// with PoolWait, and does not imply activation fusion.
 enum class TraceOp : std::size_t { Embed, Query, Key, Value, Attention, AttnOut, Gate, Up, Down, Head, Rope, FfnFused, ActivationPack, QkvFused, Scratch, Norm, PoolWait, Count };
 struct TraceEntry { std::uint64_t calls=0, nanoseconds=0, weight_bytes=0; };
 struct Trace {

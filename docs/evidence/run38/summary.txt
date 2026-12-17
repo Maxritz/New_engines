@@ -1,0 +1,6 @@
+uncached first_median_ms 7.255599999999999 second_median_ms 7.259815 second_rss_increment_kib 6336.0
+cached first_median_ms 7.758375 second_median_ms 5.740195 second_rss_increment_kib 0.0
+direct median_ms 65.0827 max_abs 0.0
+cap1 median_ms 231.428 max_abs 1.23978e-05
+cap2 median_ms 206.767 max_abs 1.23978e-05
+cap4 median_ms 63.7039 max_abs 0.0

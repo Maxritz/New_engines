@@ -1,0 +1,4 @@
+cross-build logits binary match
+16384000 /tmp/run39-before-logits.bin
+08bb680d7e5b0e599f44e2f145499af36cfe633e2550e4f5917b49cdae52b98d  /tmp/run39-before-logits.bin
+08bb680d7e5b0e599f44e2f145499af36cfe633e2550e4f5917b49cdae52b98d  /tmp/run39-after-logits.bin
