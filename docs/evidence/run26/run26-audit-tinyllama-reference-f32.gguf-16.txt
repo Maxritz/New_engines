@@ -1,0 +1,3 @@
+type=0 calls=42 batched_tile_tokens=0 gemv_or_two_token_fallback=672
+tokens=16 backend=avx2-fma total_calls=42 batched_tile_tokens=0 gemv_or_two_token_fallback=672
+GATE FAIL: prefill contains GEMV fallback or unsupported audit backend

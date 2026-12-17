@@ -1,0 +1,153 @@
+#include "engine/tensor.h"
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <vector>
+
+using Bytes=std::vector<std::uint8_t>;
+static void put(Bytes& b,std::uint64_t v,unsigned n) { for(unsigned i=0;i<n;++i) b.push_back(std::uint8_t(v>>(8*i))); }
+static void str(Bytes& b,const char* s) { std::string text(s); put(b,text.size(),8); b.insert(b.end(),text.begin(),text.end()); }
+static void check(bool b) { if (!b) throw std::runtime_error("tensor test failed"); }
+static engine::gguf::TensorData make(std::uint32_t type,std::uint64_t cols,std::uint64_t rows,Bytes bytes) {
+    engine::gguf::Tensor t{}; t.name="weights"; t.type=type; t.dimensions={cols,rows}; t.byte_size=bytes.size();
+    return {t,std::move(bytes)};
+}
+int main() {
+    const char* path="tensor_test_fixture.tmp";
+    try {
+        // Exercise a GGUF file through inspect -> bounded read -> quantized matvec.
+        Bytes file={'G','G','U','F'}; put(file,3,4); put(file,1,8); put(file,0,8);
+        str(file,"weight"); put(file,2,4); put(file,32,8); put(file,2,8); put(file,8,4); put(file,0,8);
+        while(file.size()%32) file.push_back(0);
+        for(int r=0;r<2;++r) { file.push_back(0); file.push_back(0x38); for(int i=0;i<32;++i) file.push_back(std::uint8_t(i-16+r)); }
+        {std::ofstream f(path,std::ios::binary); f.write(reinterpret_cast<const char*>(file.data()),file.size()); check(bool(f));}
+        engine::cpu::Matrix m(engine::gguf::read_tensor(path,"weight",68));
+        check(m.rows()==2 && m.cols()==32);
+        float x[32],row[32],y[2]; for(int i=0;i<32;++i) x[i]=float(i%5-2);
+        m.multiply(x,y);
+        for(int r=0;r<2;++r) { m.row(r,row); double expected=0; for(int i=0;i<32;++i) { check(row[i]==.5f*(i-16+r)); expected+=row[i]*x[i]; } check(std::abs(y[r]-expected)<1e-5); }
+        float partial[1]={};m.multiply_rows(x,partial,1,1);check(std::abs(partial[0]-y[1])<1e-6f);
+        bool range_bad=false;try {m.multiply_rows(x,partial,2,1);}catch(const std::out_of_range&){range_bad=true;}check(range_bad);
+        bool bad=false; try { m.row(2,row); } catch(const std::out_of_range&) { bad=true; } check(bad);
+        // Packed Q8_0 head: arbitrary row slices, padded tails and negative weights/scales.
+        std::mt19937 rng(7);
+        for(std::size_t nr:{std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(17)}) {
+            constexpr std::size_t nc=96,blocks=3;Bytes data(nr*blocks*34);std::vector<float> inp(nc),baseline(nr),got(nr);
+            for(auto& v:inp)v=float(int(rng()%201)-100)/37.f;
+            for(std::size_t b=0;b<nr*blocks;++b){auto* p=data.data()+b*34;p[0]=std::uint8_t(rng());p[1]=std::uint8_t(0x30|(rng()%12)|((b%2)?0x80:0));for(int k=0;k<32;++k)p[2+k]=std::uint8_t(rng());}
+            engine::cpu::Matrix head(make(8,nc,nr,data));head.multiply(inp.data(),baseline.data());
+            for(int nt:{1,2,3,4,7,8,9}) {
+                std::vector<float> activ(nc*nt),ref(nr*nt),val(nr*nt);
+                for(auto& v:activ)v=float(int(rng()%2001)-1000)/71.f;
+                activ[0]=-127.f;auto q=engine::cpu::pack_ggml_q8_activations(activ.data(),nt,nc,false);
+                head.multiply_q8(q.data(),ref.data(),nt);
+                if(head.prepare_q8_integer_rows8()){
+                    check(head.q8_integer_rows8_bytes()==((nr+7)/8)*blocks*272);
+                    for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){
+                        head.multiply_q8_rows(q.data(),val.data(),nt,first,n);
+                        for(int t=0;t<nt;++t)for(std::size_t j=0;j<n;++j){float a=ref[t*nr+first+j],b=val[t*n+j];check(std::abs(a-b)<0.003f+std::abs(a)*0.0001f);}
+                    }
+                    head.clear_q8_integer_rows8();check(head.q8_integer_rows8_bytes()==0);
+                }
+            }
+            if(head.prepare_q8_fp32_rows8()) {
+                check(head.q8_fp32_rows8_bytes()==((nr+7)/8)*blocks*272);head.multiply(inp.data(),got.data());
+                for(std::size_t r=0;r<nr;++r)check(std::abs(baseline[r]-got[r])<0.002f+std::abs(baseline[r])*0.0001f);
+                for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){head.multiply_rows(inp.data(),got.data(),first,n);for(std::size_t j=0;j<n;++j)check(std::abs(baseline[first+j]-got[j])<0.002f+std::abs(baseline[first+j])*0.0001f);}
+                std::vector<float> without_f16c(nr);
+                head.set_q8_rows8_f16c(false); head.multiply(inp.data(),without_f16c.data());
+                head.set_q8_rows8_f16c(true); head.multiply(inp.data(),got.data());
+                for(std::size_t r=0;r<nr;++r)check(got[r]==without_f16c[r]);
+                head.set_q8_rows8_four(true);
+                for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){
+                    head.multiply_rows(inp.data(),got.data(),first,n);
+                    for(std::size_t j=0;j<n;++j)check(std::abs(without_f16c[first+j]-got[j])<0.002f+std::abs(without_f16c[first+j])*0.0001f);
+                }
+                head.set_q8_rows8_f16c(false);head.multiply(inp.data(),got.data());
+                for(std::size_t r=0;r<nr;++r)check(got[r]==without_f16c[r]);
+                head.set_q8_rows8_four(false);head.set_q8_rows8_f16c(true);
+                head.clear_q8_fp32_rows8();check(head.q8_fp32_rows8_bytes()==0);head.multiply(inp.data(),got.data());
+                for(std::size_t r=0;r<nr;++r)check(got[r]==baseline[r]);
+            }
+        }
+        // Expanded IQ4 row-interleaving, mixed token and row tails.
+        for(std::size_t nr:{std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(17)}) {
+            constexpr std::size_t nc=96,blocks=3;Bytes data(nr*blocks*18);
+            for(std::size_t b=0;b<nr*blocks;++b){auto* p=data.data()+b*18;p[0]=std::uint8_t(rng());p[1]=std::uint8_t(0x30|(rng()%12)|((b%2)?0x80:0));for(int k=0;k<16;++k)p[2+k]=std::uint8_t(rng());}
+            engine::cpu::Matrix matrix(make(20,nc,nr,data));
+            for(int nt:{1,2,3,4,7,8,9}){std::vector<float>x(nc*nt),ref(nr*nt),val(nr*nt);for(auto&v:x)v=float(int(rng()%2001)-1000)/71.f;
+                auto q=engine::cpu::pack_ggml_q8_activations(x.data(),nt,nc,false);matrix.multiply_q8(q.data(),ref.data(),nt);
+                if(matrix.prepare_q8_integer_rows8()){
+                    check(matrix.q8_integer_rows8_bytes()==((nr+7)/8)*blocks*272);
+                    for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){matrix.multiply_q8_rows(q.data(),val.data(),nt,first,n);
+                        for(int t=0;t<nt;++t)for(std::size_t j=0;j<n;++j){float a=ref[t*nr+first+j],b=val[t*n+j];check(a==b);}}
+                    matrix.clear_q8_integer_rows8();
+                }
+            }
+        }
+        // Q5_0 high-bit expansion, arbitrary row/token tails, exact reduction.
+        for(std::size_t nr:{std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(17)}) {
+            constexpr std::size_t nc=96,blocks=3;Bytes data(nr*blocks*22);
+            for(std::size_t b=0;b<nr*blocks;++b){auto* p=data.data()+b*22;p[0]=std::uint8_t(rng());p[1]=std::uint8_t(0x30|(rng()%12)|((b%2)?0x80:0));for(int k=0;k<20;++k)p[2+k]=std::uint8_t(rng());}
+            engine::cpu::Matrix matrix(make(6,nc,nr,data));
+            for(int nt:{1,2,3,4,7,8,9}){std::vector<float>x(nc*nt),ref(nr*nt),val(nr*nt);for(auto&v:x)v=float(int(rng()%2001)-1000)/71.f;
+                auto q=engine::cpu::pack_ggml_q8_activations(x.data(),nt,nc,false);matrix.multiply_q8(q.data(),ref.data(),nt);
+                if(matrix.prepare_q8_integer_rows8()){
+                    check(matrix.q8_integer_rows8_bytes()==((nr+7)/8)*blocks*272);
+                    for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){matrix.multiply_q8_rows(q.data(),val.data(),nt,first,n);
+                        for(int t=0;t<nt;++t)for(std::size_t j=0;j<n;++j)check(ref[t*nr+first+j]==val[t*n+j]);}
+                    matrix.clear_q8_integer_rows8();
+                }
+            }
+        }
+        // Signed-dot saturation edge: -128 weights and -127/+127 activations.
+        {
+            Bytes data(9*34);for(int r=0;r<9;++r){data[r*34]=0;data[r*34+1]=0x3c;for(int k=0;k<32;++k)data[r*34+2+k]=0x80;}
+            engine::cpu::Matrix head(make(8,32,9,data));engine::cpu::Q8ActivationBlock q{};q.scale=1;for(int j=0;j<32;++j)q.values[j]=std::int8_t(j%2?-127:127);q.sum=0;q.affine_sum=0;
+            float expected[9],actual[9];head.multiply_q8(&q,expected,1);
+            if(head.prepare_q8_integer_rows8()){head.multiply_q8(&q,actual,1);for(int i=0;i<9;++i)check(expected[i]==actual[i] && actual[i]==0);
+                for(int j=0;j<32;++j)q.values[j]=-127;q.sum=-4064;q.affine_sum=-4064;
+                head.multiply_q8(&q,actual,1);for(float v:actual)check(v==float(128*127*32));}
+        }
+        // F16 and F32 matrix handling uses explicit little-endian conversion.
+        engine::cpu::Matrix f16(make(1,2,1,Bytes{0,0x3c,0,0xc0}));
+        float vx[]={3,4}, vy[2]; f16.multiply(vx,vy); check(vy[0]==-5); f16.row(0,vy); check(vy[0]==1 && vy[1]==-2);
+        engine::cpu::Matrix f32(make(0,2,1,Bytes{0,0,0x80,0x3f,0,0,0,0xc0}));
+        f32.multiply(vx,vy); check(vy[0]==-5);
+        Bytes q4(18,0x97); q4[0]=0; q4[1]=0x3c; engine::cpu::Matrix four(make(2,32,1,q4));
+        four.row(0,row); for(int i=0;i<16;++i) check(row[i]==-1 && row[i+16]==1);
+        Bytes q3(110,0); q3[108]=0; q3[109]=0x3c;
+        engine::cpu::Matrix three(make(11,256,1,q3));
+        std::vector<float> q3row(256), q3x(256,1); three.row(0,q3row.data()); three.multiply(q3x.data(),vy);
+        double sum=0; for(float v:q3row) sum+=v; check(vy[0]==sum);
+        for (int type=12;type<=14;++type) {
+            const int bytes=type==12?144:type==13?176:210;
+            Bytes packed(bytes*2,0);
+            for (int b=0;b<2;++b) {
+                auto* p=packed.data()+b*bytes;
+                if (type==14) {
+                    p[209]=0x3c; for(int i=0;i<16;++i) p[192+i]=1;
+                } else {
+                    p[1]=0x3c;
+                    for(int i=0;i<4;++i) { p[4+i]=1; p[12+i]=1; }
+                    if(type==13) for(int i=0;i<32;++i) p[16+i]=0xaa;
+                    for(int i=0;i<128;++i) p[(type==13?48:16)+i]=0x21;
+                }
+            }
+            engine::cpu::Matrix matrix(make(type,512,1,packed));
+            std::vector<float> decoded(512), xx(512,1); matrix.row(0,decoded.data()); matrix.multiply(xx.data(),vy);
+            double expected=0;
+            for(int i=0;i<512;++i) {
+                float want=type==14?-32.f:(i/32)%2 ? (type==13?18.f:2.f) : 1.f;
+                check(decoded[i]==want); expected+=want;
+            }
+            check(vy[0]==expected);
+        }
+        bad=false; try { engine::cpu::Matrix invalid(make(8,31,1,Bytes(34))); } catch(const std::invalid_argument&) { bad=true; } check(bad);
+        bad=false; try { engine::cpu::Matrix invalid(make(15,256,1,Bytes(292))); } catch(const std::invalid_argument&) { bad=true; } check(bad);
+        std::remove(path); std::cout << "tensor binding tests passed\n"; return 0;
+    } catch(const std::exception& e) { std::remove(path); std::cerr << e.what() << '\n'; return 1; }
+}

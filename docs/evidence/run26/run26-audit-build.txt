@@ -1,0 +1,17 @@
+[  0%] Building CXX object CMakeFiles/engine_gguf.dir/src/gguf.cpp.o
+[  0%] Building CXX object CMakeFiles/engine_cpu.dir/src/thread_pool.cpp.o
+[ 12%] Building CXX object CMakeFiles/engine_cpu.dir/src/cpu.cpp.o
+[ 25%] Building CXX object CMakeFiles/engine_cpu.dir/src/quant.cpp.o
+[ 37%] Linking CXX static library libengine_gguf.a
+[ 37%] Built target engine_gguf
+[ 37%] Building CXX object CMakeFiles/engine_cpu.dir/src/ops.cpp.o
+[ 50%] Building CXX object CMakeFiles/engine_cpu.dir/src/decoder.cpp.o
+[ 62%] Building CXX object CMakeFiles/engine_cpu.dir/src/tensor.cpp.o
+[ 75%] Linking CXX static library libengine_cpu.a
+[ 75%] Built target engine_cpu
+[ 87%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 87%] Linking CXX static library libengine_llama.a
+[ 87%] Built target engine_llama
+[ 87%] Building CXX object CMakeFiles/prefill_dispatch_gate.dir/tests/prefill_dispatch_gate.cpp.o
+[100%] Linking CXX executable prefill_dispatch_gate
+[100%] Built target prefill_dispatch_gate

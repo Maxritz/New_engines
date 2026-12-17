@@ -1,0 +1,1306 @@
+#include "engine/quant.h"
+#include <cstring>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <limits>
+#if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define ENGINE_QUANT_X86 1
+#endif
+
+namespace engine::cpu {
+namespace {
+} // namespace
+float fp16_to_fp32(const std::uint8_t* p) {
+    const std::uint32_t h = std::uint32_t(p[0]) | (std::uint32_t(p[1]) << 8);
+    const std::uint32_t sign = (h & 0x8000u) << 16;
+    std::uint32_t exp = (h >> 10) & 31, frac = h & 1023, bits;
+    if (exp == 0) {
+        if (!frac) bits = sign;
+        else {
+            int e = -14;
+            while (!(frac & 1024)) { frac <<= 1; --e; }
+            bits = sign | (std::uint32_t(e + 127) << 23) | ((frac & 1023) << 13);
+        }
+    } else if (exp == 31) bits = sign | 0x7f800000u | (frac << 13);
+    else bits = sign | ((exp + 112) << 23) | (frac << 13);
+    float result; std::memcpy(&result, &bits, sizeof(result)); return result;
+}
+#ifdef ENGINE_QUANT_X86
+__attribute__((target("avx2,fma")))
+static void pack_q8_blocks_avx(const float* x,Q8ActivationBlock* out,std::size_t blocks) {
+    const auto absmask=_mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff));
+    const auto infinity=_mm256_set1_ps(std::numeric_limits<float>::infinity());
+    const auto c127=_mm256_set1_ps(127.f),half=_mm256_set1_ps(.5f);
+    for(std::size_t b=0;b<blocks;++b){
+        const float* p=x+b*32;__m256 v[4],a[4];__m256 mx=_mm256_setzero_ps();
+        for(int j=0;j<4;++j){v[j]=_mm256_loadu_ps(p+8*j);a[j]=_mm256_and_ps(v[j],absmask);
+            if(_mm256_movemask_ps(_mm256_cmp_ps(a[j],infinity,_CMP_LT_OQ))!=255)throw std::invalid_argument("non-finite Q8 activation");
+            mx=_mm256_max_ps(mx,a[j]);}
+        alignas(32) float lanes[8];_mm256_store_ps(lanes,mx);float max=0;for(float k:lanes)max=std::max(max,k);
+        auto& dst=out[b];dst.scale=max/127.f;if(max>0 && dst.scale==0)dst.scale=std::numeric_limits<float>::denorm_min();dst.sum=0;
+        if(max==0){std::fill_n(dst.values,32,std::int8_t(0));dst.affine_sum=0;continue;}
+        const auto vmax=_mm256_set1_ps(max);
+        for(int j=0;j<4;++j){
+            auto z=_mm256_mul_ps(_mm256_div_ps(v[j],vmax),c127);
+            auto sign=_mm256_andnot_ps(absmask,z);auto signedhalf=_mm256_or_ps(half,sign);
+            const auto ints=_mm256_cvttps_epi32(_mm256_add_ps(z,signedhalf));
+            const auto i16=_mm_packs_epi32(_mm256_castsi256_si128(ints),_mm256_extracti128_si256(ints,1));
+            const auto i8=_mm_packs_epi16(i16,i16);_mm_storel_epi64(reinterpret_cast<__m128i*>(dst.values+8*j),i8);
+        }
+        for(int j=0;j<32;++j)dst.sum+=dst.values[j];
+        dst.affine_sum=dst.scale*dst.sum;
+    }
+}
+#endif
+std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t count,std::size_t cols) {
+    if(cols%32 || (count && cols && !x) || (cols && count>std::numeric_limits<std::size_t>::max()/cols))
+        throw std::invalid_argument("invalid Q8 activation dimensions");
+    std::vector<Q8ActivationBlock> result(count*(cols/32));
+#ifdef ENGINE_QUANT_X86
+    __builtin_cpu_init();static const bool use_avx=__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    if(use_avx){pack_q8_blocks_avx(x,result.data(),result.size());return result;}
+#endif
+    for(std::size_t b=0;b<result.size();++b) {
+        auto& out=result[b];float max=0;
+        for(std::size_t j=0;j<32;++j) {const auto v=x[b*32+j];if(!std::isfinite(v))throw std::invalid_argument("non-finite Q8 activation");max=std::max(max,std::abs(v));}
+        out.scale=max/127.f; if(max>0 && out.scale==0) out.scale=std::numeric_limits<float>::denorm_min();out.sum=0;
+        for(std::size_t j=0;j<32;++j) {int q=max?int(std::round((x[b*32+j]/max)*127.f)):0;q=std::max(-127,std::min(127,q));out.values[j]=std::int8_t(q);out.sum+=q;}
+        out.affine_sum=out.scale*out.sum;
+    }
+    return result;
+}
+// IEEE binary32 to binary16 round-to-nearest-even, then back to float.
+static float round_fp16(float v) {
+    std::uint32_t x;std::memcpy(&x,&v,4);const auto sign=std::uint16_t((x>>16)&0x8000);int exp=int((x>>23)&255)-127;std::uint32_t mant=x&0x7fffff;std::uint16_t h;
+    if(exp>15) h=std::uint16_t(sign|0x7c00);
+    else if(exp>=-14){auto bits=mant>>13,rem=mant&8191;if(rem>4096 || (rem==4096 && (bits&1)))++bits;auto e=unsigned(exp+15);if(bits==1024){bits=0;++e;}h=std::uint16_t(sign|(e<<10)|bits);}
+    else if(exp<-25) h=sign;
+    else {mant|=0x800000;const int shift=-exp-1;auto bits=mant>>shift,rem=mant&((1u<<shift)-1),half=1u<<(shift-1);if(rem>half || (rem==half && (bits&1)))++bits;h=std::uint16_t(sign|bits);}
+    const std::uint8_t p[2]={std::uint8_t(h),std::uint8_t(h>>8)};return fp16_to_fp32(p);
+}
+#ifdef ENGINE_QUANT_X86
+__attribute__((target("avx2")))
+static void ggml_pack_block_avx(const float* input,float inv,bool k_format,Q8ActivationBlock& block) {
+    const auto vi=_mm256_set1_ps(inv),signmask=_mm256_set1_ps(-0.0f),half=_mm256_set1_ps(.5f),one=_mm256_set1_ps(1.f);
+    for(int j=0;j<32;j+=8){auto z=_mm256_mul_ps(_mm256_loadu_ps(input+j),vi);__m256 rounded;
+        if(k_format)rounded=_mm256_round_ps(z,_MM_FROUND_TO_NEAREST_INT|_MM_FROUND_NO_EXC);
+        else {const auto trunc=_mm256_round_ps(z,_MM_FROUND_TO_ZERO|_MM_FROUND_NO_EXC);
+            const auto diff=_mm256_andnot_ps(signmask,_mm256_sub_ps(z,trunc));
+            const auto inc=_mm256_and_ps(_mm256_cmp_ps(diff,half,_CMP_GE_OQ),_mm256_or_ps(one,_mm256_and_ps(signmask,z)));
+            rounded=_mm256_add_ps(trunc,inc);}
+        auto i=_mm256_cvttps_epi32(rounded);const auto i16=_mm_packs_epi32(_mm256_castsi256_si128(i),_mm256_extracti128_si256(i,1));
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(block.values+j),_mm_packs_epi16(i16,i16));
+    }
+    block.sum=0;for(int j=0;j<32;++j)block.sum+=block.values[j];
+}
+#endif
+std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size_t count,std::size_t cols,bool k_format) {
+    if((k_format?cols%256:cols%32) || (count && cols && !x) || (cols && count>std::numeric_limits<std::size_t>::max()/cols))throw std::invalid_argument("invalid ggml Q8 dimensions");
+    std::vector<Q8ActivationBlock> out(count*(cols/32));const auto group=k_format?256u:32u;
+    for(std::size_t t=0;t<count;++t)for(std::size_t start=0;start<cols;start+=group){
+        const float* p=x+t*cols+start;float amax=0,signedmax=0;
+        for(unsigned j=0;j<group;++j){float v=p[j];if(!std::isfinite(v))throw std::invalid_argument("non-finite ggml Q8 input");if(std::abs(v)>amax){amax=std::abs(v);signedmax=v;}}
+        const float d=k_format?(amax?1.f/(-127.f/signedmax):0.f):amax/127.f;
+        const float inv=k_format?(amax?-127.f/signedmax:0.f):(d?1.f/d:0.f);
+        if(!std::isfinite(inv))throw std::invalid_argument("ggml Q8 scale overflow");
+        for(unsigned sub=0;sub<group/32;++sub){auto& block=out[t*(cols/32)+start/32+sub];block.scale=k_format?d:round_fp16(d);block.sum=0;
+#ifdef ENGINE_QUANT_X86
+            static const bool use_avx=[](){__builtin_cpu_init();return bool(__builtin_cpu_supports("avx2"));}();
+            if(use_avx){ggml_pack_block_avx(p+sub*32,inv,k_format,block);block.affine_sum=block.scale*block.sum;continue;}
+#endif
+            for(unsigned j=0;j<32;++j){const float v=p[sub*32+j]*inv;int q=k_format?int(std::nearbyint(v)):int(std::round(v));q=std::max(-128,std::min(127,q));block.values[j]=std::int8_t(q);block.sum+=q;}
+            block.affine_sum=block.scale*block.sum;
+        }
+    }return out;
+}
+std::vector<Q8ActivationBlock> pack_ggml_q8_1_activations(const float* x,std::size_t count,std::size_t cols){
+    auto out=pack_ggml_q8_activations(x,count,cols,false);
+    for(std::size_t b=0;b<out.size();++b){float amax=0;for(int j=0;j<32;++j)amax=std::max(amax,std::abs(x[b*32+j]));
+        out[b].affine_sum=round_fp16(float(out[b].sum)*(amax/127.f));}
+    return out;
+}
+namespace {
+template <bool q4>
+bool gemv(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = q4 ? 18 : 34;
+    if (cols % 32 || (cols / 32 && rows > std::numeric_limits<std::size_t>::max() / (cols / 32)) ||
+        (rows * (cols / 32) > std::numeric_limits<std::size_t>::max() / bytes)) return false;
+    const auto blocks = cols / 32;
+    for (std::size_t r = 0; r < rows; ++r) {
+        float sum = 0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const float d = fp16_to_fp32(p);
+            if constexpr (q4) {
+                for (std::size_t j = 0; j < 16; ++j) {
+                    sum += d * (int(p[2+j] & 15) - 8) * x[b*32+j];
+                    sum += d * (int(p[2+j] >> 4) - 8) * x[b*32+j+16];
+                }
+            } else {
+                for (std::size_t j = 0; j < 32; ++j) {
+                    const int v = p[2+j] < 128 ? p[2+j] : int(p[2+j]) - 256;
+                    sum += d * v * x[b*32+j];
+                }
+            }
+        }
+        y[r] = sum;
+    }
+    return true;
+}
+}
+bool dequant_32_block(std::uint32_t type, const std::uint8_t* p, float* out) {
+    if ((type != 6 && type != 7 && type != 20) || !p || !out) return false;
+    const float scale=fp16_to_fp32(p);
+    if (type==20) {
+        constexpr int table[16]={-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113};
+        for (std::size_t j=0;j<16;++j) {
+            out[j]=scale*table[p[2+j]&15]; out[j+16]=scale*table[p[2+j]>>4];
+        }
+    } else {
+        const float offset=type==7?fp16_to_fp32(p+2):0;
+        const auto* high=p+(type==7?4:2); const auto* low=high+4;
+        for (std::size_t j=0;j<32;++j) {
+            const int nibble=j<16?low[j]&15:low[j-16]>>4;
+            const int hi=(high[j/8]>>(j%8))&1;
+            const int v=(nibble|(hi<<4))-(type==6?16:0);
+            out[j]=scale*v+offset;
+        }
+    }
+    return true;
+}
+bool dequant_k_block(std::uint32_t type, const std::uint8_t* p, float* out) {
+    if ((type != 12 && type != 13 && type != 14) || !p || !out) return false;
+    if (type == 12 || type == 13) {
+        const float d=fp16_to_fp32(p), dmin=fp16_to_fp32(p+2);
+        const auto* scales=p+4;
+        const auto* high=type==13?p+16:nullptr;
+        const auto* low=p+(type==13?48:16);
+        for (std::size_t i=0;i<256;++i) {
+            const auto group=i/32;
+            const int sc=group<4 ? scales[group]&63 : (scales[group+4]&15)|((scales[group-4]>>6)<<4);
+            const int mn=group<4 ? scales[group+4]&63 : (scales[group+4]>>4)|((scales[group]>>6)<<4);
+            const auto lane=i%32;
+            const auto packed=low[(group/2)*32+lane];
+            int q=group%2 ? packed>>4 : packed&15;
+            if (high && (high[lane] & (1u<<group))) q+=16;
+            out[i]=d*sc*q-dmin*mn;
+        }
+    } else {
+        const auto* low=p; const auto* high=p+128; const auto* scales=p+192;
+        const float d=fp16_to_fp32(p+208);
+        for (std::size_t i=0;i<256;++i) {
+            const auto half=i/128, local=i%128, part=local/32, lane=local%32;
+            const auto v=low[half*64+(part%2)*32+lane];
+            const int lo=part<2 ? v&15 : v>>4;
+            const int hi=(high[half*32+lane]>>(2*part))&3;
+            const auto raw=scales[half*8+part*2+lane/16];
+            const int scale=raw<128?int(raw):int(raw)-256;
+            out[i]=d*scale*((lo|(hi<<4))-32);
+        }
+    }
+    return true;
+}
+bool gemv_q3_k_scalar(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 110;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const auto blocks = cols / 256;
+    for (std::size_t r = 0; r < rows; ++r) {
+        float sum = 0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* masks = p; const auto* qs = p + 32; const auto* scales = p + 96;
+            const float d = fp16_to_fp32(p + 108);
+            for (std::size_t j = 0; j < 256; ++j) {
+                const std::size_t group = j / 16;
+                const unsigned lo = (scales[group % 8] >> (group < 8 ? 0 : 4)) & 15;
+                const unsigned hi = (scales[8 + group % 4] >> (2 * (group / 4))) & 3;
+                const int scale = int(lo | (hi << 4)) - 32;
+                const std::size_t half_index = j / 128, local = j % 128;
+                const std::size_t chunk = local / 32, lane = local % 32;
+                const int q = int((qs[half_index * 32 + lane] >> (2 * chunk)) & 3) -
+                              ((masks[lane] & (1u << (half_index * 4 + chunk))) ? 0 : 4);
+                sum += d * scale * q * x[b * 256 + j];
+            }
+        }
+        y[r] = sum;
+    }
+    return true;
+}
+bool gemv_q4_0_scalar(const std::uint8_t* a, const float* x, float* y, std::size_t r, std::size_t c) { return gemv<true>(a,x,y,r,c); }
+bool gemv_q8_0_scalar(const std::uint8_t* a, const float* x, float* y, std::size_t r, std::size_t c) { return gemv<false>(a,x,y,r,c); }
+namespace {
+template<int type> bool gemv_k_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=type==13?176:210;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) || rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes)return false;
+    for(std::size_t r=0;r<rows;++r){float sum=0;for(std::size_t b=0;b<cols/256;++b){float values[256];dequant_k_block(type,a+(r*(cols/256)+b)*bytes,values);for(std::size_t j=0;j<256;++j)sum+=values[j]*x[b*256+j];}y[r]=sum;}return true;
+}
+}
+bool gemv_q5_k_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t r,std::size_t c){return gemv_k_scalar<13>(a,x,y,r,c);}
+bool gemv_q6_k_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t r,std::size_t c){return gemv_k_scalar<14>(a,x,y,r,c);}
+namespace {
+template<bool affine>
+bool q5_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    for(std::size_t r=0;r<rows;++r) {
+        float sum=0;
+        for(std::size_t b=0;b<cols/32;++b) {
+            float values[32]; dequant_32_block(affine?7:6,a+(r*(cols/32)+b)*bytes,values);
+            for(std::size_t j=0;j<32;++j) sum+=values[j]*x[b*32+j];
+        }
+        y[r]=sum;
+    }
+    return true;
+}
+}
+bool gemv_q5_0_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t r,std::size_t c) { return q5_scalar<false>(a,x,y,r,c); }
+bool gemv_q5_1_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t r,std::size_t c) { return q5_scalar<true>(a,x,y,r,c); }
+bool gemv_q4_k_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=144;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) ||
+       rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    for(std::size_t r=0;r<rows;++r) {
+        float sum=0;
+        for(std::size_t b=0;b<cols/256;++b) {
+            float values[256]; dequant_k_block(12,a+(r*(cols/256)+b)*bytes,values);
+            for(std::size_t j=0;j<256;++j) sum+=values[j]*x[b*256+j];
+        }
+        y[r]=sum;
+    }
+    return true;
+}
+bool gemv_iq4_nl_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=18;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    for(std::size_t r=0;r<rows;++r) {
+        float sum=0;
+        for(std::size_t b=0;b<cols/32;++b) {
+            float values[32]; dequant_32_block(20,a+(r*(cols/32)+b)*bytes,values);
+            for(std::size_t j=0;j<32;++j) sum+=values[j]*x[b*32+j];
+        }
+        y[r]=sum;
+    }
+    return true;
+}
+#ifdef ENGINE_QUANT_X86
+namespace {
+bool has_avx2_fma() {
+    __builtin_cpu_init();
+    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+}
+__attribute__((target("avx2,fma")))
+float sum8(__m256 value) {
+    alignas(32) float lanes[8]; _mm256_store_ps(lanes,value);
+    float sum=0; for(float v:lanes) sum+=v; return sum;
+}
+// Runtime-dispatched F16C conversion for an experimental GEMM8 path.
+__attribute__((target("avx2,fma,f16c"),always_inline))
+static inline float fp16_to_fp32_f16c(const std::uint8_t* p) {
+    std::uint16_t h; std::memcpy(&h,p,sizeof(h)); return _cvtsh_ss(h);
+}
+template<bool affine>
+__attribute__((target("avx2,fma")))
+bool gemv_q5_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const auto blocks=cols/32;
+    const auto mask=_mm_set1_epi8(15); const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 sums[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bitsvec=_mm256_set1_epi32(static_cast<int>(bits));
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto low=_mm_and_si128(raw,mask), upper=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p));
+            const auto offset=_mm256_set1_ps(affine?fp16_to_fp32(p+2):0);
+            for(int g=0;g<4;++g) {
+                auto bytes16=g<2?low:upper;
+                if(g%2) bytes16=_mm_srli_si128(bytes16,8);
+                auto q=_mm256_cvtepu8_epi32(bytes16);
+                const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                const auto hi=_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bitsvec,shift),_mm256_set1_epi32(1)),4);
+                q=_mm256_or_si256(q,hi);
+                if constexpr(!affine) q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto v=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);
+                sums[g]=_mm256_fmadd_ps(v,_mm256_loadu_ps(x+b*32+g*8),sums[g]);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(sums[0],sums[1]),_mm256_add_ps(sums[2],sums[3])));
+    }
+    return true;
+}
+template<bool affine>
+__attribute__((target("avx2,fma")))
+bool gemv2_q5_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes || rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+    const auto blocks=cols/32;
+    const auto mask=_mm_set1_epi8(15); const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 sums[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        __m256 sums2[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bitsvec=_mm256_set1_epi32(static_cast<int>(bits));
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto low=_mm_and_si128(raw,mask), upper=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p));
+            const auto offset=_mm256_set1_ps(affine?fp16_to_fp32(p+2):0);
+            for(int g=0;g<4;++g) {
+                auto bytes16=g<2?low:upper;
+                if(g%2) bytes16=_mm_srli_si128(bytes16,8);
+                auto q=_mm256_cvtepu8_epi32(bytes16);
+                const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                const auto hi=_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bitsvec,shift),_mm256_set1_epi32(1)),4);
+                q=_mm256_or_si256(q,hi);
+                if constexpr(!affine) q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto v=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);
+                sums[g]=_mm256_fmadd_ps(v,_mm256_loadu_ps(x+b*32+g*8),sums[g]);
+                sums2[g]=_mm256_fmadd_ps(v,_mm256_loadu_ps(x+cols+b*32+g*8),sums2[g]);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(sums[0],sums[1]),_mm256_add_ps(sums[2],sums[3])));
+        y[rows+r]=sum8(_mm256_add_ps(_mm256_add_ps(sums2[0],sums2[1]),_mm256_add_ps(sums2[2],sums2[3])));
+    }
+    return true;
+}
+template<int type>
+__attribute__((target("avx2,fma")))
+bool gemv_k_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=type==13?176:210;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) || rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes)return false;
+    const auto mask15=_mm256_set1_epi8(15),mask3=_mm256_set1_epi8(3),zero=_mm256_setzero_si256();
+    for(std::size_t r=0;r<rows;++r){__m256 sum[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<cols/256;++b){const auto* p=a+(r*(cols/256)+b)*bytes;
+            const float d=fp16_to_fp32(p+(type==13?0:208));
+            for(std::size_t g=0;g<8;++g){__m256i q;float scale0,scale1,offset=0;
+                if constexpr(type==13){const auto* sc=p+4;const int sca=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
+                    const int mn=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
+                    scale0=scale1=d*sca;offset=fp16_to_fp32(p+2)*mn;
+                    auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+48+(g/2)*32));
+                    if(g%2)lo=_mm256_srli_epi16(lo,4);
+                    lo=_mm256_and_si256(lo,mask15);
+                    auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+16));
+                    const auto selected=_mm256_and_si256(hi,_mm256_set1_epi8(static_cast<char>(1u<<g)));
+                    q=_mm256_or_si256(lo,_mm256_andnot_si256(_mm256_cmpeq_epi8(selected,zero),_mm256_set1_epi8(16)));
+                }else{const auto half=g/4,part=g%4;auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+half*64+(part%2)*32));
+                    if(part>=2)lo=_mm256_srli_epi16(lo,4);
+                    lo=_mm256_and_si256(lo,mask15);
+                    auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+128+half*32));
+                    hi=_mm256_and_si256(_mm256_srlv_epi32(hi,_mm256_set1_epi32(2*part)),mask3);
+                    q=_mm256_sub_epi8(_mm256_or_si256(lo,_mm256_slli_epi16(hi,4)),_mm256_set1_epi8(32));
+                    const auto* scales=p+192+half*8+part*2;const int s0=scales[0]<128?scales[0]:int(scales[0])-256;const int s1=scales[1]<128?scales[1]:int(scales[1])-256;
+                    scale0=d*s0;scale1=d*s1;
+                }
+                const auto low=_mm256_castsi256_si128(q),high=_mm256_extracti128_si256(q,1);const auto* v=x+b*256+g*32;
+                for(int k=0;k<4;++k){auto lane=k<2?low:high;if(k%2)lane=_mm_srli_si128(lane,8);
+                    const auto ints=type==13?_mm256_cvtepu8_epi32(lane):_mm256_cvtepi8_epi32(lane);
+                    auto w=_mm256_mul_ps(_mm256_cvtepi32_ps(ints),_mm256_set1_ps(k<2?scale0:scale1));
+                    if constexpr(type==13)w=_mm256_sub_ps(w,_mm256_set1_ps(offset));
+                    sum[k]=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+8*k),sum[k]);}
+            }
+        }y[r]=sum8(_mm256_add_ps(_mm256_add_ps(sum[0],sum[1]),_mm256_add_ps(sum[2],sum[3])));
+    }return true;
+}
+__attribute__((target("avx2,fma")))
+bool gemv_q4_k_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=144;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) ||
+       rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const auto blocks=cols/256; const __m128i mask=_mm_set1_epi8(15);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* sc=p+4; const auto* qs=p+16;
+            const float d=fp16_to_fp32(p), dmin=fp16_to_fp32(p+2);
+            for(std::size_t group=0;group<8;++group) {
+                const int scale=group<4 ? sc[group]&63 : (sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                const int minimum=group<4 ? sc[group+4]&63 : (sc[group+4]>>4)|((sc[group]>>6)<<4);
+                const auto vs=_mm256_set1_ps(d*scale), vm=_mm256_set1_ps(dmin*minimum);
+                const auto* packed=qs+(group/2)*32;
+                auto a0=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed));
+                auto a1=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed+16));
+                if(group%2) { a0=_mm_srli_epi16(a0,4); a1=_mm_srli_epi16(a1,4); }
+                a0=_mm_and_si128(a0,mask);a1=_mm_and_si128(a1,mask);
+                const auto q0=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a0));
+                const auto q1=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a0,8)));
+                const auto q2=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a1));
+                const auto q3=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a1,8)));
+                const auto* v=x+b*256+group*32;
+                s0=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q0),vm),_mm256_loadu_ps(v),s0);
+                s1=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q1),vm),_mm256_loadu_ps(v+8),s1);
+                s2=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q2),vm),_mm256_loadu_ps(v+16),s2);
+                s3=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q3),vm),_mm256_loadu_ps(v+24),s3);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+    }
+    return true;
+}
+__attribute__((target("avx2,fma")))
+bool gemv2_q4_k_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=144;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) ||
+       rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes || rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+    const auto blocks=cols/256; const __m128i mask=_mm_set1_epi8(15);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,t0=s0,t1=s0,t2=s0,t3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* sc=p+4; const auto* qs=p+16;
+            const float d=fp16_to_fp32(p), dmin=fp16_to_fp32(p+2);
+            for(std::size_t group=0;group<8;++group) {
+                const int scale=group<4 ? sc[group]&63 : (sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                const int minimum=group<4 ? sc[group+4]&63 : (sc[group+4]>>4)|((sc[group]>>6)<<4);
+                const auto vs=_mm256_set1_ps(d*scale), vm=_mm256_set1_ps(dmin*minimum);
+                const auto* packed=qs+(group/2)*32;
+                auto a0=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed));
+                auto a1=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed+16));
+                if(group%2) { a0=_mm_srli_epi16(a0,4); a1=_mm_srli_epi16(a1,4); }
+                a0=_mm_and_si128(a0,mask);a1=_mm_and_si128(a1,mask);
+                const auto q0=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a0));
+                const auto q1=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a0,8)));
+                const auto q2=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a1));
+                const auto q3=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a1,8)));
+                const auto* v=x+b*256+group*32;
+                const auto w0=_mm256_sub_ps(_mm256_mul_ps(vs,q0),vm);
+                const auto w1=_mm256_sub_ps(_mm256_mul_ps(vs,q1),vm);
+                const auto w2=_mm256_sub_ps(_mm256_mul_ps(vs,q2),vm);
+                const auto w3=_mm256_sub_ps(_mm256_mul_ps(vs,q3),vm);
+                const auto* z=v+cols;
+                s0=_mm256_fmadd_ps(w0,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w1,_mm256_loadu_ps(v+8),s1);
+                s2=_mm256_fmadd_ps(w2,_mm256_loadu_ps(v+16),s2); s3=_mm256_fmadd_ps(w3,_mm256_loadu_ps(v+24),s3);
+                t0=_mm256_fmadd_ps(w0,_mm256_loadu_ps(z),t0); t1=_mm256_fmadd_ps(w1,_mm256_loadu_ps(z+8),t1);
+                t2=_mm256_fmadd_ps(w2,_mm256_loadu_ps(z+16),t2); t3=_mm256_fmadd_ps(w3,_mm256_loadu_ps(z+24),t3);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+        y[rows+r]=sum8(_mm256_add_ps(_mm256_add_ps(t0,t1),_mm256_add_ps(t2,t3)));
+    }
+    return true;
+}
+__attribute__((target("avx2,fma")))
+bool gemv_iq4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=18;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    const __m128i mask=_mm_set1_epi8(15);
+    const auto blocks=cols/32;
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+            const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+            const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+            const auto v0=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(lo));
+            const auto v1=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(lo,8)));
+            const auto v2=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(hi));
+            const auto v3=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(hi,8)));
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p)); const auto* v=x+b*32;
+            s0=_mm256_fmadd_ps(_mm256_mul_ps(v0,scale),_mm256_loadu_ps(v),s0);
+            s1=_mm256_fmadd_ps(_mm256_mul_ps(v1,scale),_mm256_loadu_ps(v+8),s1);
+            s2=_mm256_fmadd_ps(_mm256_mul_ps(v2,scale),_mm256_loadu_ps(v+16),s2);
+            s3=_mm256_fmadd_ps(_mm256_mul_ps(v3,scale),_mm256_loadu_ps(v+24),s3);
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+    }
+    return true;
+}
+// Two weight rows share each input-vector load, retaining per-row accumulation order.
+__attribute__((target("avx2,fma")))
+bool gemv_iq4_rows2_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=18;const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%32 || (cols/32 && rows>max/(cols/32)) || rows*(cols/32)>max/bytes)return false;
+    const auto blocks=cols/32;
+    const auto table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    const auto mask=_mm_set1_epi8(15);
+    std::size_t r=0;
+    for(;r+1<rows;r+=2){
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,t0=s0,t1=s0,t2=s0,t3=s0;
+        for(std::size_t b=0;b<blocks;++b){
+            const auto* p=a+(r*blocks+b)*bytes;const auto* q=p+blocks*bytes;
+            const auto pr=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+            const auto qr=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q+2));
+            const auto pl=_mm_shuffle_epi8(table,_mm_and_si128(pr,mask));
+            const auto ph=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(pr,4),mask));
+            const auto ql=_mm_shuffle_epi8(table,_mm_and_si128(qr,mask));
+            const auto qh=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(qr,4),mask));
+            const auto ps=_mm256_set1_ps(fp16_to_fp32(p)),qs=_mm256_set1_ps(fp16_to_fp32(q));
+            const auto x0=_mm256_loadu_ps(x+b*32),x1=_mm256_loadu_ps(x+b*32+8),x2=_mm256_loadu_ps(x+b*32+16),x3=_mm256_loadu_ps(x+b*32+24);
+#define ENGINE_IQ4_ROWS2_ACC(S,T,P,Q,X) \
+            S=_mm256_fmadd_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(P)),ps),X,S); \
+            T=_mm256_fmadd_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(Q)),qs),X,T)
+            ENGINE_IQ4_ROWS2_ACC(s0,t0,pl,ql,x0);
+            ENGINE_IQ4_ROWS2_ACC(s1,t1,_mm_srli_si128(pl,8),_mm_srli_si128(ql,8),x1);
+            ENGINE_IQ4_ROWS2_ACC(s2,t2,ph,qh,x2);
+            ENGINE_IQ4_ROWS2_ACC(s3,t3,_mm_srli_si128(ph,8),_mm_srli_si128(qh,8),x3);
+#undef ENGINE_IQ4_ROWS2_ACC
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+        y[r+1]=sum8(_mm256_add_ps(_mm256_add_ps(t0,t1),_mm256_add_ps(t2,t3)));
+    }
+    if(r<rows)return gemv_iq4_avx(a+r*blocks*bytes,x,y+r,1,cols);
+    return true;
+}
+// Decode each IQ4 block once for a pair of independent input vectors.
+__attribute__((target("avx2,fma")))
+bool gemv2_iq4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=18;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes || rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113),mask=_mm_set1_epi8(15);
+    const auto blocks=cols/32;
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 a0=_mm256_setzero_ps(),a1=a0,a2=a0,a3=a0,b0=a0,b1=a0,b2=a0,b3=a0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+            const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+            const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p));
+            const auto v0=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(lo)),scale);
+            const auto v1=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(lo,8))),scale);
+            const auto v2=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(hi)),scale);
+            const auto v3=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(hi,8))),scale);
+            const auto* p0=x+b*32; const auto* p1=p0+cols;
+            a0=_mm256_fmadd_ps(v0,_mm256_loadu_ps(p0),a0); a1=_mm256_fmadd_ps(v1,_mm256_loadu_ps(p0+8),a1);
+            a2=_mm256_fmadd_ps(v2,_mm256_loadu_ps(p0+16),a2); a3=_mm256_fmadd_ps(v3,_mm256_loadu_ps(p0+24),a3);
+            b0=_mm256_fmadd_ps(v0,_mm256_loadu_ps(p1),b0); b1=_mm256_fmadd_ps(v1,_mm256_loadu_ps(p1+8),b1);
+            b2=_mm256_fmadd_ps(v2,_mm256_loadu_ps(p1+16),b2); b3=_mm256_fmadd_ps(v3,_mm256_loadu_ps(p1+24),b3);
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(a0,a1),_mm256_add_ps(a2,a3)));
+        y[rows+r]=sum8(_mm256_add_ps(_mm256_add_ps(b0,b1),_mm256_add_ps(b2,b3)));
+    }
+    return true;
+}
+template<bool affine>
+__attribute__((target("avx2,fma")))
+bool gemm4_q5_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%32 || rows>max/4 || cols>max/4 || (cols/32 && rows>max/(cols/32)) || rows*(cols/32)>max/bytes)return false;
+    const auto blocks=cols/32;const auto mask=_mm_set1_epi8(15);const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bv=_mm256_set1_epi32(static_cast<int>(bits));const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto lo=_mm_and_si128(raw,mask),hi=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p)),offset=_mm256_set1_ps(affine?fp16_to_fp32(p+2):0);
+            for(int g=0;g<4;++g){
+                auto bytes8=g<2?lo:hi;if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                auto q=_mm256_cvtepu8_epi32(bytes8);const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                q=_mm256_or_si256(q,_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bv,shift),_mm256_set1_epi32(1)),4));
+                if constexpr(!affine)q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto w=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);const auto* v=x+b*32+g*8;
+                s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+    }
+    return true;
+}
+// Four-token register tile. Each decoded eight-weight vector is reused for
+// four independent FP32 activations before advancing to the next group.
+template<bool kquant>
+__attribute__((target("avx2,fma")))
+bool gemm4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t block=kquant?256:32,bytes=kquant?144:18;
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%block || rows>max/4 || cols>max/4 ||
+       (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes) return false;
+    const auto blocks=cols/block; const __m128i mask=_mm_set1_epi8(15);
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            if constexpr(!kquant) {
+                const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+                const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                const auto scale=_mm256_set1_ps(fp16_to_fp32(p));
+                for(int g=0;g<4;++g) {
+                    auto bytes8=g<2?lo:hi; if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                    const auto w=_mm256_mul_ps(scale,_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes8)));
+                    const auto* v=x+b*32+g*8;
+                    s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);
+                    s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                    s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);
+                    s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                }
+            } else {
+                const auto* sc=p+4;const auto* qs=p+16;const float d=fp16_to_fp32(p),dm=fp16_to_fp32(p+2);
+                for(std::size_t group=0;group<8;++group) {
+                    const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                    const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                    const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
+                    const auto* packed=qs+(group/2)*32;
+                    for(int g=0;g<4;++g) {
+                        auto raw=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(packed+g*8));
+                        if(group%2)raw=_mm_srli_epi16(raw,4);
+                        raw=_mm_and_si128(raw,mask);
+                        const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
+                        const auto* v=x+b*256+group*32+g*8;
+                        s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                        s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                    }
+                }
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+    }
+    return true;
+}
+template<bool affine>
+__attribute__((target("avx2,fma")))
+bool gemm8_q5_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%32 || rows>max/8 || cols>max/8 || (cols/32 && rows>max/(cols/32)) || rows*(cols/32)>max/bytes)return false;
+    const auto blocks=cols/32;const auto mask=_mm_set1_epi8(15);const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,s4=s0,s5=s0,s6=s0,s7=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bv=_mm256_set1_epi32(static_cast<int>(bits));const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto lo=_mm_and_si128(raw,mask),hi=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32(p)),offset=_mm256_set1_ps(affine?fp16_to_fp32(p+2):0);
+            for(int g=0;g<4;++g){
+                auto bytes8=g<2?lo:hi;if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                auto q=_mm256_cvtepu8_epi32(bytes8);const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                q=_mm256_or_si256(q,_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bv,shift),_mm256_set1_epi32(1)),4));
+                if constexpr(!affine)q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto w=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);const auto* v=x+b*32+g*8;
+                s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+        y[4*rows+r]=sum8(s4);y[5*rows+r]=sum8(s5);y[6*rows+r]=sum8(s6);y[7*rows+r]=sum8(s7);
+    }
+    return true;
+}
+// Eight-token register tile. Each decoded eight-weight vector is reused for
+// eight independent FP32 activations before advancing to the next group.
+template<bool kquant>
+__attribute__((target("avx2,fma")))
+bool gemm8_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t block=kquant?256:32,bytes=kquant?144:18;
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%block || rows>max/8 || cols>max/8 ||
+       (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes) return false;
+    const auto blocks=cols/block; const __m128i mask=_mm_set1_epi8(15);
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,s4=s0,s5=s0,s6=s0,s7=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            if constexpr(!kquant) {
+                const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+                const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                const auto scale=_mm256_set1_ps(fp16_to_fp32(p));
+                for(int g=0;g<4;++g) {
+                    auto bytes8=g<2?lo:hi; if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                    const auto w=_mm256_mul_ps(scale,_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes8)));
+                    const auto* v=x+b*32+g*8;
+                    s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);
+                    s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                    s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);
+                    s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                    s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                    s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+                }
+            } else {
+                const auto* sc=p+4;const auto* qs=p+16;const float d=fp16_to_fp32(p),dm=fp16_to_fp32(p+2);
+                for(std::size_t group=0;group<8;++group) {
+                    const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                    const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                    const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
+                    const auto* packed=qs+(group/2)*32;
+                    for(int g=0;g<4;++g) {
+                        auto raw=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(packed+g*8));
+                        if(group%2)raw=_mm_srli_epi16(raw,4);
+                        raw=_mm_and_si128(raw,mask);
+                        const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
+                        const auto* v=x+b*256+group*32+g*8;
+                        s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                        s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                        s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                        s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+                    }
+                }
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+        y[4*rows+r]=sum8(s4);y[5*rows+r]=sum8(s5);y[6*rows+r]=sum8(s6);y[7*rows+r]=sum8(s7);
+    }
+    return true;
+}
+template<bool affine>
+__attribute__((target("avx2,fma,f16c")))
+bool gemm8_q5_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%32 || rows>max/8 || cols>max/8 || (cols/32 && rows>max/(cols/32)) || rows*(cols/32)>max/bytes)return false;
+    const auto blocks=cols/32;const auto mask=_mm_set1_epi8(15);const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,s4=s0,s5=s0,s6=s0,s7=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bv=_mm256_set1_epi32(static_cast<int>(bits));const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto lo=_mm_and_si128(raw,mask),hi=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32_f16c(p)),offset=_mm256_set1_ps(affine?fp16_to_fp32_f16c(p+2):0);
+            for(int g=0;g<4;++g){
+                auto bytes8=g<2?lo:hi;if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                auto q=_mm256_cvtepu8_epi32(bytes8);const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                q=_mm256_or_si256(q,_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bv,shift),_mm256_set1_epi32(1)),4));
+                if constexpr(!affine)q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto w=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);const auto* v=x+b*32+g*8;
+                s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+        y[4*rows+r]=sum8(s4);y[5*rows+r]=sum8(s5);y[6*rows+r]=sum8(s6);y[7*rows+r]=sum8(s7);
+    }
+    return true;
+}
+template<bool kquant>
+__attribute__((target("avx2,fma,f16c")))
+bool gemm8_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t block=kquant?256:32,bytes=kquant?144:18;
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%block || rows>max/8 || cols>max/8 ||
+       (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes) return false;
+    const auto blocks=cols/block; const __m128i mask=_mm_set1_epi8(15);
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0,s4=s0,s5=s0,s6=s0,s7=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            if constexpr(!kquant) {
+                const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+                const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                const auto scale=_mm256_set1_ps(fp16_to_fp32_f16c(p));
+                for(int g=0;g<4;++g) {
+                    auto bytes8=g<2?lo:hi; if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                    const auto w=_mm256_mul_ps(scale,_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes8)));
+                    const auto* v=x+b*32+g*8;
+                    s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);
+                    s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                    s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);
+                    s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                    s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                    s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+                }
+            } else {
+                const auto* sc=p+4;const auto* qs=p+16;const float d=fp16_to_fp32_f16c(p),dm=fp16_to_fp32_f16c(p+2);
+                for(std::size_t group=0;group<8;++group) {
+                    const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                    const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                    const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
+                    const auto* packed=qs+(group/2)*32;
+                    for(int g=0;g<4;++g) {
+                        auto raw=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(packed+g*8));
+                        if(group%2)raw=_mm_srli_epi16(raw,4);
+                        raw=_mm_and_si128(raw,mask);
+                        const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
+                        const auto* v=x+b*256+group*32+g*8;
+                        s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                        s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                        s4=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+4*cols),s4);s5=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+5*cols),s5);
+                        s6=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+6*cols),s6);s7=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+7*cols),s7);
+                    }
+                }
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+        y[4*rows+r]=sum8(s4);y[5*rows+r]=sum8(s5);y[6*rows+r]=sum8(s6);y[7*rows+r]=sum8(s7);
+    }
+    return true;
+}
+template<bool affine>
+__attribute__((target("avx2,fma,f16c")))
+bool gemv_q5_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=affine?24:22;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const auto blocks=cols/32;
+    const auto mask=_mm_set1_epi8(15); const auto lanes=_mm256_setr_epi32(0,1,2,3,4,5,6,7);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 sums[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* high=p+(affine?4:2);
+            const std::uint32_t bits=std::uint32_t(high[0])|(std::uint32_t(high[1])<<8)|(std::uint32_t(high[2])<<16)|(std::uint32_t(high[3])<<24);
+            const auto bitsvec=_mm256_set1_epi32(static_cast<int>(bits));
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(high+4));
+            const auto low=_mm_and_si128(raw,mask), upper=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+            const auto scale=_mm256_set1_ps(fp16_to_fp32_f16c(p));
+            const auto offset=_mm256_set1_ps(affine?fp16_to_fp32_f16c(p+2):0);
+            for(int g=0;g<4;++g) {
+                auto bytes16=g<2?low:upper;
+                if(g%2) bytes16=_mm_srli_si128(bytes16,8);
+                auto q=_mm256_cvtepu8_epi32(bytes16);
+                const auto shift=_mm256_add_epi32(lanes,_mm256_set1_epi32(g*8));
+                const auto hi=_mm256_slli_epi32(_mm256_and_si256(_mm256_srlv_epi32(bitsvec,shift),_mm256_set1_epi32(1)),4);
+                q=_mm256_or_si256(q,hi);
+                if constexpr(!affine) q=_mm256_sub_epi32(q,_mm256_set1_epi32(16));
+                const auto v=_mm256_add_ps(_mm256_mul_ps(scale,_mm256_cvtepi32_ps(q)),offset);
+                sums[g]=_mm256_fmadd_ps(v,_mm256_loadu_ps(x+b*32+g*8),sums[g]);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(sums[0],sums[1]),_mm256_add_ps(sums[2],sums[3])));
+    }
+    return true;
+}
+
+__attribute__((target("avx2,fma,f16c")))
+bool gemv_q4_k_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=144;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) ||
+       rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const auto blocks=cols/256; const __m128i mask=_mm_set1_epi8(15);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes; const auto* sc=p+4; const auto* qs=p+16;
+            const float d=fp16_to_fp32_f16c(p), dmin=fp16_to_fp32_f16c(p+2);
+            for(std::size_t group=0;group<8;++group) {
+                const int scale=group<4 ? sc[group]&63 : (sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                const int minimum=group<4 ? sc[group+4]&63 : (sc[group+4]>>4)|((sc[group]>>6)<<4);
+                const auto vs=_mm256_set1_ps(d*scale), vm=_mm256_set1_ps(dmin*minimum);
+                const auto* packed=qs+(group/2)*32;
+                auto a0=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed));
+                auto a1=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed+16));
+                if(group%2) { a0=_mm_srli_epi16(a0,4); a1=_mm_srli_epi16(a1,4); }
+                a0=_mm_and_si128(a0,mask);a1=_mm_and_si128(a1,mask);
+                const auto q0=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a0));
+                const auto q1=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a0,8)));
+                const auto q2=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(a1));
+                const auto q3=_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(a1,8)));
+                const auto* v=x+b*256+group*32;
+                s0=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q0),vm),_mm256_loadu_ps(v),s0);
+                s1=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q1),vm),_mm256_loadu_ps(v+8),s1);
+                s2=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q2),vm),_mm256_loadu_ps(v+16),s2);
+                s3=_mm256_fmadd_ps(_mm256_sub_ps(_mm256_mul_ps(vs,q3),vm),_mm256_loadu_ps(v+24),s3);
+            }
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+    }
+    return true;
+}
+
+__attribute__((target("avx2,fma,f16c")))
+bool gemv_iq4_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=18;
+    if(cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+       rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    const __m128i mask=_mm_set1_epi8(15);
+    const auto blocks=cols/32;
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+            const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+            const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+            const auto v0=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(lo));
+            const auto v1=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(lo,8)));
+            const auto v2=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(hi));
+            const auto v3=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_srli_si128(hi,8)));
+            const auto scale=_mm256_set1_ps(fp16_to_fp32_f16c(p)); const auto* v=x+b*32;
+            s0=_mm256_fmadd_ps(_mm256_mul_ps(v0,scale),_mm256_loadu_ps(v),s0);
+            s1=_mm256_fmadd_ps(_mm256_mul_ps(v1,scale),_mm256_loadu_ps(v+8),s1);
+            s2=_mm256_fmadd_ps(_mm256_mul_ps(v2,scale),_mm256_loadu_ps(v+16),s2);
+            s3=_mm256_fmadd_ps(_mm256_mul_ps(v3,scale),_mm256_loadu_ps(v+24),s3);
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+    }
+    return true;
+}
+
+// Experimental 2-output-row x 4-token AVX2 tile. Weight blocks are decoded
+// once per row and reused for all four token vectors; activations are loaded
+// once per group and reused across the two rows. Kept separate from defaults.
+template<bool K>
+__attribute__((target("avx2,fma")))
+static bool gemm4_rows2_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t block=K?256:32, bytes=K?144:18;
+    const auto blocks=cols/block;
+    const auto mask=_mm_set1_epi8(15);
+    const auto lut=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;r+=2) {
+        const auto nr=std::min<std::size_t>(2,rows-r);
+        __m256 sums[2][4];for(int i=0;i<2;++i)for(int t=0;t<4;++t)sums[i][t]=_mm256_setzero_ps();
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p0=a+(r*blocks+b)*bytes;
+            const auto* p1=nr==2?p0+blocks*bytes:p0;
+            const auto groups=block/32;
+            for(std::size_t group=0;group<groups;++group) {
+                __m128i lo[2],hi[2]; __m256 scale[2],offset[2];
+                const std::uint8_t* p[2]={p0,p1};
+                for(int i=0;i<2;++i) {
+                    if constexpr(K) {
+                        const auto* sc=p[i]+4; const auto* q=p[i]+16+(group/2)*32;
+                        int sca=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                        int mn=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                        scale[i]=_mm256_set1_ps(fp16_to_fp32(p[i])*sca);
+                        offset[i]=_mm256_set1_ps(fp16_to_fp32(p[i]+2)*mn);
+                        lo[i]=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q));
+                        hi[i]=_mm_loadu_si128(reinterpret_cast<const __m128i*>(q+16));
+                        if(group%2){lo[i]=_mm_srli_epi16(lo[i],4);hi[i]=_mm_srli_epi16(hi[i],4);}
+                        lo[i]=_mm_and_si128(lo[i],mask);hi[i]=_mm_and_si128(hi[i],mask);
+                    } else {
+                        const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p[i]+2));
+                        lo[i]=_mm_shuffle_epi8(lut,_mm_and_si128(raw,mask));
+                        hi[i]=_mm_shuffle_epi8(lut,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                        scale[i]=_mm256_set1_ps(fp16_to_fp32(p[i])); offset[i]=_mm256_setzero_ps();
+                    }
+                }
+                for(int g=0;g<4;++g) {
+                    __m256 w[2];
+                    for(int i=0;i<2;++i) {
+                        auto v=g<2?lo[i]:hi[i]; if(g%2)v=_mm_srli_si128(v,8);
+                        auto q=K?_mm256_cvtepu8_epi32(v):_mm256_cvtepi8_epi32(v);
+                        w[i]=_mm256_sub_ps(_mm256_mul_ps(scale[i],_mm256_cvtepi32_ps(q)),offset[i]);
+                    }
+                    const auto* v=x+b*block+group*32+g*8;
+                    for(int t=0;t<4;++t) {auto xv=_mm256_loadu_ps(v+t*cols);
+                        sums[0][t]=_mm256_fmadd_ps(w[0],xv,sums[0][t]);
+                        if(nr==2)sums[1][t]=_mm256_fmadd_ps(w[1],xv,sums[1][t]);
+                    }
+                }
+            }
+        }
+        for(std::size_t i=0;i<nr;++i)for(int t=0;t<4;++t)y[t*rows+r+i]=sum8(sums[i][t]);
+    }
+    return true;
+}
+// Input activations exclude -128: the adjacent-pair dot cannot saturate i16.
+__attribute__((target("avx2,fma"),always_inline))
+inline __m256i dot_q8_lanes(__m256i weights,const std::int8_t* input) {
+    const auto v=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(input));
+    const auto pairs=_mm256_maddubs_epi16(_mm256_abs_epi8(weights),_mm256_sign_epi8(v,weights));
+    return _mm256_madd_epi16(pairs,_mm256_set1_epi16(1));
+}
+template<int N,bool CacheK>
+__attribute__((target("avx2,fma")))
+void gemm_q8_avx_tile(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
+                  std::size_t rows,std::size_t cols) {
+    const auto xb=cols/32;const auto rowbytes=type==12?(cols/256)*144:xb*(type==20?18:type==6?22:type==7?24:34);
+    const auto mask=_mm_set1_epi8(15);
+    const auto lut=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 sums[N];float offsets[N]={};
+        for(int t=0;t<N;++t)sums[t]=_mm256_setzero_ps();
+        const auto* row=weights+r*rowbytes;float cached_d=0,cached_m=0;
+        for(std::size_t b=0;b<xb;++b) {
+            __m256i w;float scale,offset=0;
+            if(type==20) {
+                const auto* p=row+b*18;const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const auto lo=_mm_shuffle_epi8(lut,_mm_and_si128(raw,mask));
+                const auto hi=_mm_shuffle_epi8(lut,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                w=_mm256_set_m128i(hi,lo);scale=fp16_to_fp32(p);
+            } else if(type==6 || type==7) {
+                const auto* p=row+b*(type==6?22:24);const auto* high=p+(type==7?4:2);const auto* low=high+4;
+                std::uint32_t bits;std::memcpy(&bits,high,4);
+                const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(low));
+                auto nibbles=_mm256_set_m128i(_mm_and_si128(_mm_srli_epi16(raw,4),mask),_mm_and_si128(raw,mask));
+                const auto broadcast=_mm256_set1_epi32(static_cast<int>(bits));
+                const auto byteindex=_mm256_setr_epi8(0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3);
+                const auto bitmask=_mm256_setr_epi8(1,2,4,8,16,32,64,-128,1,2,4,8,16,32,64,-128,1,2,4,8,16,32,64,-128,1,2,4,8,16,32,64,-128);
+                const auto hibits=_mm256_and_si256(_mm256_shuffle_epi8(broadcast,byteindex),bitmask);
+                const auto high16=_mm256_andnot_si256(_mm256_cmpeq_epi8(hibits,_mm256_setzero_si256()),_mm256_set1_epi8(16));
+                w=_mm256_or_si256(nibbles,high16);if(type==6)w=_mm256_sub_epi8(w,_mm256_set1_epi8(16));
+                scale=fp16_to_fp32(p);offset=type==7?fp16_to_fp32(p+2):0;
+            } else if(type==8) {
+                const auto* p=row+b*34;w=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+2));scale=fp16_to_fp32(p);
+            } else {
+                const auto* p=row+(b/8)*144;const auto* sc=p+4;const auto g=b%8;
+                const int sca=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
+                const int min=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
+                if constexpr(CacheK){if(g==0){cached_d=fp16_to_fp32(p);cached_m=fp16_to_fp32(p+2);}scale=cached_d*sca;offset=-cached_m*min;}
+                else {scale=fp16_to_fp32(p)*sca;offset=-fp16_to_fp32(p+2)*min;}
+                auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+16+(g/2)*32));
+                auto hi=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+32+(g/2)*32));
+                if(g%2){lo=_mm_srli_epi16(lo,4);hi=_mm_srli_epi16(hi,4);}
+                w=_mm256_set_m128i(_mm_and_si128(hi,mask),_mm_and_si128(lo,mask));
+            }
+            for(int t=0;t<N;++t) {const auto& v=x[t*xb+b];
+                sums[t]=_mm256_fmadd_ps(_mm256_cvtepi32_ps(dot_q8_lanes(w,v.values)),_mm256_set1_ps(v.scale*scale),sums[t]);
+                offsets[t]+=v.scale*offset*float(v.sum);
+                if(type==7)offsets[t]+=offset*(v.affine_sum-v.scale*float(v.sum));}
+        }
+        for(int t=0;t<N;++t)y[t*rows+r]=sum8(sums[t])+offsets[t];
+    }
+}
+template<bool CacheK>
+__attribute__((target("avx2,fma")))
+void gemm_q8_avx(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
+                  std::size_t rows,std::size_t cols,std::size_t count) {
+    std::size_t t=0;const auto blocks=cols/32;
+    for(;count-t>=8;t+=8)gemm_q8_avx_tile<8,CacheK>(type,weights,x+t*blocks,y+t*rows,rows,cols);
+    if(count-t>=4){gemm_q8_avx_tile<4,CacheK>(type,weights,x+t*blocks,y+t*rows,rows,cols);t+=4;}
+    if(count-t>=2){gemm_q8_avx_tile<2,CacheK>(type,weights,x+t*blocks,y+t*rows,rows,cols);t+=2;}
+    if(count-t)gemm_q8_avx_tile<1,CacheK>(type,weights,x+t*blocks,y+t*rows,rows,cols);
+}
+template<bool q4>
+__attribute__((target("avx2,fma")))
+bool gemv_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=q4?18:34;
+    if (cols%32 || (cols/32 && rows>std::numeric_limits<std::size_t>::max()/(cols/32)) ||
+        rows*(cols/32)>std::numeric_limits<std::size_t>::max()/bytes) return false;
+    const auto blocks=cols/32;
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            const __m256 scale=_mm256_set1_ps(fp16_to_fp32(p));
+            __m256 v0,v1,v2,v3;
+            if constexpr(q4) {
+                const __m128i raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const __m128i mask=_mm_set1_epi8(15);
+                const __m128i lo=_mm_and_si128(raw,mask);
+                const __m128i hi=_mm_and_si128(_mm_srli_epi16(raw,4),mask);
+                const __m256i zero=_mm256_set1_epi32(8);
+                v0=_mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_cvtepu8_epi32(lo),zero));
+                v1=_mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_cvtepu8_epi32(_mm_srli_si128(lo,8)),zero));
+                v2=_mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_cvtepu8_epi32(hi),zero));
+                v3=_mm256_cvtepi32_ps(_mm256_sub_epi32(_mm256_cvtepu8_epi32(_mm_srli_si128(hi,8)),zero));
+            } else {
+                const auto* q=p+2;
+                v0=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(q))));
+                v1=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(q+8))));
+                v2=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(q+16))));
+                v3=_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(q+24))));
+            }
+            const float* v=x+b*32;
+            s0=_mm256_fmadd_ps(_mm256_mul_ps(v0,scale),_mm256_loadu_ps(v),s0);
+            s1=_mm256_fmadd_ps(_mm256_mul_ps(v1,scale),_mm256_loadu_ps(v+8),s1);
+            s2=_mm256_fmadd_ps(_mm256_mul_ps(v2,scale),_mm256_loadu_ps(v+16),s2);
+            s3=_mm256_fmadd_ps(_mm256_mul_ps(v3,scale),_mm256_loadu_ps(v+24),s3);
+        }
+        y[r]=sum8(_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3)));
+    }
+    return true;
+}
+}
+#endif
+bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
+                         std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
+    if((type!=20 && type!=12 && type!=6 && type!=7 && type!=8) || (type==12?cols%256:cols%32) ||
+       (count && rows && !y) || (count && cols && !x) || (rows && cols && !weights) ||
+       (rows && count>std::numeric_limits<std::size_t>::max()/rows) ||
+       (cols/32 && count>std::numeric_limits<std::size_t>::max()/(cols/32)))return false;
+    const auto blocks=type==12?cols/256:cols/32;const auto bytes=type==12?144u:type==20?18u:type==6?22u:type==7?24u:34u;
+    if((blocks && rows>std::numeric_limits<std::size_t>::max()/blocks) || rows*blocks>std::numeric_limits<std::size_t>::max()/bytes)return false;
+    if(!count || !rows)return true;
+    if(!cols){std::fill_n(y,rows*count,0.0f);return true;}
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();if(avx){if(cache_k && type==12)gemm_q8_avx<true>(type,weights,x,y,rows,cols,count);else gemm_q8_avx<false>(type,weights,x,y,rows,cols,count);return true;}
+#endif
+    const auto rowbytes=blocks*bytes,xb=cols/32;
+    for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sum=0;
+        for(std::size_t b=0;b<xb;++b){float weights32[256];
+            if(type==8){const auto* p=weights+r*rowbytes+b*34;const auto scale=fp16_to_fp32(p);for(int j=0;j<32;++j)weights32[j]=scale*(p[2+j]<128?int(p[2+j]):int(p[2+j])-256);}
+            else if(type!=12)dequant_32_block(type,weights+r*rowbytes+b*bytes,weights32);
+            else {float full[256];dequant_k_block(12,weights+r*rowbytes+(b/8)*144,full);std::copy_n(full+(b%8)*32,32,weights32);}
+            const auto& v=x[t*xb+b];for(std::size_t j=0;j<32;++j)sum+=weights32[j]*float(v.values[j])*v.scale;
+            if(type==7)sum+=fp16_to_fp32(weights+r*rowbytes+b*bytes+2)*(v.affine_sum-v.scale*float(v.sum));
+        }y[t*rows+r]=sum;
+    }
+    return true;
+}
+bool gemv_q5_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();if(avx)return gemv_k_avx<13>(a,x,y,rows,cols);
+#endif
+    return gemv_q5_k_scalar(a,x,y,rows,cols);
+}
+bool gemv_q6_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();if(avx)return gemv_k_avx<14>(a,x,y,rows,cols);
+#endif
+    return gemv_q6_k_scalar(a,x,y,rows,cols);
+}
+bool gemv_q4_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();
+    if(avx) return gemv_avx<true>(a,x,y,rows,cols);
+#endif
+    return gemv_q4_0_scalar(a,x,y,rows,cols);
+}
+bool gemv_q8_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();
+    if(avx) return gemv_avx<false>(a,x,y,rows,cols);
+#endif
+    return gemv_q8_0_scalar(a,x,y,rows,cols);
+}
+template<bool affine>
+bool gemv2_q5(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemv2_q5_avx<affine>(a,x,y,rows,cols);
+#endif
+    auto fn=affine?gemv_q5_1_scalar:gemv_q5_0_scalar;
+    if(!fn(a,x,y,rows,cols)) return false;
+    return fn(a,cols?x+cols:x,rows?y+rows:y,rows,cols);
+}
+bool gemv2_q5_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemv2_q5<false>(a,x,y,rows,cols); }
+bool gemv2_q5_1(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemv2_q5<true>(a,x,y,rows,cols); }
+bool gemv_q5_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemv_q5_avx<false>(a,x,y,rows,cols);
+#endif
+    return gemv_q5_0_scalar(a,x,y,rows,cols);
+}
+bool gemv_q5_1(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemv_q5_avx<true>(a,x,y,rows,cols);
+#endif
+    return gemv_q5_1_scalar(a,x,y,rows,cols);
+}
+template<bool affine>
+bool gemm4_q5(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/4 || cols>std::numeric_limits<std::size_t>::max()/4) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();if(avx)return gemm4_q5_avx<affine>(a,x,y,rows,cols);
+#endif
+    auto fn=affine?gemv_q5_1_scalar:gemv_q5_0_scalar;
+    for(std::size_t t=0;t<4;++t)if(!fn(a,cols?x+t*cols:x,rows?y+t*rows:y,rows,cols))return false;
+    return true;
+}
+bool gemm4_q5_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){return gemm4_q5<false>(a,x,y,rows,cols);}
+bool gemm4_q5_1(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){return gemm4_q5<true>(a,x,y,rows,cols);}
+template<bool kquant>
+bool gemm4_quant(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/4 || cols>std::numeric_limits<std::size_t>::max()/4) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemm4_avx<kquant>(a,x,y,rows,cols);
+#endif
+    auto fn=kquant?gemv_q4_k_scalar:gemv_iq4_nl_scalar;
+    for(std::size_t t=0;t<4;++t) if(!fn(a,cols?x+t*cols:x,rows?y+t*rows:y,rows,cols))return false;
+    return true;
+}
+bool gemm4_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm4_quant<false>(a,x,y,rows,cols); }
+bool gemm4_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm4_quant<true>(a,x,y,rows,cols); }
+template<bool affine>
+bool gemm8_q5(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/8 || cols>std::numeric_limits<std::size_t>::max()/8) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();if(avx)return gemm8_q5_avx<affine>(a,x,y,rows,cols);
+#endif
+    auto fn=affine?gemv_q5_1_scalar:gemv_q5_0_scalar;
+    for(std::size_t t=0;t<8;++t)if(!fn(a,cols?x+t*cols:x,rows?y+t*rows:y,rows,cols))return false;
+    return true;
+}
+bool gemm8_q5_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){return gemm8_q5<false>(a,x,y,rows,cols);}
+bool gemm8_q5_1(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){return gemm8_q5<true>(a,x,y,rows,cols);}
+template<bool kquant>
+bool gemm8_quant(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/8 || cols>std::numeric_limits<std::size_t>::max()/8) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemm8_avx<kquant>(a,x,y,rows,cols);
+#endif
+    auto fn=kquant?gemv_q4_k_scalar:gemv_iq4_nl_scalar;
+    for(std::size_t t=0;t<8;++t) if(!fn(a,cols?x+t*cols:x,rows?y+t*rows:y,rows,cols))return false;
+    return true;
+}
+// Optional GEMV experiment with F16C block scales; regular runtime fallbacks.
+bool gemv_iq4_nl_rows2(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    if(has_avx2_fma())return gemv_iq4_rows2_avx(a,x,y,rows,cols);
+#endif
+    return gemv_iq4_nl(a,x,y,rows,cols);
+}
+bool gemv_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    __builtin_cpu_init();static const bool can=has_avx2_fma() && __builtin_cpu_supports("f16c");
+    if(can){switch(type){case 20:return gemv_iq4_avx_f16c(a,x,y,rows,cols);case 12:return gemv_q4_k_avx_f16c(a,x,y,rows,cols);case 6:return gemv_q5_avx_f16c<false>(a,x,y,rows,cols);case 7:return gemv_q5_avx_f16c<true>(a,x,y,rows,cols);default:break;}}
+#endif
+    switch(type){case 20:return gemv_iq4_nl(a,x,y,rows,cols);case 12:return gemv_q4_k(a,x,y,rows,cols);case 6:return gemv_q5_0(a,x,y,rows,cols);case 7:return gemv_q5_1(a,x,y,rows,cols);default:return false;}
+}
+// Optional prefill experiment. Falls back to the standard eight-token path.
+bool gemm8_fp32_f16c(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    __builtin_cpu_init();
+    static const bool can=has_avx2_fma() && __builtin_cpu_supports("f16c");
+    if(can) {switch(type){case 20:return gemm8_avx_f16c<false>(a,x,y,rows,cols);case 12:return gemm8_avx_f16c<true>(a,x,y,rows,cols);case 6:return gemm8_q5_avx_f16c<false>(a,x,y,rows,cols);case 7:return gemm8_q5_avx_f16c<true>(a,x,y,rows,cols);default:return false;}}
+#endif
+    switch(type){case 20:return gemm8_quant<false>(a,x,y,rows,cols);case 12:return gemm8_quant<true>(a,x,y,rows,cols);case 6:return gemm8_q5<false>(a,x,y,rows,cols);case 7:return gemm8_q5<true>(a,x,y,rows,cols);default:return false;}
+}
+bool gemm4_fp32_rows2(std::uint32_t type,const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    const std::size_t block=type==20?32:type==12?256:0,bytes=type==20?18:144;
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(!block || cols%block || rows>max/4 || cols>max/4 || (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes || (rows && cols && (!a || !x || !y)))return false;
+    if(!rows)return true;
+    if(!cols){if(!y)return false;std::fill_n(y,rows*4,0.f);return true;}
+#ifdef ENGINE_QUANT_X86
+    if(has_avx2_fma())return type==20?gemm4_rows2_avx<false>(a,x,y,rows,cols):gemm4_rows2_avx<true>(a,x,y,rows,cols);
+#endif
+    auto fn=type==20?gemv_iq4_nl_scalar:gemv_q4_k_scalar;
+    for(std::size_t t=0;t<4;++t)if(!fn(a,x+t*cols,y+t*rows,rows,cols))return false;
+    return true;
+}
+bool gemm8_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm8_quant<false>(a,x,y,rows,cols); }
+bool gemm8_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) { return gemm8_quant<true>(a,x,y,rows,cols); }
+bool gemv2_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemv2_q4_k_avx(a,x,y,rows,cols);
+#endif
+    if(!gemv_q4_k_scalar(a,x,y,rows,cols)) return false;
+    return gemv_q4_k_scalar(a,cols?x+cols:x,rows?y+rows:y,rows,cols);
+}
+bool gemv_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();
+    if(avx) return gemv_q4_k_avx(a,x,y,rows,cols);
+#endif
+    return gemv_q4_k_scalar(a,x,y,rows,cols);
+}
+bool gemv2_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    if(rows>std::numeric_limits<std::size_t>::max()/2 || cols>std::numeric_limits<std::size_t>::max()/2) return false;
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma(); if(avx) return gemv2_iq4_avx(a,x,y,rows,cols);
+#endif
+    if(!gemv_iq4_nl_scalar(a,x,y,rows,cols)) return false;
+    return gemv_iq4_nl_scalar(a,cols ? x+cols : x,rows ? y+rows : y,rows,cols);
+}
+bool gemv_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();
+    if(avx) return gemv_iq4_avx(a,x,y,rows,cols);
+#endif
+    return gemv_iq4_nl_scalar(a,x,y,rows,cols);
+}
+const char* quant_backend_name() {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx=has_avx2_fma();
+    if(avx) return "avx2-fma";
+#endif
+    return "scalar";
+}
+
+}

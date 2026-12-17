@@ -1,0 +1,114 @@
+# Component-level optimization and research review
+
+Date: 2026-12-17. Scope: CPU prefill/decode first, with separate serving and GPU follow-ups. This reviews all of `suggestion1.txt` (283 lines) and `suggestion2.txt` (1,160 lines), the present implementation, and the append-only Sherlock record. It is an analysis, not a new performance run. The `build/` and model files cited in earlier runs are transient and may no longer be present; `.opencode/sherlock-analysis.md` preserves the measurements. No claim here establishes target-Zen-3 performance.
+
+## 1. Evidence and limits
+
+The prior test fixture is a 15M-parameter dense Llama GGUF: width 288, FFN 768, 6 layers, 32,000-token vocabulary, tied Q8_0 head. Its weight formats are IQ4_NL, Q4_K, Q5_0/Q5_1, Q8_0 and F32. It is a useful regression fixture, not a proxy for all coding models. The measured environment was a shared virtual Intel Xeon with two virtual CPUs, not a physical Zen 3. The 32-token prefill / 16-token decode benchmarks exclude load, tokenization, sampling, and networking. Hardware performance counters were unavailable. Do not equate logical bytes in the trace to physical memory traffic.
+
+RUN-011, FP32 activations, two threads, 32 prefill / 16 decode, fused prefill FFN/QKV and parallel decode FFN, reported untraced prefill samples 8.059, 8.059, 8.014, 7.932 ms and decode 28.596, 28.598, 28.797, 28.242 ms. One separate traced run recorded 9.875 ms for 16 vocabulary-head calls and 8.442 ms for 96 gate/up/SiLU scopes (6 layers × 16 decode tokens). These scopes are optimization targets, not a hardware-counter attribution, and traced/untraced timings should not be mixed to claim exact percentages. `src/llama_model.cpp` omits separate timing scopes for normalization, residual adds, some allocation/setup, and pool waiting; the trace is not a full cost accounting.
+
+An opt-in eight-output-row FP32-activation Q8_0 head layout gave 28.133 vs 27.328 ms median for 16 decode tokens in a paired two-thread RUN-011 experiment, with overlapping samples. It adds 10,368,000 bytes to the original 9,792,000-byte head and took 8.37 ms to construct in that run. A simple arithmetic break-even is about 166 generated tokens if the measured 0.805 ms per 16 tokens persists; real break-even depends on load, prompt head use, cache effects, and host, so it is not a tuning rule.
+
+Reference comparisons have precision caveats. Our default uses FP32 activations; llama.cpp quantized kernels can use quantized activations. Auto Flash may use a different internal KV arithmetic precision even when the KV storage type matches. RUN-011 native llama no-Flash comparison reported new 8.772/32.680 ms prefill/decode vs llama 11.228/18.203 ms, but these are not activation-precision-matched. Another auto-Flash run had a faster reference prefill; they were different experiments. Neither is a general win. The 4 ms prefill target remains unmet.
+
+## 2. Highest-value component experiments
+
+### A. Vocabulary head — decode first
+
+**Current implementation:** Q8_0 head, usually tied to `token_embd.weight`. Default `Matrix::multiply_rows` dispatches the Q8_0 FP32-activation AVX2 GEMV. The optional `set_packed_q8_head(true)` builds an eight-row transposed duplicate; lookups for embeddings still use the original data. `bench/head_transposed_bench.cpp`, `bench/fp32_head_model_bench.cpp`, and `tests/fp32_head_compare.cpp` cover this area.
+
+**Next hypotheses:**
+1. Repack *in place of*, rather than in addition to, the original when the output head is untied; for a tied embedding, keep either a small row-oriented auxiliary index or explicit original weights only if the measured memory/time tradeoff warrants it. Do not silently break token embedding or weight sharing.
+2. Sweep output row blocks 4/8/16, thread partition boundaries and prefetch distances, including nonmultiples of the block and both first-token and repeated decode. Compare against current AVX2 and the optional 8-row layout under one alternating harness.
+3. Time load/repacking and amortize over realistic prompt/output lengths; account for resident memory. Prefer no repack when generation is too short to repay it. The prior 166-token calculation is an illustrative hypothesis, not a universal threshold.
+4. Explore exact argmax/top-k streaming only if the caller explicitly does not require all logits, and only after a sampler contract exists. Dense head matmul is still necessary to establish an exact global maximum; do not promise a speedup from skipping the output array alone. Preserve tie rules and full-logit APIs.
+
+**Gate:** logits vs original FP32 activation with absolute/relative tolerances, top-k tie behavior, tail and row-range tests, repeated decode, sanitizers, and 1/2/4/physical-core thread sweeps. Acceptance requires end-to-end gain, not head-only gain.
+
+### B. Decode FFN and worker orchestration
+
+**Current implementation:** `src/llama_model.cpp::step` projects gate/up then SiLU/down. `set_decode_ffn_parallel(true)` shares one pool dispatch over gate/up rows; `set_decode_ffn_tile_activation(true)` also computes SiLU in each worker's row range. Both are opt-in. RUN-011 alternating FP32 sequential/parallel/tiled medians were 37.930/29.944/29.899 ms for 16 tokens in a separate, noisy run. The earlier idea of dispatching each small projection separately regressed to roughly 49–60 ms/16 tokens and was reverted (RUN-006). `src/thread_pool.cpp` uses a persistent condition-variable pool and blocks the caller until all workers complete.
+
+**Next hypotheses:**
+1. Measure per-dispatch wall time and idle/wakeup time separately; report the 96 FFN dispatches per 16-token trace and distinguish useful arithmetic from synchronization. First establish a measurement floor by repeated empty/no-op pool tasks, with tracing disabled for final timings.
+2. Sweep row chunk size, 1 thread vs 2+ physical cores, and row-interleaved gate/up weights; reuse the norm input and a worker's cache lines while preserving independent matrices. Test wider row tiles, then fuse SiLU into the producing task. Gate/up and down are different GEMVs with a real dependency; do not assume they can all be fused without synchronization or duplicate work.
+3. Test bounded spinning/hybrid worker waits only as an explicit policy, versus the existing condition-variable pool. Measure CPU consumption, tail latency, contention and oversubscription—not just best-case latency. Avoid nested pool submissions and keep exception propagation/cancellation semantics.
+4. Sweep topology/affinity on actual Zen 3: physical cores first, SMT separately, CCD/NUMA placement where applicable. The previous virtual machine exposed two vCPUs on one core and cannot establish real core scaling.
+
+**Gate:** exact shape and prefix coverage at 1/2/3/4 threads, F32-activation logits vs original, race sanitizer where practical, exception safety and balanced outputs; repeat idle and contended benchmarks.
+
+### C. Prefill GEMM and activation precision
+
+**Current implementation:** IQ4_NL, Q4_K, Q5_0/Q5_1 have FP32-activation AVX2/FMA 8/4/2/1-token paths; gate/up and QKV can share a pool dispatch. Experimental block-Q8 activation packing and integer GEMM cover IQ4_NL, Q4_K, Q5_0/Q5_1/Q8_0; 8/4/2/1-token specialized paths remain opt-in. Q5_K/Q6_K have AVX2 GEMV but no dedicated multi-token GEMM. Current Q8 activation format is a symmetric 32-element block with FP32 scale/sum; it is not ggml's Q8_K format.
+
+**What pinned reference actually does:** inspected `ggml/src/ggml-cpu/arch/x86/quants.c` and `repack.cpp` at the benchmarked llama.cpp commit `b8d32bd4fb5af838843a6616776b9a44dc3ac0b3`. Its Q4_K/Q8_K AVX2 dot handles a 256-value K block, unpacks group scales/minima and uses Q8 block sums; IQ4_NL/Q8_0 processes pairs of 32-value blocks plus a tail. The x86 repack file includes multi-row 8×8 Q4_K/IQ4_NL kernels and four-row Q8 packing. These are concrete approaches to study, not proof that our host dispatched those precise functions. Inspect build options/runtime selection and benchmark the exact reference revision before claiming equivalence. [5](https://github.com/ggml-org/llama.cpp/blob/b8d32bd4fb5af838843a6616776b9a44dc3ac0b3/ggml/src/ggml-cpu/arch/x86/quants.c) [6](https://github.com/ggml-org/llama.cpp/blob/b8d32bd4fb5af838843a6616776b9a44dc3ac0b3/ggml/src/ggml-cpu/arch/x86/repack.cpp)
+
+**Next hypotheses:**
+1. FP32-first: tile across both output rows and prompt tokens, unpack each weight once per tile and reuse it; sweep 2/4/8 output rows × 4/8/16 tokens. Inspect compiled assembly/register spills and instruction counts on the target rather than just increasing tile size. Compare identical weights/input/precision and include tail and packing overhead. Use `bench/prefill_gemm_bench.cpp` and a whole-model paired harness.
+2. Optional quantized activation: implement a separate ggml-compatible Q8_0/Q8_K pack/dot experiment for apples-to-apples reference behavior, preserving our FP32 fallback. Pack once for Q/K/V and gate/up when formats agree; include pack and memory costs. Compare 256-element Q8_K scale/min-sum reuse to the present 32-value scales—this is a numerical change, not a mere layout change.
+3. Repacking weights is a startup/memory tradeoff. Measure no-repack vs repack end-to-end at 1/8/32/128 prompt lengths and multiple generated-token lengths, with cold and warmed models. IQ4_NL is particularly relevant to the current fixture; Q5_K/Q6_K GEMM matters only on models containing those formats.
+4. Test BLAS only as a real dependency-controlled experiment: expanded F32 head was already slower and larger (RUN-005); bulk BLAS may still be useful for other shapes, but dequantization and temporary memory must be counted. Avoid assuming vendor BLAS is automatically faster on quantized 32-token shapes.
+
+**Numerical gate:** Q8 changes model arithmetic. The 28-position smoke found only 26/28 top-1 agreement vs FP32; four short continuations matched, which is not evidence of full quality. Compare layer outputs, full logits, NLL/perplexity on held-out text, task accuracy and output-length distributions. Test odd block counts such as width 288 (=9 blocks), tails, saturation, negative scales and `-128` weight/input edge cases. Our own packer intentionally excludes `-128` activations; any public/foreign packed-block interface must explicitly enforce or document that precondition. The AVX2 sign/absolute-value integer-dot trick has a known `-128` edge case in upstream discussions. [7](https://github.com/ggml-org/llama.cpp/pull/29359)
+
+### D. Attention and KV
+
+**Current implementation:** strided causal FP32-KV attention; QK dot uses AVX2 double accumulation when supported, with scalar fallback. Existing opt-in CPU online-softmax tiles were slower on the earlier fixture. RUN-008 isolated 32-query dot benchmark 0.0326 ms scalar vs 0.0182 ms AVX2; that is not end-to-end acceleration. Current code still uses double score/value accumulation and scalar exponentials.
+
+**Next:** measure attention independently at prompt 1/8/32/128/256 and nonzero prefixes, including GQA, and compare per-query strided vs tiled from a single alternating binary. Try query/head parallelism only when enough work exists to amortize a dispatch. Consider cache-friendly K/V layouts and vectorized score/value loops while keeping an FP64-or-scalar reference. Approximate exponentials or FP16/Q8 KV are separate precision experiments with explicit quality gates. Respect causal masks and cache rollback.
+
+**FA2 boundary:** The present CPU tiled online-softmax routine is *not* GPU FlashAttention-2. FA2's GPU work partitioning/occupancy motivation does not establish a CPU or short-prompt win. A GPU backend needs its own kernels, precision and device tests. The original FA2 paper is about GPU parallel work partitioning and reduced non-matmul work. [4](https://arxiv.org/abs/2307.08691)
+
+### E. Scratch allocation, norms, RoPE and residuals
+
+`step()` allocates multiple `std::vector`s every decode token; `prefill_batch()` allocates per invocation. Norm/residual/SiLU loops are not fully separated in the trace. Hypothesis: a per-model reusable scratch arena and cached RoPE factors can remove repeated allocation and setup, especially for small models. Reuse must preserve single-caller semantics, strong error rollback and context bounds; no global mutable scratch. Instrument allocation count/time and previously untraced norm/residual time first. Compare exact outputs and allocation failures, and benchmark 1/16/128 decode tokens. Avoid claiming a gain before measuring: a pooled allocator or compiler may already make this small.
+
+### F. Pool scheduling and prefill work decomposition
+
+Q/K/V are three matrices; the opt-in fused-QKV path schedules 8-token tiles in one dispatch. FFN gate/up similarly shares a dispatch. Next compare token partitioning vs output-row partitioning for short n and different thread counts, measuring load balance and cache traffic. For n < number of workers, row splitting may expose parallelism, but extra reductions/synchronization can regress (already seen for small decode projections). Add fine scopes and compare disjoint paired experiments rather than hard-code one universal thread threshold.
+
+### G. Numeric correctness and benchmark gates
+
+1. Separate weight precision, activation precision, KV storage, internal attention arithmetic, Flash setting, thread count, CPU features, build flags and model hash in every result.
+2. Use two oracles: (a) scalar engine vs optimized engine on identical decoded weights/activations; (b) pinned independent llama.cpp with an F32 reference model, no Flash, as already done. For quantized activations compare the exact pack/dot policy, not merely weight format names.
+3. Preserve all sample distributions, alternate candidates within one process, warm up, exclude model load unless explicitly testing startup, and report median plus spread. Repeat on larger Q4_K/Q6_K Llama models and real Zen 3, on physical cores/SMT. Use perf counters only when available; until then bandwidth/cache claims remain hypotheses.
+4. Add held-out teacher-forced NLL/perplexity, argmax/top-k margin flips, representative prompts, longer generations and output-length/stop-reason distributions. Test multiple seeds when sampling exists. Separate exact/tolerance-preserving kernels from approximate modes and require independently chosen acceptance thresholds.
+5. Track memory for weights, packed copies, KV and scratch separately; exercise context/model limits, allocation failure, tails, invalid shapes and cache rollback.
+
+## 3. What the suggestion documents add beyond the current CPU kernel
+
+| Proposal in the files | Assessment for this checkout | Measurable next gate |
+|---|---|---|
+| Distinct prefill/decode policies | Applicable now; the code already has separate paths and opt-ins. | Phase-specific dispatch and end-to-end A/B for prompt/decode distributions. |
+| AVX2 + scalar oracle; Q4_K/Q5_K/Q6_K | Already implemented for GEMV; Q5_K/Q6_K dedicated prefill GEMM absent. The current fixture has neither Q5_K nor Q6_K, so their 19–20× synthetic GEMV result cannot explain its latency. | Real model with those formats; scalar/ggml tests and model-level timings. |
+| Chunked prefill | `prefill(tokens, false)` is implemented, but the engine still has one sequence/model and no mixed-request scheduler. Chunking a single prompt was slower than one full batch in RUN-009. | Implement request states and token budgets; measure mixed-load p50/p95/p99 TTFT/inter-token latency and fairness, not just isolated prefill. vLLM documents decode-first chunk budgeting, with workload-dependent tradeoffs. [3](https://docs.vllm.ai/en/stable/configuration/optimization/) |
+| Paged KV and prefix/radix reuse | Not implemented. Can help concurrent memory usage and repeated prefixes, not inherently single-request matmul speed. | Block-table invariants, reference counts, copy-on-write, hash collisions, cancellation, zeroing/isolation, bounded eviction; benchmark hit/miss and memory. |
+| Scheduler / continuous batching | Not implemented. A common scheduler can classify requests by tokens done while backend execution still needs different prefill/decode kernels. The file's claim that a scheduler alone fixes all CPU latency is not supported by these measurements. | Multi-request batch API, fairness/backpressure/preemption, mixed-load test; distinguish throughput, TTFT and per-user ITL. |
+| MoE expert batching/cache, offload formulas, folding/pruning | Not applicable to current dense-only loader; approximate folding/pruning needs independent quality work. The file itself says paper IDs were not verified; do not treat its numerical claims/formulas as established or mandatory dispatch rules. | First load a supported MoE model and verify expert routing, ordering and logits against a reference; fetch actual papers and verify assumptions before policies. |
+| CPU↔GPU placement, HIP/Vulkan, FA2, WMMA lane mapping | No GPU backend here. Per-device capability checks and asymmetric lane-layout tests are sound engineering; exact target instructions and backend support must be verified on real devices/toolchains. | Probe actual gfx target, compile/execute asymmetric kernels, verify scalar reference and precision; compare HIP/Vulkan on the same workload rather than assuming either always wins. |
+| Async I/O, `io_uring`, pinned/offloaded experts | Model is currently loaded into CPU memory before benchmark; optimizing disk/PCIe cannot explain the measured warm resident decode. The documents' throughput figures and fixed queue depths are not verified here. | Separate cold load vs resident inference, actual model/offload bytes, storage alignment and backpressure; validate pinned memory and real transfers. |
+| Static graph / generic executor | Useful for model/back-end extensibility, but not proven necessary for a faster single dense CPU path. Generic dispatch may itself add overhead. | Prototype a narrow op interface and compare code complexity, overhead and oracle coverage; do not assert new architectures arrive 'in days'. |
+| Sampling, grammar, OpenAI/Anthropic streaming | Not implemented; important for usability/conformance, not a direct optimization of this fixed-token benchmark. | Tokenizer/sampling reference tests, abort, schema and stream conformance; latency measurements including tokenization and rendering. |
+| Speculative/prompt-lookup decoding | Promising only with a draft/verification implementation and workload-specific acceptance rates. It does not make verification or KV management free. | Exact accept/reject, KV rollback and identical distribution for stochastic sampling; measure wall time and acceptance under realistic prompts. |
+| Backend capability probe / reproducible artifacts | Good recommendation; existing CPU runtime dispatch covers some ISA features, but there is no unified multi-device report. | Emit CPU topology, feature bits, OS, compiler, reference commit, model hash, precision and thread affinity with every run. |
+
+## 4. Corrections and unverified material in the source files
+
+- The files contradict each other about whether Vulkan or HIP should be the primary AMD backend, whether RDNA2 has matrix cores, the gfx generation names, and which GPU has MFMA. Some passages are incomplete or corrupted. Treat them as proposals, not an authoritative hardware specification.
+- `suggestion2.txt` says Zen 3 has **32 KiB L2 per core**; the AMD EPYC 7003 optimization guide specifies a **512 KiB L2 per core**. Cache sizes and memory channels are model-specific; use the actual processor and firmware, not a guessed family table. [1](https://www.lsferreira.net/public/knowledge-base/x86/upos/amd_zen3.pdf)
+- It repeatedly calls **gfx906 GCN4** and recommends gfx906 `v_dot4_i32_i8`/`v_dot8_i32_i4`. GCC identifies gfx906 as GCN5 Vega 20; LLVM's target documentation explicitly lists these instructions as unavailable on gfx906. Verify per actual chip/toolchain instead of building that kernel on the assertion. [2](https://releases.llvm.org/21.1.2/docs/AMDGPUUsage.html) [8](https://gcc.gnu.org/onlinedocs/gcc/AMD-GCN-Options.html)
+- The text itself expressly disclaims having verified several paper IDs, while later sections nevertheless present those formulas and effects as established. No paper-speedup number from it is adopted here. A cited ID, a title match and a result on another model are not a substitute for reading the actual method, benchmark configuration and limitations.
+- 'Bit-exact vs reference' is not a realistic universal default across compilers/ISAs/FMA and different reduction order. Define bit-exact, tolerance-based and approximate modes separately. Our current F32 attention/GEMM paths can differ by small roundoff while remaining valid.
+- Model memory traffic, CPU/GPU placement and zero-copy are workload- and platform-dependent. The files' fixed laws, universal queue depths and 'only policy' wording are not justified by this checkout's measurements.
+
+## 5. Recommended experiment order and stop conditions
+
+1. **Instrumentation first:** add non-overlapping allocation, normalization, pool-wait and kernel scopes; verify timer overhead and keep an untraced wall-time run. Reproduce RUN-011 and package the benchmark configuration so ignored model/build artifacts are not mistaken for permanent evidence.
+2. **FP32 decode head + FFN:** run packed/unpacked head and FFN dispatch variants in the same alternating process, separately and together. Require an end-to-end win larger than run-to-run noise, full output parity within a declared tolerance, and record startup/memory cost. Keep opt-in otherwise.
+3. **FP32 prefill tiles:** prototype row×token reuse for actual IQ4_NL/Q4_K matrices; test tile spill/fallback, batch tails and nonzero prefixes. Count packing and pool dispatch. The existing 8-token path is the baseline.
+4. **Q8-compatible research path:** only after the FP32 baseline is solid, implement a matched ggml Q8_0/Q8_K experiment, compare exact kernel results and full quality. Keep opt-in until it wins *including packing* and meets a predeclared corpus gate.
+5. **Real Zen 3 + a second model:** repeat on physical cores/SMT, include a larger model and one containing Q5_K/Q6_K. Do not publish virtual-Xeon samples as Zen 3 results.
+6. **Serving and GPU in separate tracks:** multi-request scheduler with mixed-load tests; independently, device capability probe and a GPU scalar-oracle/FA2 progression. Neither is a shortcut to a demonstrated 4 ms CPU single-request prefill.
+
+A 4 ms target from an approximately 8 ms single-fixture prefill requires about a 50% end-to-end reduction in that specific workload. Eliminating only a ~0.6–0.7 ms head call cannot supply it; even making a component infinitely fast leaves the rest. Use that as an Amdahl-style sanity check, not as a prediction that 4 ms is achievable.

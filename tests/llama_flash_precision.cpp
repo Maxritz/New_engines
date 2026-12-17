@@ -1,0 +1,14 @@
+// Teacher-forced reference-only precision smoke: same tokens, CPU, F32 KV store.
+#include "llama.h"
+#include "engine/tokenizer.h"
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+static double nll(const float* x,int n,int token){float m=*std::max_element(x,x+n);double z=0;for(int i=0;i<n;i++)z+=std::exp(double(x[i])-m);return m+std::log(z)-x[token];}
+int main(int argc,char** argv){try{if(argc!=2)throw std::runtime_error("usage: llama_flash_precision MODEL");llama_backend_init();auto mp=llama_model_default_params();mp.n_gpu_layers=0;auto* m=llama_model_load_from_file(argv[1],mp);if(!m)throw std::runtime_error("model load");auto cp=llama_context_default_params();cp.n_ctx=64;cp.n_batch=64;cp.n_ubatch=64;cp.n_threads=1;cp.n_threads_batch=1;cp.type_k=GGML_TYPE_F32;cp.type_v=GGML_TYPE_F32;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_DISABLED;auto* off=llama_init_from_model(m,cp);cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;auto* on=llama_init_from_model(m,cp);if(!off||!on)throw std::runtime_error("context");auto tokenizer=engine::SpmTokenizer::from_gguf(argv[1]);int nv=llama_vocab_n_tokens(llama_model_get_vocab(m));
+ const std::vector<std::string> passages={"Once upon a time, a small fox found a bright red kite in the garden. The fox ran across the field and watched it rise above the trees.","The weather changed during the afternoon. Dark clouds appeared over the hills, and soon the first drops of rain fell on the road.","A function receives a list of numbers and returns the largest value. It checks each element in order and keeps track of the current maximum.","A family visited the library on Saturday morning. They chose books about birds, borrowed them, and read together after lunch."};
+ double max=0,abs=0,nll_delta=0;size_t pos=0,match=0,values=0;for(const auto& text:passages){auto ids=tokenizer.encode(text);if(ids.size()<2||ids.size()>64)throw std::runtime_error("context length");llama_memory_clear(llama_get_memory(off),true);llama_memory_clear(llama_get_memory(on),true);for(size_t i=0;i+1<ids.size();i++){llama_token id=ids[i];if(llama_decode(off,llama_batch_get_one(&id,1))||llama_decode(on,llama_batch_get_one(&id,1)))throw std::runtime_error("decode");const float *a=llama_get_logits_ith(off,-1),*b=llama_get_logits_ith(on,-1);if(!a||!b)throw std::runtime_error("logits");match+=std::max_element(a,a+nv)-a==std::max_element(b,b+nv)-b;for(int j=0;j<nv;j++){double d=std::abs(double(a[j])-b[j]);max=std::max(max,d);abs+=d;values++;}nll_delta+=nll(b,nv,ids[i+1])-nll(a,nv,ids[i+1]);pos++;}}
+ std::cout<<"positions="<<pos<<" max_abs="<<max<<" mean_abs="<<abs/values<<" top1_match="<<match<<" nll_on_minus_off="<<nll_delta/pos<<'\n';llama_free(on);llama_free(off);llama_model_free(m);llama_backend_free();}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}
