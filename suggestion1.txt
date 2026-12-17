@@ -1,0 +1,284 @@
+
+Building a fresh engine is the right call for you specifically, because:
+
+- Your old repos were **correctness prototypes, not systems** — FreeMoe was correctness-only, Kraken/Moksha were specs with "most of it is still a spec" . Trying to retrofit a chunked-prefill scheduler into a codebase whose batching model is "one prompt, then N tokens" is worse than starting over.
+- The hard parts of inference engines are **not the model forward pass**. They are the scheduler, the KV allocator, and the API surface. If those three are designed right on day one, everything else plugs in.
+- You now know from your own failures exactly what *not* to do: pinned-memory bugs that silently degrade to pageable mmap, arch-family assumptions (gfx1201 vs gfx1200), kernels that make 61 vs 83.5 tok/s decisions, health endpoints that lie.
+
+**But be honest about the cost:** vLLM's V1 engine and SGLang's scheduler are the product of years of work by teams — see how deep the V1 scheduler runs: slot mappings, recompute preemption, async scheduling overlapping step N+1 with GPU execution of step N, block-pool accounting to 4% fragmentation . You are not going to match that in a weekend, and you shouldn't try.
+
+**The winning strategy:** write every *policy* yourself (you understand it, you own it, it's where the learning is), and steal every *kernel* from somewhere battle-tested. Nobody's engine wins because their matmul is cleverer — it wins because its scheduler doesn't stall. Your own data proves this: your RDNA4 decode gap was "a kernel-tuning problem, not an algorithm problem."
+
+---
+
+## The architecture I'd build (one diagram, ten modules)
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  api/        OpenAI-compatible HTTP + SSE (uvicorn)     │
+│              /v1/chat/completions /completions /models  │
+│              /health /metrics /tokenize                 │
+├─────────────────────────────────────────────────────────┤
+│  engine/     async event loop: request → step → stream  │
+│              cancellation, backpressure, 429, timeouts   │
+├─────────────────────────────────────────────────────────┤
+│  scheduler/  ★ iteration-level (Orca) continuous batch  │
+│              token budget + chunked prefill (Sarathi)   │
+│              preemption policy, cache-aware ordering    │
+├─────────────────────────────────────────────────────────┤
+│  kv/         paged KV pool + block tables               │
+│              prefix/radix cache (copy-on-write sharing) │
+│              optional tiers: VRAM → RAM → NVMe          │
+├─────────────────────────────────────────────────────────┤
+│  model/      dense path  +  moe path (same interface)   │
+│              rotary, norms, lm_head, draft/MTP heads    │
+├─────────────────────────────────────────────────────────┤
+│  kernels/    ★ BORROWED: flash-attn / FlashInfer-style  │
+│              GEMM (vendor BLAS), attention, MoE permute │
+│              YOUR layer: arch-specific tuning + graphs  │
+├─────────────────────────────────────────────────────────┤
+│  graph/      cuda/hip graph capture, per (bs,chunk)     │
+│              bucket, arch-aware fallback                │
+├─────────────────────────────────────────────────────────┤
+│  sample/     greedy / top-k / top-p / min_p / temp      │
+│              logprobs, grammar (GBNF/regex) constraints │
+├─────────────────────────────────────────────────────────┤
+│  load/       GGUF reader → device (fp16/bf16/fp8/int4) │
+│              sidecar format for calibrations (ExFold)   │
+├─────────────────────────────────────────────────────────┤
+│  bench/      TTFT + TPOT split, oracle logit-diff,      │
+│              conformance suite vs OpenAI schema         │
+└─────────────────────────────────────────────────────────┘
+```
+
+Everything in the `★` rows is where your prefill/decode pain lives.
+
+---
+
+## Module-by-module: what to write vs borrow
+
+### 1. `scheduler/` — WRITE IT. This is the whole ballgame.
+
+The design that fixes your prefill/decode problems, from the V1 architecture:
+
+- **There is no "prefill phase" and "decode phase."** Each request just has `tokens_done` and `tokens_needed`. The scheduler decides how far each one advances *this step*. A decode needs 1 more token; a prefill needs 4000 — they go in the **same flattened batch**, with position indices + masks so no padding is needed .
+- **Two budgets bound every step:** `max_num_batched_tokens` (total tokens per forward) and `max_num_seqs` (concurrent requests).
+- **Rule: all pending decodes first, then fill remaining budget with a prefill chunk.** That's chunked prefill — it's not a separate system, it's one policy decision on the same running list .
+- **The dial, from the tuning guide:** smaller budget (2048) → better ITL; larger (>8192) → better TTFT and throughput .
+- **Preemption = recompute, not swap** — free the blocks, move to waiting queue, re-run prefill later. Swap costs PCIe; recompute is cheaper in this architecture. Sustained preemption in your metrics = you're oversubscribed, not a bug .
+- **Async scheduling:** overlap CPU scheduling of step N+1 with GPU execution of step N — this is where "my engine is slower than llama.cpp" often hides, CPU overhead between steps.
+
+*Why this fixes your coding pain:* today a 32k-token prefill monopolizes the step and every other request's decode waits — that's the "hitch" you feel. Chunked prefill weaves decodes between chunks; published P99 ITL under mixed load drops from ~50ms to ~15ms .
+
+### 2. `kv/` — WRITE the allocator, BORROW the layout design
+
+- Fixed-size **blocks** (16 or 32 tokens), per-sequence **block table**, one pre-allocated pool at startup after a profiling run. Fragmentation: 60–80% → <4% .
+- **Prefix sharing via copy-on-write:** two sequences with the same system prompt point at the same physical blocks. Zero copy.
+- **Radix tree on top** (RadixAttention): finished requests' KV stays in a trie keyed by tokens; new requests `match_prefix`, compute only the suffix; LRU eviction of unlocked leaves from tip to root; **schedule by longest-prefix-match** to raise hit rate (up to 5× for common-prefix workloads)  .
+  - *Design detail to steal:* a running request locks its whole path to root; refcount > 0 ⇒ not evictable; **cache any KV no running request holds** — no separate "cache size" knob .
+  - *Practical tip to bake into your docs:* fixed system prompt first, byte-identical, variable content last — one changed character invalidates every downstream node .
+- **Tiers:** VRAM → RAM → NVMe (SGLang HiCache has write/load/prefetch/backup queues). But remember your own math: at W4, Qwen3-30B-A3B ≈ 0.93 GB of expert weight *per generated token* — NVMe is a capacity tier, never a bandwidth tier .
+
+### 3. `model/` — WRITE the interface so dense and MoE are the same shape
+
+One trait, two impls:
+
+```rust
+trait Forward {
+    fn forward(&mut self, batch: &Batch) -> Logits; // [n_seqs, vocab]
+}
+struct Dense { layers: Vec<DenseLayer> }
+struct MoE   { layers: Vec<MoeLayer>  }  // shared attn, routed MLP
+```
+
+- **Dense:** the reference path. Always ship it first — it's your **correctness oracle** (Kraken's rule: prove everything host-side on a scalar CPU backend first ). Every MoE bug is found by diffing against dense-on-CPU logits, not by staring at garbage output.
+- **MoE:** router → top-k → **token permutation → one GEMM per expert per layer** (not per token) → scatter back. This is the decode memory-traffic fix and it's the same trick ExFold builds on .
+- Keep an `ExpertCache` interface (LRU/LFU+aging, pinned hot set) behind the MoE layer so offload/hybrid backends are a policy swap, not a rewrite .
+
+### 4. `kernels/` — BORROW, then tune per-arch
+
+- **Attention:** FlashAttention/FlashInfer-style, called through one backend interface (prefill = ragged kernel for new tokens + paged kernel for cached prefix; decode = paged kernel, 1 query × many slots) .
+- **GEMM:** vendor BLAS first. Optimize last.
+- **MoE permute/scatter:** small custom kernel, this is genuinely yours.
+- **CUDA/HIP graphs:** capture per (batch-size, chunk) bucket with arch-aware fallback — your own data says graphs are worth 24→93.6 and 20.7→61 tok/s, and that arch detection must be per-device, not per-family .
+- **Rule:** no custom kernel enters the tree until it beats the reference on *your* GPU AND passes the logit oracle.
+
+### 5. `sample/` — WRITE it, it's small and high-value
+
+greedy / temperature / top-k / top-p / min_p / repetition+frequency penalty / `logprobs` / **grammar-constrained decoding** (GBNF or regex → token mask). Constrained decoding is the single highest-value feature for agents — more valuable than any MoE trick for your stated goal.
+
+### 6. `api/` — WRITE it against a conformance suite, not against memory
+
+The OpenAI checklist from my last message stands (SSE deltas, `finish_reason: "tool_calls"` with **incremental argument deltas**, `response_format: json_schema`, error envelope, `stream_options.include_usage`, `/tokenize`, readiness gate = **a real one-token completion**, not `/health` ). The process matters more than the list:
+
+- **Build the conformance suite first**, then implement until it passes: 50 fixed cases (chat, stream, abort mid-stream, tools, json_schema, logprobs, bad params → 400 with correct envelope, unknown model → 404).
+- **Abort handling from day one:** client disconnect frees the KV blocks *immediately* and the next request admits on the very next step. Retrofitting cancellation into a scheduler is miserable.
+
+---
+
+## Build order — 6 phases, each ends with something you can run
+
+| Phase | Deliverable | Exit criterion |
+|---|---|---|
+| **0. Skeleton + oracle** | `load/` GGUF → CPU dense forward; logit-diff harness; bench that splits **TTFT / TPOT** | dense matches reference logits on 3 models to 1e-3 |
+| **1. API shell** | OpenAI endpoints over the CPU engine, SSE streaming, conformance suite green | `curl` against OpenWebUI works; 50/50 conformance |
+| **2. Scheduler + KV** | iteration-level batching, paged KV, chunked prefill, abort | TTFT and ITL stay flat while a 32k prefill runs under 8 concurrent decodes |
+| **3. GPU dense path** | vendor GEMM + flash attention, graph capture, per-arch tuning | beat llama.cpp on your GPU for dense, or document exactly why not |
+| **4. MoE path** | router, token permutation, expert cache (LFU+aging), prefetch ≥2 layers | MoE passes oracle; decode tok/s scales with batch, not expert fetches |
+| **5. Capability + perf** | tools streaming, json_schema, logprobs, prefix/radix cache, spec/MTP decode, ExFold calibration CLI | agentic workload (Cline/Continue) usable end-to-end |
+
+Phase 2 is where your prefill/decode pain actually dies. **Do not start MoE work before Phase 2 is done** — a broken scheduler makes every kernel problem look like a MoE problem, which is exactly how you spent your last few months.
+
+---
+
+## Three rules to keep it from becoming your old repos again
+
+1. **One oracle, always green.** `make oracle` runs the CPU backend against GPU output on fixed prompts. If it's red, nothing else merges. Your old prototypes died from "most of it is still a spec" — the oracle makes specs impossible to fake.
+2. **Every perf number ships with its measurement.** TTFT and TPOT separately, hardware string, chunk size, batch size. No blended tok/s. (You already learned to distrust the chunked-prefill-vs-pp512 comparison .)
+3. **Policy in your code, math in papers you've read.** If you can't explain on a whiteboard why recompute beats swap, or why LFU beats LRU for experts, or why decode is bandwidth-bound — don't ship the knob.
+
+---
+
+**Where I'd start this week:** Phase 0 + the scheduler *on paper*. Draw the step loop (`schedule → forward → sample → postprocess → repeat`) with the two budgets, write the prefill-chunking rule as 20 lines of pseudocode, and get the logit oracle running on CPU. If you paste back the skeleton (even just `scheduler.rs` / `scheduler.py` pseudocode), I'll review the step loop and budget logic with you before you write a line of GPU code — that's the one place where a design mistake costs months.
+
+
+
+Good — that changes the *kernel layer and build system* substantially, but not the scheduler/API design. Let me verify the current ROCm/HIP support reality for GCN4 and RDNA4 before I commit you to a toolchain strategy:
+
+Two key facts confirmed already — GCN4 is officially dead to modern ROCm, and RDNA4 needs ROCm 7.1+. Let me check the CPU side and the Vulkan escape hatch for old GCN:
+
+Four searches, and they change your backend strategy in ways you need to know **before** writing the fresh engine. The headline: **your four targets do not share a toolchain, and two of the common assumptions are wrong.**
+
+---
+
+## 1. The hardware/toolchain reality (verified just now)
+
+| Target | gfx | Toolchain reality | Critical gotcha |
+|---|---|---|---|
+| **Zen3 CPU** | — | AVX2/FMA/BMI2 baseline | **Zen3 has NO AVX-512.** AVX-512 starts at Zen4  . Your CPU kernel tier is **x86-64-v3 (AVX2), not AVX-512** |
+| **RDNA4** | gfx1200 / gfx1201 | ROCm **7.1+** officially  ; also Vulkan/RADV native | **Vulkan often beats ROCm on decode** (137 vs 101 tok/s on 9070 XT for 7B), but **ROCm wins big on dense 27B+** (42.8 vs 29.1) and long prefill . Both backends are needed |
+| **RDNA2** | gfx1030 (official) / gfx1031, gfx1032 | ROCm supports gfx1030; **gfx1031 needs `HSA_OVERRIDE` masquerade + a flash-attention assert patch**  | ROCm = **+85% prefill** but **−15% decode** vs Vulkan at 8K; crossover ≈1,760 prompt tokens  |
+| **GCN4** | gfx803 (RX 4xx/5xx) | **ROCm is dead for it.** Last official ROCm ≈ 4.3.1/4.5; ROCm 7 **rejects the card outright**; LLVM 18 removed the target; GCC removed "fiji"    | **No bf16 instruction at all** — and the ROCm GEMM bf16 fallback produced *incoherent text* on real hardware . **Vulkan is the working path** (llama.cpp Vulkan on RX 580: 15–16 tok/s, vs 3–5 on everything else)  |
+
+**Two conclusions that reshape your design:**
+
+1. **Vulkan is not a fallback — it's a first-class backend.** It's the *only* sane path for GCN4, it wins decode on RDNA2/RDNA4, and it works on Windows and Linux with the stock driver. HIP/ROCm is the *performance* backend for prefill-heavy and big-dense workloads on RDNA2/4 only.
+2. **Your CPU tier is AVX2, full stop.** Zen3 is your dev machine's class — so AVX2/FMA kernels are the baseline you tune, AVX-512 is an *optional* dispatch target for users on Zen4/Intel, never the default build.
+
+---
+
+## 2. Architecture change: one engine, three backends, a capability probe
+
+The scheduler/API design from my previous message is untouched. What changes is the bottom two rows of the stack:
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  api/  engine/  scheduler/  kv/  model/  sample/  load/  │  ← unchanged, backend-agnostic
+├──────────────────────────────────────────────────────────┤
+│  device/  ← NEW: small internal op-IR, ~10 ops only:    │
+│    matmul(q,k,v)  attention_paged  rmsnorm_rope         │
+│    moe_scatter_gemm  moe_gather  dequant  lm_head        │
+│    sampler_topk_p  kv_copy  kv_quant_convert             │
+├───────────────┬──────────────────┬───────────────────────┤
+│  cpu/         │  vulkan/         │  hip/                 │
+│  AVX2 baseline│  SPIR-V, ALL 4   │  RDNA2+RDNA4 only     │
+│  +scalar oracle│  archs, Win+Linux│  prefill/dense perf   │
+│  +AVX512 opt  │  RADV/AMD driver │  graphs, FA, MMQ      │
+├───────────────┴──────────────────┴───────────────────────┤
+│  probe/  ← NEW: runtime capability + auto backend pick   │
+└──────────────────────────────────────────────────────────┘
+```
+
+### The probe module (write this in Phase 0, before any kernel)
+
+```jsonc
+// freemoe probe --json
+{
+  "backend_candidates": ["hip", "vulkan", "cpu"],
+  "devices": [{
+    "name": "Radeon RX 9070 XT",
+    "gfx_target": "gfx1201",          // exact, NOT "rdna4"
+    "driver": "31.40.0", "rocm": "7.2.4",
+    "wave_size": 32, "lds_kb": 128,
+    "fp16_rate": 2.0, "has_bf16": true,
+    "has_wmma": true, "has_mfma": false,
+    "has_graphs": true,               // HIP only
+    "vram_mb": 16384
+  }, {
+    "name": "AMD Ryzen 5 PRO 7530U",
+    "isa": ["avx2","fma","bmi2"],     // Zen3 → no avx512
+    "avx512": false, "cores": 6, "threads": 12
+  }]
+}
+```
+
+Every bug report, every bench number, every log line carries this JSON. This is the institutional-memory version of your gfx1201-vs-gfx1200 lesson — **per-device, never per-family** .
+
+### Auto backend selection (your Magnitude idea, applied)
+
+On first run (or `--autotune`): run a 20-second micro-bench — one prefill chunk + one decode step, pp512/tg128, on each available backend — then pick and **cache the result per (device, driver, model-size-class)**. The data says the winner genuinely varies: small MoE → Vulkan, big dense + long prompts → HIP . Make `--backend hip|vulkan|cpu|auto` an override.
+
+---
+
+## 3. Per-arch kernel & quant matrix
+
+| | Zen3 CPU | GCN4 (gfx803) | RDNA2 (gfx1030) | RDNA4 (gfx1200/1201) |
+|---|---|---|---|---|
+| **Backend** | cpu | **vulkan only** | vulkan + hip* | vulkan + hip |
+| **SIMD/wave** | 256-bit AVX2 | wave64 | wave32 | wave32 (or 64) |
+| **fp16** | via FMA (slow) | packed 2:1, **no dot/MAC inst** | WMMA fp16 | WMMA fp16 |
+| **bf16** | no (emulate) | **NO — never offer it**  | yes | yes |
+| **Matrix cores** | no | no | WMMA | WMMA |
+| **Graph capture** | n/a | no | HIP graphs | HIP graphs (+10–17% decode  |
+| **KV quant (q8_0)** | yes | yes (fp16 path) | needs FA (patch on gfx1031  | yes |
+| **Default weight quant** | Q4_K/Q8_0 | **Q4_K/Q8_0 only, fp16 compute** | Q4_K | Q4_K (avoid fp8-on-HIP — conversion每step, 2.6× slower  |
+| **Support tier** | Tier 1 (dev + oracle) | **Tier 3: "best effort, Vulkan, fp16-only"** — say it in the README | Tier 2 | Tier 1 (perf target) |
+
+\* gfx1031/1032 users need the override + patch; detect exact target and print a one-line instruction, don't crash.
+
+**GCN4 specifics you must design for up front:**
+- **No bf16 anywhere in the code path** — not weights, not accumulation. The real-hardware lesson: the "fallback" silently computed with wrong precision and produced gibberish instead of an error . Your `load/` must *hard-reject* bf16 on `gfx803` with a clear message, like llama.cpp's `--dtype bfloat16` failure path.
+- No matrix instructions → your MoE grouped-GEMM on GCN4 is plain packed-fp16 outer products; expect it to be 2–4× slower per FLOP than RDNA. Budget smaller batch/chunk defaults per-arch in the tuning table.
+- wave64 + 64KB LDS vs RDNA's wave32 + 128KB → kernel launch bounds (`__launch_bounds__`) must be per-arch templates, not constants.
+
+**CPU specifics:**
+- Baseline = `-march=x86-64-v3` (AVX2+FMA+BMI2) with **runtime CPUID dispatch**, plus optional AVX-512 variants compiled as separate translation units for Zen4/Intel users. **Never `-march=native` in release builds** — the failure mode is a binary that SIGILLs on every pre-AVX512 machine, which is exactly your Zen3 fleet .
+- The scalar oracle lives here. It runs on *every* platform and is the thing that makes a 4-arch × 3-backend matrix tractable — one `make oracle` covers 12 combinations because correctness diffs against scalar, not against each other.
+
+---
+
+## 4. Build & release matrix
+
+```
+targets:  gfx1030  gfx1100  gfx1200  gfx1201  (gfx803 = vulkan SPIR-V only)
+backends: hip (fat binary, all 4 code objects)   vulkan (one SPIR-V, runtime finalize)
+cpu:      x86-64-v3 baseline + optional avx512 TU (runtime dispatch)
+windows:  vulkan universal; hip = HIP SDK (RDNA2+ only — GCN4 has NO Windows HIP)
+linux:    vulkan (RADV) + hip (ROCm 7.1+ for RDNA4)
+```
+
+- **Ship SPIR-V as a single artifact** (driver finalizes per-device — this is how you cover gfx803→gfx1201 with one file); ship **HIP as a fat code object** with the four targets above.
+- CI: scalar-oracle on every PR (CPU, any runner); nightly job per real GPU you own; the probe JSON is an artifact of every run.
+- The **auto-tune profile file** from the earlier plan now keys on `(probe_hash, backend, model)` — so a driver update invalidates it automatically.
+
+---
+
+## 5. What this does to the phase plan
+
+Phase 0 gains one module (`probe/` + capability JSON) and Phase 3 splits:
+
+| Phase | Now includes |
+|---|---|
+| 0 | scalar CPU oracle **on AVX2 baseline**, `probe/`, TTFT/TPOT bench |
+| 1 | API shell over CPU backend (unchanged) |
+| 2 | scheduler + paged KV + chunked prefill (unchanged — backend-agnostic, this is why it's Phase 2) |
+| 3a | **Vulkan backend** — one backend, four archs, gets you *every GPU you own running* |
+| 3b | HIP backend for RDNA2/4 — graphs, FA, MMQ tuning, +85% prefill on RDNA2 |
+| 4 | MoE path (backend-agnostic op-IR already exists) |
+| 5 | capability + perf (ExFold, spec decode, auto-tune) |
+
+The order matters: **Vulkan before HIP**, because it's the only backend that runs on all four targets and the data shows it's the decode winner anyway. HIP is then an optimization you add where the measurements justify it — exactly your own discipline from the RDNA4 tuning notes ("re-run the baseline, thermal drift is real" .
+
+---
+
+**One decision to make now:** the op-IR surface. I'd keep it at **≤12 ops** — every op you add is 3 implementations to write and 3× the oracle diff surface. If you paste back either (a) your proposed op list, or (b) the `probe` output from your actual machines (RX 580? RDNA2 card? 9070-class? Zen3 model), I'll map the exact kernel/quant/launch-bounds table for *your* silicon and flag which of the 12 ops can share an implementation across backends.
