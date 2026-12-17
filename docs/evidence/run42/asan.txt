@@ -1,0 +1,10 @@
+Test project /home/user/New_engines/build/asan
+    Start 6: tensor_test
+1/2 Test #6: tensor_test ......................   Passed    0.16 sec
+    Start 8: llama_model_test
+2/2 Test #8: llama_model_test .................   Passed   13.22 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =  13.38 sec
+direct_vs_observed=bit_identical tokens=128 values=4096000 max_abs=8.58307e-06 failures=0 top1_agreement=128/128 teacher_forced_nll_base=13.0068 packed=13.0068 delta=4.82202e-08 packed_bytes=6528000

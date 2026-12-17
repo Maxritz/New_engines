@@ -1,0 +1,216 @@
+pair=0 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.89267 prep_candidate_ms=8.03345 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=25.3826
+round=2 mode=approx ms=109.258
+round=3 mode=approx ms=114.711
+round=3 mode=fp32 ms=26.6223
+round=4 mode=fp32 ms=26.2936
+round=4 mode=approx ms=112.607
+round=5 mode=approx ms=105.897
+round=5 mode=fp32 ms=25.2817
+round=6 mode=fp32 ms=23.6043
+round=6 mode=approx ms=105.282
+round=7 mode=approx ms=107.11
+round=7 mode=fp32 ms=23.843
+round=8 mode=fp32 ms=23.8848
+round=8 mode=approx ms=107.437
+checksum=-5251.56
+pair=0 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.21044 prep_candidate_ms=9.32828 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=23.7627
+round=2 mode=approx ms=77.49
+round=3 mode=approx ms=78.4164
+round=3 mode=fp32 ms=24.009
+round=4 mode=fp32 ms=24.6134
+round=4 mode=approx ms=82.9941
+round=5 mode=approx ms=79.3309
+round=5 mode=fp32 ms=24.8011
+round=6 mode=fp32 ms=26.6785
+round=6 mode=approx ms=78.4886
+round=7 mode=approx ms=85.0171
+round=7 mode=fp32 ms=24.7663
+round=8 mode=fp32 ms=24.8606
+round=8 mode=approx ms=78.4091
+checksum=-5251.56
+pair=1 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.29469 prep_candidate_ms=6.82705 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=26.5773
+round=2 mode=approx ms=86.3026
+round=3 mode=approx ms=84.1325
+round=3 mode=fp32 ms=27.1561
+round=4 mode=fp32 ms=30.3316
+round=4 mode=approx ms=91.2149
+round=5 mode=approx ms=88.8919
+round=5 mode=fp32 ms=25.6136
+round=6 mode=fp32 ms=25.4855
+round=6 mode=approx ms=87.8718
+round=7 mode=approx ms=82.1121
+round=7 mode=fp32 ms=26.6329
+round=8 mode=fp32 ms=24.6339
+round=8 mode=approx ms=89.5208
+checksum=-5251.56
+pair=1 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.75226 prep_candidate_ms=7.85906 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=31.2148
+round=2 mode=approx ms=118.714
+round=3 mode=approx ms=115.065
+round=3 mode=fp32 ms=25.6558
+round=4 mode=fp32 ms=28.2168
+round=4 mode=approx ms=115.574
+round=5 mode=approx ms=121.119
+round=5 mode=fp32 ms=28.3643
+round=6 mode=fp32 ms=29.6774
+round=6 mode=approx ms=119.987
+round=7 mode=approx ms=116.836
+round=7 mode=fp32 ms=26.0046
+round=8 mode=fp32 ms=25.4012
+round=8 mode=approx ms=113.753
+checksum=-5251.56
+pair=2 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.21057 prep_candidate_ms=7.44064 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=25.5713
+round=2 mode=approx ms=109.903
+round=3 mode=approx ms=115.157
+round=3 mode=fp32 ms=26.5821
+round=4 mode=fp32 ms=23.5486
+round=4 mode=approx ms=105.039
+round=5 mode=approx ms=108.777
+round=5 mode=fp32 ms=26.6941
+round=6 mode=fp32 ms=23.3739
+round=6 mode=approx ms=105.549
+round=7 mode=approx ms=111.531
+round=7 mode=fp32 ms=32.9081
+round=8 mode=fp32 ms=29.5204
+round=8 mode=approx ms=105.407
+checksum=-5251.56
+pair=2 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.36668 prep_candidate_ms=6.86281 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=25.5201
+round=2 mode=approx ms=83.2282
+round=3 mode=approx ms=108.755
+round=3 mode=fp32 ms=25.0963
+round=4 mode=fp32 ms=25.3074
+round=4 mode=approx ms=85.0505
+round=5 mode=approx ms=80.897
+round=5 mode=fp32 ms=23.8512
+round=6 mode=fp32 ms=24.3448
+round=6 mode=approx ms=93.2788
+round=7 mode=approx ms=88.2031
+round=7 mode=fp32 ms=24.535
+round=8 mode=fp32 ms=23.1939
+round=8 mode=approx ms=80.5951
+checksum=-5251.56
+pair=3 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.72488 prep_candidate_ms=7.99934 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=24.7084
+round=2 mode=approx ms=85.3824
+round=3 mode=approx ms=81.0038
+round=3 mode=fp32 ms=28.0558
+round=4 mode=fp32 ms=25.2475
+round=4 mode=approx ms=91.127
+round=5 mode=approx ms=85.4247
+round=5 mode=fp32 ms=25.4503
+round=6 mode=fp32 ms=24.6331
+round=6 mode=approx ms=86.0372
+round=7 mode=approx ms=98.7666
+round=7 mode=fp32 ms=25.7481
+round=8 mode=fp32 ms=24.8291
+round=8 mode=approx ms=85.6041
+checksum=-5251.56
+pair=3 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.23478 prep_candidate_ms=7.03608 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=25.2176
+round=2 mode=approx ms=109.466
+round=3 mode=approx ms=106.237
+round=3 mode=fp32 ms=25.6038
+round=4 mode=fp32 ms=25.2791
+round=4 mode=approx ms=108.954
+round=5 mode=approx ms=105.605
+round=5 mode=fp32 ms=24.836
+round=6 mode=fp32 ms=24.3876
+round=6 mode=approx ms=116.473
+round=7 mode=approx ms=110.59
+round=7 mode=fp32 ms=26.2299
+round=8 mode=fp32 ms=25.0764
+round=8 mode=approx ms=116.459
+checksum=-5251.56
+pair=4 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.62891 prep_candidate_ms=7.7914 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=31.3224
+round=2 mode=approx ms=114.49
+round=3 mode=approx ms=120.653
+round=3 mode=fp32 ms=29.5345
+round=4 mode=fp32 ms=24.9788
+round=4 mode=approx ms=108.69
+round=5 mode=approx ms=121.589
+round=5 mode=fp32 ms=30.4712
+round=6 mode=fp32 ms=30.4999
+round=6 mode=approx ms=115.199
+round=7 mode=approx ms=115.416
+round=7 mode=fp32 ms=34.4247
+round=8 mode=fp32 ms=29.516
+round=8 mode=approx ms=110.64
+checksum=-5251.56
+pair=4 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.28974 prep_candidate_ms=6.92554 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=24.5273
+round=2 mode=approx ms=79.6093
+round=3 mode=approx ms=80.0051
+round=3 mode=fp32 ms=29.9595
+round=4 mode=fp32 ms=25.0728
+round=4 mode=approx ms=91.2786
+round=5 mode=approx ms=76.5937
+round=5 mode=fp32 ms=26.5436
+round=6 mode=fp32 ms=23.4353
+round=6 mode=approx ms=76.989
+round=7 mode=approx ms=82.156
+round=7 mode=fp32 ms=24.5962
+round=8 mode=fp32 ms=25.0198
+round=8 mode=approx ms=79.9342
+checksum=-5251.56
+pair=5 mode=after
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.16121 prep_candidate_ms=6.82812 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=26.0983
+round=2 mode=approx ms=77.6518
+round=3 mode=approx ms=77.903
+round=3 mode=fp32 ms=25.5766
+round=4 mode=fp32 ms=24.6506
+round=4 mode=approx ms=83.5932
+round=5 mode=approx ms=87.7693
+round=5 mode=fp32 ms=24.1922
+round=6 mode=fp32 ms=22.9587
+round=6 mode=approx ms=78.1167
+round=7 mode=approx ms=76.278
+round=7 mode=fp32 ms=23.6518
+round=8 mode=fp32 ms=23.9227
+round=8 mode=approx ms=101.275
+checksum=-5251.56
+pair=5 mode=before
+mode=q8-packed text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162741 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.25877 prep_candidate_ms=7.4554 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=6528000
+round=2 mode=fp32 ms=27.618
+round=2 mode=approx ms=120.587
+round=3 mode=approx ms=109.286
+round=3 mode=fp32 ms=25.6655
+round=4 mode=fp32 ms=23.369
+round=4 mode=approx ms=106.288
+round=5 mode=approx ms=109.389
+round=5 mode=fp32 ms=24.8657
+round=6 mode=fp32 ms=26.788
+round=6 mode=approx ms=110.298
+round=7 mode=approx ms=110.534
+round=7 mode=fp32 ms=25.7343
+round=8 mode=fp32 ms=26.8672
+round=8 mode=approx ms=121.113
+checksum=-5251.56

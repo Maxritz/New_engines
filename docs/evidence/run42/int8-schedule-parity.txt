@@ -1,0 +1,3 @@
+q8 4096000 logits bit-identical
+q8-packed 4096000 logits bit-identical
+q8-no-head 4096000 logits bit-identical

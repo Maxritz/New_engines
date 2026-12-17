@@ -1,0 +1,54 @@
+process=1
+mode=q8 text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162747 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.17721 prep_candidate_ms=0.000607 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=23.9436
+round=2 mode=approx ms=950.552
+round=3 mode=approx ms=951.7
+round=3 mode=fp32 ms=33.1792
+round=4 mode=fp32 ms=26.4428
+round=4 mode=approx ms=952.842
+round=5 mode=approx ms=964.563
+round=5 mode=fp32 ms=24.9621
+round=6 mode=fp32 ms=24.5678
+round=6 mode=approx ms=966.954
+round=7 mode=approx ms=969.738
+round=7 mode=fp32 ms=29.5194
+round=8 mode=fp32 ms=24.5783
+round=8 mode=approx ms=962.165
+checksum=-5251.56
+process=2
+mode=q8 text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162747 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.24304 prep_candidate_ms=0.000566 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=23.4953
+round=2 mode=approx ms=968.599
+round=3 mode=approx ms=963.764
+round=3 mode=fp32 ms=31.0062
+round=4 mode=fp32 ms=28.663
+round=4 mode=approx ms=964.781
+round=5 mode=approx ms=979.89
+round=5 mode=fp32 ms=30.0612
+round=6 mode=fp32 ms=27.3744
+round=6 mode=approx ms=994.35
+round=7 mode=approx ms=960.738
+round=7 mode=fp32 ms=25.7717
+round=8 mode=fp32 ms=25.9556
+round=8 mode=approx ms=1055
+checksum=-5251.56
+process=3
+mode=q8 text_windows=4 ticks=32 values=4096000 top1=124/128 top5_ordered=101/128 top5_overlap=631/640 max_abs=0.345757 rms=0.0501133 nll_fp32=6.00284 nll_q8=6.00447 delta_nll=0.00162747 ppl_fp32=404.577 ppl_q8=405.236
+prep_fp32_ms=5.34667 prep_candidate_ms=0.000504 fp32_head_bytes=6528000 candidate_fp32_head_bytes=0 candidate_integer_head_bytes=0
+round=2 mode=fp32 ms=24.8834
+round=2 mode=approx ms=979.808
+round=3 mode=approx ms=984.414
+round=3 mode=fp32 ms=24.886
+round=4 mode=fp32 ms=24.7522
+round=4 mode=approx ms=983.918
+round=5 mode=approx ms=950.823
+round=5 mode=fp32 ms=27.6825
+round=6 mode=fp32 ms=27.1913
+round=6 mode=approx ms=963.391
+round=7 mode=approx ms=1006.79
+round=7 mode=fp32 ms=28.1398
+round=8 mode=fp32 ms=27.8091
+round=8 mode=approx ms=1001.72
+checksum=-5251.56
