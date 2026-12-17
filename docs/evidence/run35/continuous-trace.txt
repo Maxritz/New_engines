@@ -1,0 +1,61 @@
+floor_ns=70.9847
+round=1 tracing=1 elapsed_ms=124.967 checksum=-745.723
+op=q calls=32 ms=6.25334
+op=k calls=32 ms=3.10051
+op=v calls=32 ms=0.193562
+op=attention calls=32 ms=0.435724
+op=attn_out calls=32 ms=6.22233
+op=gate calls=32 ms=32.1374
+op=up calls=32 ms=33.1176
+op=down calls=32 ms=1.71021
+op=head calls=32 ms=29.0711
+op=pool_wait calls=32 ms=4.03922
+round=1 tracing=0 elapsed_ms=99.1298 checksum=-994.297
+round=2 tracing=0 elapsed_ms=90.2469 checksum=-1242.87
+round=2 tracing=1 elapsed_ms=125.837 checksum=-1491.45
+op=q calls=32 ms=6.3291
+op=k calls=32 ms=3.19364
+op=v calls=32 ms=0.200679
+op=attention calls=32 ms=0.465329
+op=attn_out calls=32 ms=6.41101
+op=gate calls=32 ms=33.3022
+op=up calls=32 ms=33.3749
+op=down calls=32 ms=1.77229
+op=head calls=32 ms=27.0457
+op=pool_wait calls=32 ms=3.89882
+round=3 tracing=1 elapsed_ms=124.522 checksum=-1740.02
+op=q calls=32 ms=6.39726
+op=k calls=32 ms=3.16743
+op=v calls=32 ms=0.193053
+op=attention calls=32 ms=0.432862
+op=attn_out calls=32 ms=6.43311
+op=gate calls=32 ms=33.2579
+op=up calls=32 ms=33.212
+op=down calls=32 ms=1.77381
+op=head calls=32 ms=26.0768
+op=pool_wait calls=32 ms=2.87204
+round=3 tracing=0 elapsed_ms=91.9827 checksum=-1988.59
+round=4 tracing=0 elapsed_ms=90.7341 checksum=-2237.17
+round=4 tracing=1 elapsed_ms=123.911 checksum=-2485.74
+op=q calls=32 ms=6.24089
+op=k calls=32 ms=3.10161
+op=v calls=32 ms=0.27101
+op=attention calls=32 ms=0.404714
+op=attn_out calls=32 ms=6.36883
+op=gate calls=32 ms=33.6725
+op=up calls=32 ms=33.4718
+op=down calls=32 ms=1.75439
+op=head calls=32 ms=25.2109
+op=pool_wait calls=32 ms=2.65993
+round=5 tracing=1 elapsed_ms=126.363 checksum=-2734.32
+op=q calls=32 ms=6.30994
+op=k calls=32 ms=3.10994
+op=v calls=32 ms=0.19465
+op=attention calls=32 ms=0.407409
+op=attn_out calls=32 ms=6.23142
+op=gate calls=32 ms=33.4296
+op=up calls=32 ms=34.8819
+op=down calls=32 ms=1.82049
+op=head calls=32 ms=26.5883
+op=pool_wait calls=32 ms=2.90126
+round=5 tracing=0 elapsed_ms=88.669 checksum=-2982.89

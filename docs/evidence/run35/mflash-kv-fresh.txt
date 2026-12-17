@@ -1,0 +1,5 @@
+# Four fresh lazy-KV samples; Release, Tiny-LLM, shared Intel 2-vCPU KVM
+sequences=128 context=256 ticks=4 admit_ms=0.015115 decode_ms=369.248 admission_peak_rss_kib=14464 final_peak_rss_kib=16744 checksum=-769.705
+sequences=128 context=256 ticks=4 admit_ms=0.0154 decode_ms=360.756 admission_peak_rss_kib=14528 final_peak_rss_kib=16688 checksum=-769.705
+sequences=128 context=256 ticks=4 admit_ms=0.04669 decode_ms=396.185 admission_peak_rss_kib=14468 final_peak_rss_kib=16800 checksum=-769.705
+sequences=128 context=256 ticks=4 admit_ms=0.017243 decode_ms=365.566 admission_peak_rss_kib=14472 final_peak_rss_kib=16800 checksum=-769.705
