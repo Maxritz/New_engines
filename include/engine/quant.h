@@ -63,6 +63,9 @@ bool gemm8_q5_0(const std::uint8_t*, const float*, float*, std::size_t rows, std
 bool gemm8_q5_1(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);
 bool gemm8_iq4_nl(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);
 bool gemm8_q4_k(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);
+// Actual runtime implementation selected for Q5_0/Q5_1 FP32 GEMM4 calls;
+// this does not imply a model execution necessarily invokes GEMM4.
+const char* q5_batch4_backend_name();
 bool gemm4_q5_0(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);
 bool gemm4_q5_1(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);
 bool gemm4_iq4_nl(const std::uint8_t*, const float*, float*, std::size_t rows, std::size_t cols);

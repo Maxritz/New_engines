@@ -1,0 +1,144 @@
+pair=0 mode=before
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=110.464 checksum=-2189.42 samples_ms=113.336,110.464,110.039,110.513,110.001,115.336,109.621,
+pair=0 mode=after
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=108.128 checksum=-2189.42 samples_ms=117.347,111.175,108.128,107.751,107.155,107.37,115.254,
+pair=1 mode=after
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=112.711 checksum=-2189.42 samples_ms=112.851,112.892,112.381,112.62,114.219,112.648,112.711,
+pair=1 mode=before
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=107.661 checksum=-2189.42 samples_ms=107.182,107.153,107.661,107.207,108.574,110.116,110.296,
+pair=2 mode=before
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=110.946 checksum=-2189.42 samples_ms=110.946,110.098,109.17,108.5,121.799,110.951,110.993,
+pair=2 mode=after
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=109.351 checksum=-2189.42 samples_ms=113.103,110.584,109.351,108.042,107.942,107.742,117.909,
+pair=0 mode=before
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=149.735 checksum=-2346.47 samples_ms=141.778,149.351,149.234,149.735,155.305,156.519,158.328,
+pair=0 mode=after
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=141.841 checksum=-2346.47 samples_ms=141.635,142.096,141.841,141.649,142.756,141.754,144.241,
+pair=1 mode=after
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=141.12 checksum=-2346.47 samples_ms=140.691,140.743,141.12,147.945,143.46,141.282,141.115,
+pair=1 mode=before
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=150.034 checksum=-2346.47 samples_ms=148.006,147.103,155.429,173.318,146.244,150.034,152.26,
+pair=2 mode=before
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=142.135 checksum=-2346.47 samples_ms=142.786,142.135,146.474,144.939,141.958,141.162,141.683,
+pair=2 mode=after
+batch=2 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=142.135 checksum=-2346.47 samples_ms=145.044,142.038,152.757,142.135,142.695,141.999,141.395,
+pair=0 mode=before
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=84.5237 checksum=-2237.17 samples_ms=83.8758,84.5237,86.4346,86.3261,86.9921,84.1222,82.9882,
+pair=0 mode=after
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=37.3658 checksum=-2237.17 samples_ms=37.1559,36.2183,36.4874,39.4965,37.5289,38.8885,37.3658,
+pair=1 mode=after
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=42.0063 checksum=-2237.17 samples_ms=42.0033,41.8937,42.0333,41.6369,42.0063,49.5845,50.6929,
+pair=1 mode=before
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=93.015 checksum=-2237.17 samples_ms=90.0629,95.2154,91.0193,93.015,91.5655,100.642,105.561,
+pair=2 mode=before
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=89.6067 checksum=-2237.17 samples_ms=89.2252,89.6067,88.8847,88.7408,91.6381,115.022,95.1436,
+pair=2 mode=after
+batch=4 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=48.995 checksum=-2237.17 samples_ms=54.2147,55.422,49.8712,43.8775,41.5881,44.5838,48.995,
+pair=0 mode=before
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=190.388 checksum=-2106.82 samples_ms=183.272,175.694,190.388,218.854,177.149,197.971,191.094,
+pair=0 mode=after
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=101.042 checksum=-2106.82 samples_ms=101.042,100.994,100.597,101.13,100.952,104.314,111.905,
+pair=1 mode=after
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=114.457 checksum=-2106.82 samples_ms=105.856,106.827,114.457,119.657,117.751,113.908,129.209,
+pair=1 mode=before
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=192.999 checksum=-2106.82 samples_ms=196.434,225.657,189.438,183.577,192.999,192.737,206.877,
+pair=2 mode=before
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=179.576 checksum=-2106.82 samples_ms=182.959,177.602,175.55,229.322,179.576,176.957,185.161,
+pair=2 mode=after
+batch=8 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma avx2=1 fma=1 f16c=1
+tensor=output.weight type=Q8_0
+tensor=blk.0.ffn_gate.weight type=Q5_0
+tensor=blk.0.ffn_up.weight type=Q5_0
+median_ms=106.291 checksum=-2106.82 samples_ms=111.546,111.522,105.366,104.518,107.232,103.02,106.291,

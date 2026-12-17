@@ -1,6 +1,7 @@
 #include "engine/quant.h"
 #include "engine/cpu.h"
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <iostream>
 #include <random>
@@ -8,6 +9,11 @@
 #include <vector>
 
 int main() {
+    const auto features=engine::cpu::cpu_features();
+    const char* expected_backend=features.avx2 && features.fma ?
+        (features.f16c ? "avx2-fma-f16c" : "avx2-fma-software-fp16") : "scalar";
+    if(std::strcmp(engine::cpu::q5_batch4_backend_name(),expected_backend)!=0) return 1;
+
     constexpr std::size_t rows = 3, cols = 64, blocks = cols / 32;
     std::vector<float> x(cols), y(rows), expected(rows);
     for (std::size_t i = 0; i < cols; ++i) x[i] = float(int(i % 11) - 5) / 7;
@@ -190,6 +196,27 @@ int main() {
         float unchanged[8]={9,9,9,9,9,9,9,9}; if(gemm(data.data(),x.data(),unchanged,nr,block-1)||unchanged[0]!=9)return 1;
         if(gemm(data.data(),x.data(),unchanged,std::numeric_limits<std::size_t>::max(),block))return 1;
         if(!gemm(nullptr,nullptr,unchanged,1,0)||unchanged[0]!=0||unchanged[tile-1]!=0)return 1;
+    }
+    // Q5 GEMM4 dispatch versus scalar for unaligned rows and extreme finite
+    // binary16 scales, including signed zero and subnormals.
+    for (bool affine : {false, true}) for (unsigned half : {0u, 0x8000u, 1u, 0x03ffu, 0x0400u, 0x3c00u, 0xbc00u, 0x7bffu}) {
+        const std::size_t rows=3, cols=64, stride=affine?24:22;
+        std::vector<std::uint8_t> storage(1+rows*(cols/32)*stride,0x65);
+        auto* weights=storage.data()+1;
+        for(std::size_t b=0;b<rows*(cols/32);++b) {
+            auto* p=weights+b*stride; p[0]=half&255; p[1]=half>>8;
+            if(affine){p[2]=half&255;p[3]=half>>8;}
+        }
+        std::vector<float> x(4*cols),actual(4*rows),reference(4*rows);
+        for(std::size_t i=0;i<x.size();++i)x[i]=float(int(i%13)-6)/16;
+        auto batch=affine?engine::cpu::gemm4_q5_1:engine::cpu::gemm4_q5_0;
+        auto scalar=affine?engine::cpu::gemv_q5_1_scalar:engine::cpu::gemv_q5_0_scalar;
+        if(!batch(weights,x.data(),actual.data(),rows,cols))return 1;
+        for(std::size_t i=0;i<4;++i)if(!scalar(weights,x.data()+i*cols,reference.data()+i*rows,rows,cols))return 1;
+        for(std::size_t i=0;i<actual.size();++i)
+            if(!std::isfinite(actual[i]) || std::abs(actual[i]-reference[i])>0.003f+0.0003f*std::abs(reference[i])) {
+                std::cerr<<"Q5 GEMM4 scale mismatch half="<<half<<" affine="<<affine<<'\n';return 1;
+            }
     }
     for(int type:{6,7,8,12,20})for(std::size_t rows:{std::size_t(1),std::size_t(7)})for(std::size_t cols:(type==12?std::vector<std::size_t>{256,768}:std::vector<std::size_t>{32,288}))for(std::size_t n:{std::size_t(1),std::size_t(2),std::size_t(3),std::size_t(4),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(15)}) {
         auto block=type==12?256u:32u,bytes=type==12?144u:type==20?18u:type==6?22u:type==7?24u:34u;

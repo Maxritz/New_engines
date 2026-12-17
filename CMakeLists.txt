@@ -262,3 +262,7 @@ if(BUILD_TESTING AND (ENGINE_REFERENCE_MODEL OR ENGINE_F32_ORACLE_MODEL))
   endif()
   add_test(NAME scalar_model_reference_gate COMMAND scalar_intermediate_llama_compare "${ENGINE_REFERENCE_MODEL}" "${ENGINE_F32_ORACLE_MODEL}")
 endif()
+
+# Standalone continuous-decode workload and cross-build logits probe.
+add_executable(continuous_probe bench/continuous_probe.cpp)
+target_link_libraries(continuous_probe PRIVATE engine_llama)
