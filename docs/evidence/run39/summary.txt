@@ -1,0 +1,34 @@
+trace-unpacked traced_median 41.3532 untraced_median 41.7679
+head 23.6164
+ffn_fused 4.26391
+down 1.95791
+attention 0.385666
+q 0.407026
+k 0.206139
+v 0.176896
+attn_out 0.383954
+pool_wait 4.14585
+trace-packed traced_median 35.301 untraced_median 35.6503
+head 17.5897
+ffn_fused 4.28983
+down 1.79232
+attention 0.381608
+q 0.389327
+k 0.181623
+v 0.159864
+attn_out 0.379743
+pool_wait 3.55966
+final-trace-packed traced_median 48.3026 untraced_median 41.126
+head 28.9443
+ffn_fused 5.60735
+down 2.15213
+attention 0.510103
+q 0.373013
+k 0.17564
+v 0.190227
+attn_out 0.355803
+pool_wait 7.38685
+avx512-pairs before 53.629549999999995 after 59.705650000000006 after_wins 1 median_delta 13.2013
+logits-copy-pairs before 43.77335 after 40.6977 after_wins 7 median_delta -3.430250000000001
+head_fp32 22.72845
+head_q8 14.837299999999999

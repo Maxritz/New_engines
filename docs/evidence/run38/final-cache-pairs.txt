@@ -1,0 +1,24 @@
+pair=0 mode=uncached
+first_ms=5.85292 second_ms=5.48925 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25576 peak_first_kib=32024 peak_second_kib=38360
+pair=0 mode=cached
+first_ms=7.11411 second_ms=5.67661 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25632 peak_first_kib=32020 peak_second_kib=32020
+pair=1 mode=cached
+first_ms=7.76174 second_ms=6.02725 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25576 peak_first_kib=31964 peak_second_kib=31964
+pair=1 mode=uncached
+first_ms=7.25233 second_ms=7.18693 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25636 peak_first_kib=32024 peak_second_kib=38360
+pair=2 mode=uncached
+first_ms=6.63366 second_ms=6.6888 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25636 peak_first_kib=32024 peak_second_kib=38360
+pair=2 mode=cached
+first_ms=7.75501 second_ms=5.25028 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25616 peak_first_kib=32004 peak_second_kib=32004
+pair=3 mode=cached
+first_ms=10.5949 second_ms=10.8906 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25576 peak_first_kib=32024 peak_second_kib=32024
+pair=3 mode=uncached
+first_ms=7.47124 second_ms=7.81669 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25636 peak_first_kib=32024 peak_second_kib=38360
+pair=4 mode=uncached
+first_ms=7.25887 second_ms=7.3327 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25556 peak_first_kib=32004 peak_second_kib=38340
+pair=4 mode=cached
+first_ms=7.38473 second_ms=5.80378 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25572 peak_first_kib=32020 peak_second_kib=32020
+pair=5 mode=cached
+first_ms=8.08969 second_ms=3.69477 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25572 peak_first_kib=32020 peak_second_kib=32020
+pair=5 mode=uncached
+first_ms=7.31372 second_ms=7.46338 first_bytes=6528000 second_bytes=6528000 peak_before_kib=25572 peak_first_kib=31960 peak_second_kib=38296

@@ -1,0 +1,21 @@
+tokens=128 logits=4096000 max_abs=0.157602 rms=0.0235328 top1=125/128 nll_fp=13.0068 nll_q8=13.0064 nll_delta=-0.000388733 extra_packed_bytes=6528000
+round=0 mode=head_fp32 ms=25.4518
+round=0 mode=head_q8 ms=14.9408
+round=1 mode=head_q8 ms=15.5313
+round=1 mode=head_fp32 ms=22.7125
+round=2 mode=head_fp32 ms=25.8898
+round=2 mode=head_q8 ms=15.5987
+round=3 mode=head_q8 ms=14.6928
+round=3 mode=head_fp32 ms=26.0682
+round=4 mode=head_fp32 ms=22.5
+round=4 mode=head_q8 ms=16.0344
+round=5 mode=head_q8 ms=14.7338
+round=5 mode=head_fp32 ms=20.5375
+round=6 mode=head_fp32 ms=22.7444
+round=6 mode=head_q8 ms=12.8826
+round=7 mode=head_q8 ms=16.5619
+round=7 mode=head_fp32 ms=25.8907
+round=8 mode=head_fp32 ms=19.2294
+round=8 mode=head_q8 ms=14.5219
+round=9 mode=head_q8 ms=12.9491
+round=9 mode=head_fp32 ms=21.3414

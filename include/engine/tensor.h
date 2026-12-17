@@ -2,6 +2,7 @@
 #include "engine/gguf.h"
 #include "engine/quant.h"
 #include <cstddef>
+#include <memory>
 #include <vector>
 
 namespace engine::cpu {
@@ -62,7 +63,7 @@ private:
     struct Rows8Block { std::uint16_t scale[8]; std::int8_t weights[32][8]; };
     struct IntegerRows8Block { std::uint16_t scale[8]; std::int8_t weights[8][8][4]; };
     gguf::TensorData data_;
-    std::vector<Rows8Block> rows8_;
+    std::shared_ptr<const std::vector<Rows8Block>> rows8_;
     std::vector<IntegerRows8Block> q8_rows8_;
     bool q4k_scale_cache_=false;
     bool rows8_four_=false;
