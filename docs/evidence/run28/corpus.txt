@@ -1,0 +1,35 @@
+
+Building a fresh engine is the right call for you specifically, because:
+
+- Your old repos were **correctness prototypes, not systems** — FreeMoe was correctness-only, Kraken/Moksha were specs with "most of it is still a spec" . Trying to retrofit a chunked-prefill scheduler into a codebase whose batching model is "one prompt, then N tokens" is worse than starting over.
+- The hard parts of inference engines are **not the model forward pass**. They are the scheduler, the KV allocator, and the API surface. If those three are designed right on day one, everything else plugs in.
+- You now know from your own failures exactly what *not* to do: pinned-memory bugs that silently degrade to pageable mmap, arch-family assumptions (gfx1201 vs gfx1200), kernels that make 61 vs 83.5 tok/s decisions, health endpoints that lie.
+
+**But be honest about the cost:** vLLM's V1 engine and SGLang's scheduler are the product of years of work by teams — see how deep the V1 scheduler runs: slot mappings, recompute preemption, async scheduling overlapping step N+1 with GPU execution of step N, block-pool accounting to 4% fragmentation . You are not going to match that in a weekend, and you shouldn't try.
+
+**The winning strategy:** write every *policy* yourself (you understand it, you own it, it's where the learning is), and steal every *kernel* from somewhere battle-tested. Nobody's engine wins because their matmul is cleverer — it wins because its scheduler doesn't stall. Your own data proves this: your RDNA4 decode gap was "a kernel-tuning problem, not an algorithm problem."
+
+---
+
+## The architecture I'd build (one diagram, ten modules)
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  api/        OpenAI-compatible HTTP + SSE (uvicorn)     │
+│              /v1/chat/completions /completions /models  │
+│              /health /metrics /tokenize                 │
+├─────────────────────────────────────────────────────────┤
+│  engine/     async event loop: request → step → stream  │
+│              cancellation, backpressure, 429, timeouts   │
+├─────────────────────────────────────────────────────────┤
+│  scheduler/  ★ iteration-level (Orca) continuous batch  │
+│              token budget + chunked prefill (Sarathi)   │
+│              preemption policy, cache-aware ordering    │
+├─────────────────────────────────────────────────────────┤
+│  kv/         paged KV pool + block tables               │
+│              prefix/radix cache (copy-on-write sharing) │
+│              optional tiers: VRAM → RAM → NVMe          │
+├─────────────────────────────────────────────────────────┤
+│  model/      dense path  +  moe path (same interface)   │
+│              rotary, norms, lm_head, draft/MTP heads    │
+├──────────────────────────

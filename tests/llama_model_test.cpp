@@ -15,7 +15,7 @@ static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);pu
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
 struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path) {
+static void make_model(const std::string& path,std::uint32_t context=8) {
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
@@ -31,7 +31,7 @@ static void make_model(const std::string& path) {
     Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,10,8);
     str(b,"general.architecture");put(b,8,4);str(b,"llama");
     u32meta(b,"llama.embedding_length",4);u32meta(b,"llama.feed_forward_length",8);u32meta(b,"llama.attention.head_count",2);
-    u32meta(b,"llama.attention.head_count_kv",1);u32meta(b,"llama.block_count",2);u32meta(b,"llama.context_length",8);
+    u32meta(b,"llama.attention.head_count_kv",1);u32meta(b,"llama.block_count",2);u32meta(b,"llama.context_length",context);
     u32meta(b,"llama.rope.dimension_count",2);f32meta(b,"llama.attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,"llama.rope.freq_base",10000.f);
     std::size_t offset=0;
     for(auto& t:tensors) { t.offset=offset; str(b,t.name);put(b,t.dims.size(),4);for(auto d:t.dims)put(b,d,8);put(b,0,4);put(b,offset,8);offset=(offset+t.values.size()+31)/32*32; }
@@ -69,7 +69,11 @@ int main() {
         m.set_trace(nullptr); auto saved=trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::Query)].calls;
         for(auto v:first) check(std::isfinite(v));
         for(std::size_t i=0;i<first.size();++i)check(first[i]==observed[i]);
+        std::vector<float> batchk[2],batchv[2];for(int layer=0;layer<2;++layer)m.copy_kv_cache(layer,batchk[layer],batchv[layer]);
+        bool kvbad=false;try{m.copy_kv_cache(2,batchk[0],batchv[0]);}catch(const std::out_of_range&){kvbad=true;}check(kvbad);
+        kvbad=false;try{m.copy_kv_cache(0,batchk[0],batchk[0]);}catch(const std::invalid_argument&){kvbad=true;}check(kvbad);
         m.reset(); (void)m.decode(1); (void)m.decode(2); auto second=m.decode(3);
+        for(int layer=0;layer<2;++layer){std::vector<float> keys,values;m.copy_kv_cache(layer,keys,values);check(keys.size()==batchk[layer].size() && values.size()==batchv[layer].size());for(std::size_t i=0;i<keys.size();++i)check(std::abs(keys[i]-batchk[layer][i])<1e-6f && std::abs(values[i]-batchv[layer][i])<1e-6f);}
         for(std::size_t i=0;i<first.size();++i) check(std::abs(first[i]-second[i])<1e-7);
         check(trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::Query)].calls==saved);
         m.set_prefill_attention(engine::cpu::PrefillAttention::TiledOnline);
@@ -86,6 +90,17 @@ int main() {
         (void)m.decode(4);bad=false;try{(void)m.decode(1);}catch(const std::out_of_range&){bad=true;}check(bad && m.position()==4);
         bad=false;try{engine::cpu::LlamaModel limited(path,4,1);}catch(const std::runtime_error&){bad=true;}check(bad);
         bad=false;try{engine::cpu::LlamaModel longctx(path,9,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
+        // Synthetic long-context boundary test; this is not a trained 4096
+        // model or an external llama.cpp quality/performance comparison.
+        make_model(path,4128);engine::cpu::LlamaModel long_model(path,4128,1024*1024);
+        std::vector<std::int32_t> long_ids(4096);for(std::size_t i=0;i<long_ids.size();++i)long_ids[i]=std::int32_t(i%8);
+        auto last=long_model.prefill(long_ids);check(long_model.position()==4096);for(auto x:last)check(std::isfinite(x));
+        std::vector<float> longk,longv;long_model.copy_kv_cache(0,longk,longv);check(longk.size()==4096*2 && longv.size()==4096*2);
+        auto after=long_model.decode(2);check(long_model.position()==4097);for(auto x:after)check(std::isfinite(x));
+        long_model.reset();long_model.prefill(std::vector<std::int32_t>(long_ids.begin(),long_ids.end()-1),false);auto chunked=long_model.prefill({long_ids.back()});
+        for(std::size_t i=0;i<last.size();++i)check(std::isfinite(chunked[i]) && std::abs(last[i]-chunked[i])<1e-5f);
+        auto after_chunked=long_model.decode(2);for(std::size_t i=0;i<after.size();++i)check(std::abs(after[i]-after_chunked[i])<1e-5f);
+        engine::cpu::LlamaModel context4096(path,4096,1024*1024);std::vector<std::int32_t> short_ids(long_ids.begin(),long_ids.begin()+32);(void)context4096.prefill(short_ids);for(int i=0;i<16;++i)(void)context4096.decode(i%8);check(context4096.position()==48);
         std::remove(path.c_str()); std::cout<<"dense Llama model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}
 }

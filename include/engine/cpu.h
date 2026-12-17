@@ -2,6 +2,9 @@
 #include <cstddef>
 
 namespace engine::cpu {
+// One process-wide, immutable hardware probe. Disabled in scalar builds.
+struct CpuFeatures { bool avx2=false; bool fma=false; bool f16c=false; };
+const CpuFeatures& cpu_features();
 // Row-major matrix [rows, cols] times x [cols], yielding y [rows].
 // Input/output buffers must not overlap. Null pointers are allowed only for
 // zero-sized arrays; when cols is zero, each output is set to zero.

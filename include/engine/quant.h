@@ -14,6 +14,10 @@ struct Q8ActivationBlock { float scale; std::int32_t sum; std::int8_t values[32]
 std::vector<Q8ActivationBlock> pack_ggml_q8_1_activations(const float* x,std::size_t count,std::size_t cols);
 std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size_t count,std::size_t cols,bool k_format);
 std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t count,std::size_t cols);
+// Experimental Q4_K two-output-row / one-token Q8_K dot. Uses the same
+// per-row accumulation order as the AVX2 cached-scale reference path.
+// Returns false on unsupported ISA or invalid arguments.
+bool gemv_q4k_q8_rows2_experimental(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols);
 // IQ4_NL (20), Q4_K (12), Q5_0 (6), Q5_1 (7), or Q8_0 (8),
 // output batch-major [count,rows]. No overlap.
 // Signed-weight types 6, 7, 8 and 20 require values in [-127,127].

@@ -1,0 +1,17 @@
+[ 25%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 75%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 87%] Linking CXX static library libengine_llama.a
+[ 87%] Built target engine_llama
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 50%] Built target engine_cpu
+[ 75%] Built target engine_gguf
+[ 87%] Built target engine_llama
+[ 87%] Linking CXX executable scalar_intermediate_llama_compare
+[100%] Built target scalar_intermediate_llama_compare
+[ 25%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 87%] Built target engine_llama
+[100%] Linking CXX executable llama_compare
+[100%] Built target llama_compare

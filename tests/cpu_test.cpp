@@ -3,9 +3,14 @@
 #include <cmath>
 #include <iostream>
 #include <random>
+#include <string>
 #include <vector>
 
 int main() {
+#ifdef ENGINE_DISABLE_SIMD
+    const auto& features=engine::cpu::cpu_features();
+    if(features.avx2 || features.fma || features.f16c || std::string(engine::cpu::backend_name())!="scalar")return 1;
+#endif
     std::mt19937 gen(12345);
     std::uniform_real_distribution<float> dist(-1, 1);
     for (std::size_t rows : {std::size_t(0), std::size_t(1), std::size_t(3), std::size_t(17)}) {

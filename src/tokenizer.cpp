@@ -21,12 +21,12 @@ const gguf::Metadata* metadata(const gguf::Model& model,const std::string& key) 
 bool flag(const gguf::Model& m,const char* key,bool fallback) {
     const auto* p=metadata(m,key); if (!p) return fallback;
     if(p->type!=7) throw std::runtime_error(std::string("expected bool metadata: ")+key);
-    return p->value=="true";
+    return std::get<bool>(p->typed_value);
 }
 std::int32_t id(const gguf::Model& m,const char* key,std::int32_t fallback) {
     const auto* p=metadata(m,key); if(!p) return fallback;
     if(p->type!=4) throw std::runtime_error(std::string("expected uint32 metadata: ")+key);
-    auto n=std::stoull(p->value); if(n>std::uint64_t(std::numeric_limits<std::int32_t>::max())) throw std::runtime_error("token ID out of range");
+    auto n=std::get<std::uint64_t>(p->typed_value); if(n>std::uint64_t(std::numeric_limits<std::int32_t>::max())) throw std::runtime_error("token ID out of range");
     return static_cast<std::int32_t>(n);
 }
 }

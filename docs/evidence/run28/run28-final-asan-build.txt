@@ -1,0 +1,34 @@
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/user/New_engines/build/asan
+[ 11%] Built target engine_gguf
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/quant.cpp.o
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/tensor.cpp.o
+/home/user/New_engines/src/tensor.cpp: In function ‘void engine::cpu::f32_gemv(const uint8_t*, const float*, float*, std::size_t, std::size_t)’:
+/home/user/New_engines/src/tensor.cpp:198:9: warning: this ‘for’ clause does not guard... [-Wmisleading-indentation]
+  198 |         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
+      |         ^~~
+/home/user/New_engines/src/tensor.cpp:198:65: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the ‘for’
+  198 |         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
+      |                                                                 ^~~~~~
+[ 44%] Linking CXX static library libengine_cpu.a
+[ 66%] Built target engine_cpu
+[ 77%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 77%] Linking CXX static library libengine_llama.a
+[ 77%] Built target engine_llama
+[ 88%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 50%] Built target engine_gguf
+[100%] Built target gguf_test
+[ 12%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 87%] Building CXX object CMakeFiles/tensor_test.dir/tests/tensor_test.cpp.o
+[100%] Linking CXX executable tensor_test
+[100%] Built target tensor_test
+[ 83%] Built target engine_cpu
+[100%] Linking CXX executable thread_pool_test
+[100%] Built target thread_pool_test
+[ 71%] Built target engine_cpu
+[ 85%] Building CXX object CMakeFiles/quant_test.dir/tests/quant_test.cpp.o
+[100%] Linking CXX executable quant_test
+[100%] Built target quant_test

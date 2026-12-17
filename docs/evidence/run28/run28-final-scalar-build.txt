@@ -1,0 +1,231 @@
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/user/New_engines/build/scalar
+[  1%] Built target engine_gguf
+[  2%] Building CXX object CMakeFiles/engine_cpu.dir/src/quant.cpp.o
+[  3%] Built target llama_graph_trace
+[  4%] Built target llama_cpu_node_profile
+[  6%] Built target paired_stats_test
+[  8%] Built target engine_tokenizer
+[ 10%] Built target gguf_inspect
+[ 12%] Built target tokenizer_test
+[ 13%] Built target gguf_test
+[ 15%] Built target llama_flash_precision
+[ 15%] Building CXX object CMakeFiles/engine_cpu.dir/src/tensor.cpp.o
+/home/user/New_engines/src/quant.cpp: In function ‘bool engine::cpu::gemm_q8_activations(uint32_t, const uint8_t*, const Q8ActivationBlock*, float*, std::size_t, std::size_t, std::size_t, bool)’:
+/home/user/New_engines/src/quant.cpp:1141:83: warning: unused parameter ‘cache_k’ [-Wunused-parameter]
+ 1141 |                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
+      |                                                                              ~~~~~^~~~~~~
+/home/user/New_engines/src/quant.cpp: In function ‘bool engine::cpu::gemv_iq4_nl_scalar(const uint8_t*, const float*, float*, std::size_t, std::size_t)’:
+/home/user/New_engines/src/quant.cpp:285:56: warning: ‘values’ may be used uninitialized [-Wmaybe-uninitialized]
+  285 |             for(std::size_t j=0;j<32;++j) sum+=values[j]*x[b*32+j];
+      |                                                ~~~~~~~~^
+/home/user/New_engines/src/quant.cpp:284:19: note: ‘values’ declared here
+  284 |             float values[32]; dequant_32_block(20,a+(r*(cols/32)+b)*bytes,values);
+      |                   ^~~~~~
+[ 16%] Linking CXX static library libengine_cpu.a
+[ 18%] Built target engine_cpu
+[ 18%] Linking CXX executable cpu_bench
+[ 19%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 20%] Built target cpu_bench
+[ 21%] Building CXX object CMakeFiles/quant_bench.dir/bench/quant_bench.cpp.o
+[ 21%] Linking CXX executable quant_bench
+[ 21%] Built target quant_bench
+[ 22%] Building CXX object CMakeFiles/thread_pool_test.dir/tests/thread_pool_test.cpp.o
+[ 22%] Linking CXX executable thread_pool_test
+[ 22%] Built target thread_pool_test
+[ 23%] Linking CXX executable cpu_test
+[ 24%] Built target cpu_test
+[ 25%] Building CXX object CMakeFiles/quant_test.dir/tests/quant_test.cpp.o
+[ 25%] Linking CXX static library libengine_llama.a
+[ 25%] Built target engine_llama
+[ 25%] Linking CXX executable ops_test
+[ 26%] Built target ops_test
+[ 27%] Linking CXX executable decoder_test
+[ 28%] Built target decoder_test
+[ 28%] Building CXX object CMakeFiles/tensor_test.dir/tests/tensor_test.cpp.o
+[ 29%] Linking CXX executable quant_test
+[ 29%] Built target quant_test
+[ 29%] Linking CXX executable llama_model_test
+[ 30%] Built target llama_model_test
+[ 30%] Building CXX object CMakeFiles/head_bench.dir/bench/head_bench.cpp.o
+[ 31%] Linking CXX executable head_bench
+[ 31%] Built target head_bench
+[ 32%] Linking CXX executable attention_bench
+[ 32%] Built target attention_bench
+[ 33%] Building CXX object CMakeFiles/prefill_gemm_bench.dir/bench/prefill_gemm_bench.cpp.o
+[ 34%] Linking CXX executable tensor_test
+[ 34%] Built target tensor_test
+[ 34%] Linking CXX executable ffn_fusion_bench
+[ 35%] Built target ffn_fusion_bench
+[ 35%] Building CXX object CMakeFiles/q8_activation_bench.dir/bench/q8_activation_bench.cpp.o
+[ 36%] Linking CXX executable prefill_gemm_bench
+[ 36%] Built target prefill_gemm_bench
+[ 37%] Linking CXX executable q8_activation_model_compare
+[ 37%] Built target q8_activation_model_compare
+[ 38%] Building CXX object CMakeFiles/q8_head_bench.dir/bench/q8_head_bench.cpp.o
+[ 39%] Linking CXX executable q8_activation_bench
+[ 39%] Built target q8_activation_bench
+[ 40%] Linking CXX executable qkv_fusion_bench
+[ 40%] Built target qkv_fusion_bench
+[ 41%] Linking CXX executable attention_dot_bench
+[ 41%] Built target attention_dot_bench
+[ 41%] Building CXX object CMakeFiles/kquant_bench.dir/bench/kquant_bench.cpp.o
+[ 41%] Linking CXX executable q8_head_bench
+[ 41%] Built target q8_head_bench
+[ 41%] Linking CXX executable decode_ffn_bench
+[ 42%] Built target decode_ffn_bench
+[ 42%] Linking CXX executable decode_ffn_compare
+[ 43%] Built target decode_ffn_compare
+[ 43%] Linking CXX executable chunk_prefill_bench
+[ 44%] Built target chunk_prefill_bench
+[ 45%] Linking CXX executable decode_ffn_tile_bench
+[ 46%] Built target decode_ffn_tile_bench
+[ 47%] Building CXX object CMakeFiles/q8_tile_compare.dir/bench/q8_tile_compare.cpp.o
+[ 48%] Linking CXX executable kquant_bench
+[ 48%] Built target kquant_bench
+[ 48%] Building CXX object CMakeFiles/head_transposed_bench.dir/bench/head_transposed_bench.cpp.o
+[ 49%] Linking CXX executable q8_tile_compare
+[ 49%] Built target q8_tile_compare
+[ 50%] Linking CXX executable fp32_head_model_bench
+[ 50%] Built target fp32_head_model_bench
+[ 51%] Linking CXX executable fp32_head_compare
+[ 52%] Built target fp32_head_compare
+[ 53%] Linking CXX executable pool_dispatch_bench
+[ 53%] Built target pool_dispatch_bench
+[ 54%] Linking CXX executable head_transposed_bench
+[ 54%] Building CXX object CMakeFiles/rows2_prefill_bench.dir/bench/rows2_prefill_bench.cpp.o
+[ 54%] Built target head_transposed_bench
+[ 54%] Building CXX object CMakeFiles/rows2_test.dir/tests/rows2_test.cpp.o
+[ 55%] Linking CXX executable rows2_test
+[ 55%] Built target rows2_test
+[ 55%] Building CXX object CMakeFiles/ggml_q8_format_compare.dir/bench/ggml_q8_format_compare.cpp.o
+[ 56%] Linking CXX executable rows2_prefill_bench
+[ 56%] Built target rows2_prefill_bench
+[ 57%] Linking CXX executable ggml_full_model_quality
+[ 58%] Built target ggml_full_model_quality
+[ 58%] Linking CXX executable head_f16c_compare
+[ 59%] Built target head_f16c_compare
+[ 60%] Building CXX object CMakeFiles/prefill_f16c_bench.dir/bench/prefill_f16c_bench.cpp.o
+[ 61%] Linking CXX executable ggml_q8_format_compare
+[ 61%] Built target ggml_q8_format_compare
+[ 62%] Building CXX object CMakeFiles/prefill_f16c_model_bench.dir/bench/prefill_f16c_model_bench.cpp.o
+[ 62%] Linking CXX executable prefill_f16c_bench
+[ 62%] Built target prefill_f16c_bench
+[ 63%] Linking CXX executable decode_f16c_compare
+[ 63%] Built target decode_f16c_compare
+[ 64%] Building CXX object CMakeFiles/f16c_quant_test.dir/tests/f16c_quant_test.cpp.o
+[ 64%] Linking CXX executable f16c_quant_test
+[ 64%] Linking CXX executable prefill_f16c_model_bench
+[ 64%] Built target f16c_quant_test
+[ 65%] Linking CXX executable f16c_combined_bench
+[ 65%] Built target prefill_f16c_model_bench
+[ 66%] Linking CXX executable short_parallel_bench
+[ 66%] Built target f16c_combined_bench
+[ 67%] Linking CXX executable head_four_compare
+[ 67%] Built target short_parallel_bench
+[ 68%] Linking CXX executable head_four_model_compare
+[ 69%] Built target head_four_compare
+[ 69%] Linking CXX executable decode_iq4_rows2_compare
+[ 69%] Built target head_four_model_compare
+[ 69%] Building CXX object CMakeFiles/decode_iq4_kernel_compare.dir/bench/decode_iq4_kernel_compare.cpp.o
+[ 70%] Built target decode_iq4_rows2_compare
+[ 70%] Linking CXX executable decode_iq4_rows2_model_compare
+[ 71%] Built target decode_iq4_rows2_model_compare
+[ 72%] Building CXX object CMakeFiles/ggml_activation_format_test.dir/tests/ggml_activation_format_test.cpp.o
+[ 73%] Linking CXX executable decode_iq4_kernel_compare
+[ 73%] Built target decode_iq4_kernel_compare
+[ 73%] Linking CXX executable ggml_activation_format_test
+[ 73%] Linking CXX executable ggml_q8_model_bench
+[ 73%] Built target ggml_activation_format_test
+[ 73%] Linking CXX executable ggml_q8_hybrid_bench
+[ 74%] Built target ggml_q8_model_bench
+[ 75%] Linking CXX executable integer_head_model_bench
+[ 76%] Built target ggml_q8_hybrid_bench
+[ 77%] Building CXX object CMakeFiles/integer_head_kernel_bench.dir/bench/integer_head_kernel_bench.cpp.o
+[ 78%] Built target integer_head_model_bench
+[ 79%] Linking CXX executable integer_iq4_ffn_model_bench
+[ 79%] Built target integer_iq4_ffn_model_bench
+[ 79%] Building CXX object CMakeFiles/integer_iq4_ffn_kernel_bench.dir/bench/integer_iq4_ffn_kernel_bench.cpp.o
+[ 79%] Linking CXX executable integer_head_kernel_bench
+[ 79%] Built target integer_head_kernel_bench
+[ 79%] Linking CXX executable integer_iq4_ffn_model_compare
+[ 80%] Linking CXX executable integer_iq4_ffn_kernel_bench
+[ 81%] Built target integer_iq4_ffn_model_compare
+[ 82%] Building CXX object CMakeFiles/q4k_scale_cache_kernel_bench.dir/bench/q4k_scale_cache_kernel_bench.cpp.o
+[ 82%] Built target integer_iq4_ffn_kernel_bench
+[ 82%] Linking CXX executable q4k_scale_cache_model_bench
+[ 83%] Built target q4k_scale_cache_model_bench
+[ 84%] Linking CXX executable q4k_scale_cache_model_compare
+[ 85%] Built target q4k_scale_cache_model_compare
+[ 86%] Linking CXX executable qkv_ggml_model_bench
+[ 86%] Built target qkv_ggml_model_bench
+[ 87%] Linking CXX executable integer_iq4_qkv_model_bench
+[ 87%] Built target integer_iq4_qkv_model_bench
+[ 88%] Building CXX object CMakeFiles/integer_iq4_q_kernel_bench.dir/bench/integer_iq4_q_kernel_bench.cpp.o
+[ 88%] Linking CXX executable q4k_scale_cache_kernel_bench
+[ 88%] Built target q4k_scale_cache_kernel_bench
+[ 89%] Linking CXX executable integer_iq4_qkv_model_compare
+[ 89%] Built target integer_iq4_qkv_model_compare
+[ 89%] Linking CXX executable llama_compare
+[ 90%] Built target llama_compare
+[ 91%] Building CXX object CMakeFiles/ggml_flash_quality.dir/tests/ggml_flash_quality.cpp.o
+[ 92%] Linking CXX executable integer_iq4_q_kernel_bench
+[ 92%] Built target integer_iq4_q_kernel_bench
+[ 93%] Building CXX object CMakeFiles/integer_q5_attention_kernel_bench.dir/bench/integer_q5_attention_kernel_bench.cpp.o
+/home/user/New_engines/tests/ggml_flash_quality.cpp: In function ‘int main(int, char**)’:
+/home/user/New_engines/tests/ggml_flash_quality.cpp:35:221: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   35 |   for(std::size_t i=0;i+1<p.size();++i){auto a=fp.decode(p[i]);auto b=q8.decode(p[i]);auto c=g8.decode(p[i]);auto f=fast.decode(p[i]);auto g=ffn.decode(p[i]);llama_token token=p[i];if(llama_decode(ctx,llama_batch_get_one(&token,1)))throw std::runtime_error("llama decode failed");const float* ref=llama_get_logits_ith(ctx,-1);if(!ref)throw std::runtime_error("no reference logits");
+      |                                                                                                                                                                                                          ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~
+In file included from /home/user/New_engines/tests/ggml_flash_quality.cpp:6:
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/tests/ggml_flash_quality.cpp:35:197: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   35 |   for(std::size_t i=0;i+1<p.size();++i){auto a=fp.decode(p[i]);auto b=q8.decode(p[i]);auto c=g8.decode(p[i]);auto f=fast.decode(p[i]);auto g=ffn.decode(p[i]);llama_token token=p[i];if(llama_decode(ctx,llama_batch_get_one(&token,1)))throw std::runtime_error("llama decode failed");const float* ref=llama_get_logits_ith(ctx,-1);if(!ref)throw std::runtime_error("no reference logits");
+      |                                                                                                                                                                                         ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+[ 93%] Linking CXX executable integer_q5_attention_kernel_bench
+[ 93%] Built target integer_q5_attention_kernel_bench
+[ 94%] Linking CXX executable integer_q5_attention_model_bench
+[ 95%] Built target integer_q5_attention_model_bench
+[ 96%] Linking CXX executable integer_q5_attention_model_compare
+[ 96%] Linking CXX executable ggml_flash_quality
+[ 96%] Built target integer_q5_attention_model_compare
+[ 97%] Building CXX object CMakeFiles/scalar_intermediate_llama_compare.dir/tests/scalar_intermediate_llama_compare.cpp.o
+[ 97%] Built target ggml_flash_quality
+[ 97%] Building CXX object CMakeFiles/q4k_rows2_experiment.dir/bench/q4k_rows2_experiment.cpp.o
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp: In lambda function:
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:58:323: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   58 |  auto run=[&](const std::string& name,std::vector<llama_token> ids,bool prefill){c.engine.clear();c.ref.clear();c.error.clear();auto logits=prefill?ours.prefill(ids):ours.decode(ids.at(0));std::vector<std::vector<float>> seq_logits;for(auto id:ids)seq_logits.push_back(sequential.decode(id));auto batch=llama_batch_get_one(ids.data(),ids.size());std::vector<int8_t> want(ids.size(),1);batch.logits=want.data();if(llama_decode(ctx,batch))throw std::runtime_error("llama decode");compare(name,logits);
+      |                                                                                                                                                                                                                                                                                                                ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~
+In file included from /home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:8:
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/tests/scalar_intermediate_llama_compare.cpp:58:426: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   58 |  auto run=[&](const std::string& name,std::vector<llama_token> ids,bool prefill){c.engine.clear();c.ref.clear();c.error.clear();auto logits=prefill?ours.prefill(ids):ours.decode(ids.at(0));std::vector<std::vector<float>> seq_logits;for(auto id:ids)seq_logits.push_back(sequential.decode(id));auto batch=llama_batch_get_one(ids.data(),ids.size());std::vector<int8_t> want(ids.size(),1);batch.logits=want.data();if(llama_decode(ctx,batch))throw std::runtime_error("llama decode");compare(name,logits);
+      |                                                                                                                                                                                                                                                                                                                                                                                                                              ~~~~~~~~~~~~^~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+[ 98%] Linking CXX executable q4k_rows2_experiment
+[ 98%] Built target q4k_rows2_experiment
+[ 99%] Linking CXX executable sherlock_trace
+[100%] Built target sherlock_trace
+[100%] Linking CXX executable scalar_intermediate_llama_compare
+[100%] Built target scalar_intermediate_llama_compare

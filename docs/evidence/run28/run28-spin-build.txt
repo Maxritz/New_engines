@@ -1,0 +1,18 @@
+[  0%] Building CXX object CMakeFiles/engine_cpu.dir/src/thread_pool.cpp.o
+[  0%] Linking CXX static library libengine_cpu.a
+[ 80%] Built target engine_cpu
+[100%] Building CXX object CMakeFiles/thread_pool_test.dir/tests/thread_pool_test.cpp.o
+[100%] Linking CXX executable thread_pool_test
+[100%] Built target thread_pool_test
+[ 80%] Built target engine_cpu
+[ 80%] Building CXX object CMakeFiles/pool_dispatch_bench.dir/bench/pool_dispatch_bench.cpp.o
+[100%] Linking CXX executable pool_dispatch_bench
+[100%] Built target pool_dispatch_bench
+[ 25%] Built target engine_gguf
+[ 75%] Built target engine_cpu
+[ 75%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 87%] Linking CXX static library libengine_llama.a
+[ 87%] Built target engine_llama
+[ 87%] Building CXX object CMakeFiles/llama_model_test.dir/tests/llama_model_test.cpp.o
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test

@@ -1,0 +1,2 @@
+engine_backend=scalar fused=0 activation=FP32 reference_weights=F32 flash=disabled
+gate_error=dequantized weight mismatch: token_embd.weight

@@ -1,0 +1,27 @@
+[ 22%] Built target engine_gguf
+[ 66%] Built target engine_cpu
+[ 77%] Built target engine_tokenizer
+[ 88%] Built target engine_llama
+[ 88%] Building CXX object CMakeFiles/ggml_flash_quality.dir/tests/ggml_flash_quality.cpp.o
+/home/user/New_engines/tests/ggml_flash_quality.cpp: In function ‘int main(int, char**)’:
+/home/user/New_engines/tests/ggml_flash_quality.cpp:35:221: warning: ‘llama_batch llama_batch_get_one(llama_token*, int32_t)’ is deprecated: use llama_batch_ext_init and llama_batch_ext_add_token instead [-Wdeprecated-declarations]
+   35 |   for(std::size_t i=0;i+1<p.size();++i){auto a=fp.decode(p[i]);auto b=q8.decode(p[i]);auto c=g8.decode(p[i]);auto f=fast.decode(p[i]);auto g=ffn.decode(p[i]);llama_token token=p[i];if(llama_decode(ctx,llama_batch_get_one(&token,1)))throw std::runtime_error("llama decode failed");const float* ref=llama_get_logits_ith(ctx,-1);if(!ref)throw std::runtime_error("no reference logits");
+      |                                                                                                                                                                                                          ~~~~~~~~~~~~~~~~~~~^~~~~~~~~~
+In file included from /home/user/New_engines/tests/ggml_flash_quality.cpp:6:
+/tmp/llama-ref/include/llama.h:971:45: note: declared here
+  971 |     DEPRECATED(LLAMA_API struct llama_batch llama_batch_get_one(
+      |                                             ^~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+/home/user/New_engines/tests/ggml_flash_quality.cpp:35:197: warning: ‘int32_t llama_decode(llama_context*, llama_batch)’ is deprecated: use llama_process with LLAMA_PROCESS_TYPE_DECODE instead [-Wdeprecated-declarations]
+   35 |   for(std::size_t i=0;i+1<p.size();++i){auto a=fp.decode(p[i]);auto b=q8.decode(p[i]);auto c=g8.decode(p[i]);auto f=fast.decode(p[i]);auto g=ffn.decode(p[i]);llama_token token=p[i];if(llama_decode(ctx,llama_batch_get_one(&token,1)))throw std::runtime_error("llama decode failed");const float* ref=llama_get_logits_ith(ctx,-1);if(!ref)throw std::runtime_error("no reference logits");
+      |                                                                                                                                                                                         ~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:1016:34: note: declared here
+ 1016 |     DEPRECATED(LLAMA_API int32_t llama_decode(
+      |                                  ^~~~~~~~~~~~
+/tmp/llama-ref/include/llama.h:30:36: note: in definition of macro ‘DEPRECATED’
+   30 | #    define DEPRECATED(func, hint) func __attribute__((deprecated(hint)))
+      |                                    ^~~~
+[100%] Linking CXX executable ggml_flash_quality
+[100%] Built target ggml_flash_quality

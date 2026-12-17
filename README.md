@@ -87,7 +87,7 @@ This checks three rows and matrix-vector output per matrix, not full forward-pas
 
 ## Restricted dense Llama forward
 
-`engine/llama_model.h` provides token-ID prefill and decode on one sequence with an FP32 KV cache. Prefill processes layers across a token batch, with eight- and four-token quantized/FP32-activation GEMM tiles for IQ4_NL, Q4_K, Q5_0 and Q5_1, paired-token and single-token tails; other formats currently fall back to independent GEMVs. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. It computes logits only for the final input token. Scratch memory scales with token count and layer widths and is not covered by the weight limit. The loader rejects unsupported extra tensors, MoE, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
+`engine/llama_model.h` provides token-ID prefill and decode on one sequence with an FP32 KV cache. Prefill processes layers across a token batch, with FP32 AVX2/FMA four-token tiles and quantized-weight/FP32-activation tiles for IQ4_NL, Q4_K, Q5_0 and Q5_1, with tails; other weight formats currently fall back to independent GEMVs by default. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. It computes logits only for the final input token. Scratch buffers are reused per model; cached RoPE factors grow with the largest position used. Both scale with workload and are not covered by the weight limit. The loader rejects unsupported extra tensors, MoE, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
 
 The optional reference comparisons below require the pinned llama.cpp revision and its locally built libraries. Run them against the same model and KV precision; do not use kernel-only numbers to claim an inference win.
 
@@ -233,11 +233,10 @@ still-pending FP32 GEMM and ggml-compatible Q8 experiments.
 
 ### RUN-013: row×token GEMM and ggml Q8 research
 
-`set_prefill_rows2(true)` opts into an experimental two-output-row by
-four-token FP32-activation IQ4_NL/Q4_K kernel; it was substantially slower
-than the default GEMM8 in the tested fixture and is not recommended as a
-default. It is ignored in Q8-activation mode. `rows2_prefill_bench` tests
-whole-model prefill as well as actual-weight kernels. The optional
+The former model-level `set_prefill_rows2` option was removed after its
+substantial regression versus GEMM8. `rows2_prefill_bench` retains the
+actual-weight kernel comparison for research; it no longer switches the model
+path. The optional
 `ggml_q8_format_compare` benchmark requires an independently built reference
 library: configure with `-DGGML_REF_LIBDIR=/path/to/llama-build/bin`. It uses
 reference Q8_0/Q8_K quantizers and generic dots, adapts blocks to our existing
@@ -312,3 +311,7 @@ RUN-025 adds an optional Q5_0 attention integer layout and paired benchmark
 noise diagnostics. It is workload-dependent; see `docs/SHERLOCK_RUN25_Q5_NOISE.md`.
 
 See [RUN-026: scalar correctness and open architecture gates](docs/SHERLOCK_RUN26_REFERENCE_GATES.md) for current FP32 baseline, matched llama.cpp CPU comparisons and remaining gaps.
+
+Current progress and unresolved limitations: [RUN-027](docs/SHERLOCK_RUN27_FP32_GATES.md).
+
+See [RUN-028](docs/SHERLOCK_RUN28_INFRASTRUCTURE.md) for scratch/RoPE reuse, dispatch measurements and open limitations.

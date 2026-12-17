@@ -26,6 +26,18 @@ static Bytes arrays() {
     str(b,"small"); put(b,6,4); put(b,0x358637bd,4); // 1e-6
     return b;
 }
+static Bytes scalar_types() {
+    Bytes b{'G','G','U','F'};put(b,3,4);put(b,0,8);put(b,8,8);
+    str(b,"u8");put(b,0,4);put(b,255,1);
+    str(b,"i8");put(b,1,4);put(b,0x80,1);
+    str(b,"i16");put(b,3,4);put(b,0xffff,2);
+    str(b,"i32");put(b,5,4);put(b,0x80000000,4);
+    str(b,"i64");put(b,11,4);put(b,0x8000000000000000ull,8);
+    str(b,"u64");put(b,10,4);put(b,0xffffffffffffffffull,8);
+    str(b,"bool");put(b,7,4);put(b,1,1);
+    str(b,"double");put(b,12,4);put(b,0x3ff8000000000000ull,8);
+    return b;
+}
 static Bytes two_tensors(std::uint64_t offset, std::uint32_t type = 0, std::uint64_t dim = 16) {
     Bytes b{'G','G','U','F'}; put(b, 3, 4); put(b, 2, 8); put(b, 0, 8);
     for (int i = 0; i < 2; ++i) {
@@ -66,6 +78,8 @@ int main() {
         auto types=engine::gguf::read_int32_array(path,"types",2);
         if (types != std::vector<std::int32_t>{-1,(-2147483647-1)}) throw std::runtime_error("int array mismatch");
         auto array_model=engine::gguf::inspect(path);
+        if (std::get<float>(array_model.metadata[3].typed_value) != 1e-6f) throw std::runtime_error("typed float mismatch");
+        if(std::get<std::string>(m.metadata[0].typed_value)!="llama" || std::get<std::uint64_t>(m.metadata[1].typed_value)!=32 || !std::holds_alternative<std::monostate>(m.metadata[2].typed_value))throw std::runtime_error("typed metadata mismatch");
         if (std::stod(array_model.metadata[3].value) < .0000009) throw std::runtime_error("float metadata precision lost");
         bool reject=false; try { (void)engine::gguf::read_string_array(path,"tokens",2,9); } catch (const std::exception&) { reject=true; }
         if (!reject) throw std::runtime_error("payload limit ignored");
@@ -73,6 +87,11 @@ int main() {
         if (!reject) throw std::runtime_error("array type ignored");
         reject=false; try { (void)engine::gguf::read_float_array(path,"scores",1); } catch (const std::exception&) { reject=true; }
         if (!reject) throw std::runtime_error("array count ignored");
+        write(path,scalar_types());auto scalars=engine::gguf::inspect(path);
+        if(std::get<std::uint64_t>(scalars.metadata[0].typed_value)!=255 || std::get<std::int64_t>(scalars.metadata[1].typed_value)!=-128 ||
+           std::get<std::int64_t>(scalars.metadata[2].typed_value)!=-1 || std::get<std::int64_t>(scalars.metadata[3].typed_value)!=-2147483648ll ||
+           std::get<std::int64_t>(scalars.metadata[4].typed_value)!=(-9223372036854775807ll-1) || std::get<std::uint64_t>(scalars.metadata[5].typed_value)!=0xffffffffffffffffull ||
+           !std::get<bool>(scalars.metadata[6].typed_value) || std::get<double>(scalars.metadata[7].typed_value)!=1.5)throw std::runtime_error("typed scalar boundary mismatch");
         std::remove(path.c_str()); std::cout << "GGUF inspection tests passed\n"; return 0;
     } catch (const std::exception& e) { std::remove(path.c_str()); std::cerr << e.what() << '\n'; return 1; }
 }

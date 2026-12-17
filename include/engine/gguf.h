@@ -2,13 +2,16 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <variant>
 
 namespace engine::gguf {
 struct Metadata {
     std::string key;
     std::uint32_t type;
     // Scalars are rendered for inspection. Arrays are summarized, not materialized.
-    std::string value;
+    std::string value; // legacy printable representation
+    // Scalars keep their original value; arrays are not materialized.
+    std::variant<std::monostate,std::uint64_t,std::int64_t,float,double,bool,std::string> typed_value;
     std::uint32_t array_type = 0;
     std::uint64_t array_count = 0;
     std::uint64_t array_offset = 0; // start of encoded elements

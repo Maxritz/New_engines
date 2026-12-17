@@ -72,7 +72,7 @@ unsigned width(std::uint32_t type) {
       case 4: case 5: case 6: return 4; case 10: case 11: case 12: return 8; default: return 0; }
 }
 std::string value(Reader& r, std::uint32_t type, Metadata& metadata) {
-    if (type == 8) return r.string();
+    if (type == 8) {auto v=r.string();metadata.typed_value=v;return v;}
     if (type == 9) {
         auto elem = static_cast<std::uint32_t>(r.integer(4));
         auto count = r.integer(8);
@@ -90,17 +90,20 @@ std::string value(Reader& r, std::uint32_t type, Metadata& metadata) {
     auto w = width(type);
     if (!w) throw std::runtime_error("unsupported metadata type");
     auto n = r.integer(w);
-    if (type == 7) { if (n > 1) throw std::runtime_error("invalid bool"); return n ? "true" : "false"; }
-    if (type == 6) { std::uint32_t bits = static_cast<std::uint32_t>(n); float v; std::memcpy(&v, &bits, 4); std::ostringstream s; s << std::setprecision(std::numeric_limits<float>::max_digits10) << v; return s.str(); }
-    if (type == 12) { double v; std::memcpy(&v, &n, 8); std::ostringstream s; s << std::setprecision(std::numeric_limits<double>::max_digits10) << v; return s.str(); }
+    if (type == 7) { if (n > 1) throw std::runtime_error("invalid bool"); metadata.typed_value=bool(n); return n ? "true" : "false"; }
+    if (type == 6) { std::uint32_t bits = static_cast<std::uint32_t>(n); float v; std::memcpy(&v, &bits, 4); metadata.typed_value=v; std::ostringstream s; s << std::setprecision(std::numeric_limits<float>::max_digits10) << v; return s.str(); }
+    if (type == 12) { double v; std::memcpy(&v, &n, 8); metadata.typed_value=v; std::ostringstream s; s << std::setprecision(std::numeric_limits<double>::max_digits10) << v; return s.str(); }
     if (type == 1 || type == 3 || type == 5 || type == 11) {
         // Sign-extend without implementation-defined unsigned-to-signed conversion.
         const unsigned bits = w * 8;
         if (n & (std::uint64_t(1) << (bits - 1))) {
             std::uint64_t magnitude = bits == 64 ? (~n + 1) : ((~n + 1) & ((std::uint64_t(1) << bits) - 1));
+            metadata.typed_value=magnitude==(std::uint64_t(1)<<63) ? std::numeric_limits<std::int64_t>::min() : -static_cast<std::int64_t>(magnitude);
             return "-" + std::to_string(magnitude);
         }
     }
+    if(type==1 || type==3 || type==5 || type==11)metadata.typed_value=static_cast<std::int64_t>(n);
+    else metadata.typed_value=n;
     return std::to_string(n);
 }
 }
@@ -119,7 +122,7 @@ Model inspect(const std::string& path) {
         m.value = value(r, m.type, m);
         if (m.key == "general.alignment") {
             if (m.type != 4) throw std::runtime_error("general.alignment must be uint32");
-            alignment = std::stoull(m.value);
+            alignment = std::get<std::uint64_t>(m.typed_value);
             if (!alignment || (alignment & (alignment - 1))) throw std::runtime_error("invalid alignment");
         }
         model.metadata.push_back(std::move(m));
