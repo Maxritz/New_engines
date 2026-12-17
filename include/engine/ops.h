@@ -1,0 +1,51 @@
+#pragma once
+#include <cstddef>
+#include <vector>
+
+namespace engine::cpu {
+// Contiguous scalar FP32 reference operators. Buffers must not overlap unless
+// stated. Return false for invalid dimensions/parameters, leaving outputs alone.
+bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, float epsilon);
+// Adjacent-pair RoPE convention: (0,1), (2,3), ...; not NeoX layout.
+// In-place operation is supported. No scaling extensions are applied.
+bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base);
+// out may equal gate or up exactly.
+void silu_multiply(const float* gate, const float* up, float* out, std::size_t n);
+// One query against a contiguous sequence of keys/values [length, width].
+// Caller applies any causal masking by providing only the visible prefix.
+bool attention(const float* query, const float* keys, const float* values,
+               float* out, std::size_t length, std::size_t width);
+
+// Strided token-major cache, with `width` floats at the start of each row.
+// `scores` is caller-owned scratch of at least length + width doubles. Buffers must not overlap.
+bool attention_strided(const float* query, const float* keys, const float* values,
+                       float* out, double* scores, std::size_t length,
+                       std::size_t width, std::size_t stride);
+
+// CPU FlashAttention-style causal online-softmax prefill, query tiles of 4 and
+// KV tiles of 32. q/out are token-major, keys/values are cache-token-major.
+// query j sees prefix+j+1 keys. Caller supplies 4*(width+2)+32 doubles of
+// scratch; buffers must not overlap. Not the GPU FlashAttention-2 kernel.
+// Invalid dimensions leave outputs untouched; non-finite scores may leave
+// earlier query tiles written. Buffers must contain all addressed elements.
+bool attention_tiled_causal(const float* q,const float* keys,const float* values,float* out,
+                            double* scratch,std::size_t queries,std::size_t prefix,
+                            std::size_t width,std::size_t q_stride,std::size_t kv_stride);
+
+// Single sequence/layer/head. Storage is contiguous token-major FP32.
+class KVCache {
+public:
+    KVCache(std::size_t width, std::size_t capacity);
+    bool append(const float* key, const float* value);
+    bool rewind(std::size_t length);
+    void reset();
+    std::size_t size() const { return length_; }
+    std::size_t width() const { return width_; }
+    std::size_t capacity() const { return capacity_; }
+    const float* keys() const { return keys_.data(); }
+    const float* values() const { return values_.data(); }
+private:
+    std::size_t width_, capacity_, length_ = 0;
+    std::vector<float> keys_, values_;
+};
+}

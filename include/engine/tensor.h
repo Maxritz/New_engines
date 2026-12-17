@@ -1,0 +1,68 @@
+#pragma once
+#include "engine/gguf.h"
+#include "engine/quant.h"
+#include <cstddef>
+#include <vector>
+
+namespace engine::cpu {
+#ifdef ENGINE_BATCH_AUDIT
+// Diagnostic counters for multiply_batch on the current thread only.
+// n8/n4 are selected tiles, not proof of SIMD hardware execution.
+struct BatchDispatchCounts { std::size_t calls=0,n8=0,n4=0,n2=0,n1=0; };
+struct BatchDispatchAudit { BatchDispatchCounts by_type[32]{}; };
+void set_batch_dispatch_audit(BatchDispatchAudit* audit);
+#endif
+// A checked view over a GGUF tensor held in host memory. Owns its bytes.
+// Supported formats: F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, Q3_K, Q4_K, Q5_K, Q6_K. No implicit dequantization
+// of the entire tensor. GGUF dimensions are [columns, rows].
+class Matrix {
+public:
+    explicit Matrix(gguf::TensorData data);
+    std::size_t rows() const { return rows_; }
+    std::size_t cols() const { return cols_; }
+    std::size_t byte_size() const { return data_.bytes.size(); }
+    std::uint32_t type() const { return data_.descriptor.type; }
+    // Optional duplicate eight-row packed Q8_0 storage for FP32 GEMV.
+    // Returns false on unsupported format/CPU. Allocation failure throws.
+    bool prepare_q8_fp32_rows8();
+    void clear_q8_fp32_rows8();
+    std::size_t q8_fp32_rows8_bytes() const;
+    // Optional interleaved Q8_0 or expanded IQ4_NL/Q5_0 weights for integer Q8 dots.
+    bool prepare_q8_integer_rows8();
+    void clear_q8_integer_rows8();
+    std::size_t q8_integer_rows8_bytes() const;
+    // Permit F16C scale conversion in the optional packed layout.
+    void set_q8_rows8_f16c(bool enabled) { rows8_f16c_=enabled; }
+    // Experimental independent accumulation chains for packed F16C head.
+    void set_q8_rows8_four(bool enabled) { rows8_four_=enabled; }
+    // Buffers must be exactly cols() and rows(), respectively, and nonoverlapping.
+    void multiply(const float* input, float* output) const;
+    // Output contains exactly count rows starting at first; input/output do not overlap.
+    void multiply_rows(const float* input, float* output, std::size_t first, std::size_t count, bool f16c=false) const;
+    // Experimental IQ4 two-row GEMV, regular fallback on other types.
+    void multiply_rows_iq4_rows2(const float*,float*,std::size_t first,std::size_t count,bool f16c=false) const;
+    // Batch-major contiguous vectors; input/output must not overlap.
+    void multiply_batch(const float* input, float* output, std::size_t count, bool rows2=false, bool f16c=false) const;
+    bool supports_q8_activations() const { return data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==6 || data_.descriptor.type==7 || data_.descriptor.type==8; }
+    void set_q4k_scale_cache(bool enabled) { q4k_scale_cache_=enabled; }
+    // Experimental quantized activations; packed has count*(cols/32) blocks.
+    // Signed-weight integer dots (Q8_0, Q5_0, IQ4_NL) require activations in
+    // [-127,127], including for Q8_0 weights of -128. Q8_K may contain -128
+    // only when paired with unsigned Q4_K codes.
+    void multiply_q8(const Q8ActivationBlock* packed,float* output,std::size_t count) const;
+    // Output is contiguous [count,row_count].
+    void multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const;
+    // Dequantizes one row, e.g. an embedding vector.
+    void row(std::size_t index, float* output) const;
+private:
+    struct Rows8Block { std::uint16_t scale[8]; std::int8_t weights[32][8]; };
+    struct IntegerRows8Block { std::uint16_t scale[8]; std::int8_t weights[8][8][4]; };
+    gguf::TensorData data_;
+    std::vector<Rows8Block> rows8_;
+    std::vector<IntegerRows8Block> q8_rows8_;
+    bool q4k_scale_cache_=false;
+    bool rows8_f16c_=true;
+    bool rows8_four_=false;
+    std::size_t rows_, cols_, row_bytes_;
+};
+}

@@ -1,0 +1,53 @@
+#include "engine/cpu.h"
+#if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#define ENGINE_X86_TARGET 1
+#endif
+
+namespace engine::cpu {
+void gemv_scalar(const float* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    for (std::size_t r = 0; r < rows; ++r) {
+        float sum = 0;
+        for (std::size_t c = 0; c < cols; ++c) sum += a[r * cols + c] * x[c];
+        y[r] = sum;
+    }
+}
+#ifdef ENGINE_X86_TARGET
+__attribute__((target("avx2,fma")))
+static void gemv_avx2(const float* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0, s2 = s0, s3 = s0;
+        std::size_t c = 0;
+        for (; cols - c >= 32; c += 32) {
+            s0 = _mm256_fmadd_ps(_mm256_loadu_ps(a + r * cols + c), _mm256_loadu_ps(x + c), s0);
+            s1 = _mm256_fmadd_ps(_mm256_loadu_ps(a + r * cols + c + 8), _mm256_loadu_ps(x + c + 8), s1);
+            s2 = _mm256_fmadd_ps(_mm256_loadu_ps(a + r * cols + c + 16), _mm256_loadu_ps(x + c + 16), s2);
+            s3 = _mm256_fmadd_ps(_mm256_loadu_ps(a + r * cols + c + 24), _mm256_loadu_ps(x + c + 24), s3);
+        }
+        s0 = _mm256_add_ps(_mm256_add_ps(s0, s1), _mm256_add_ps(s2, s3));
+        alignas(32) float lanes[8];
+        _mm256_store_ps(lanes, s0);
+        float sum = 0;
+        for (float lane : lanes) sum += lane;
+        for (; c < cols; ++c) sum += a[r * cols + c] * x[c];
+        y[r] = sum;
+    }
+}
+static bool has_avx2() {
+    __builtin_cpu_init();
+    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+}
+#endif
+Gemv gemv() {
+#ifdef ENGINE_X86_TARGET
+    if (has_avx2()) return gemv_avx2;
+#endif
+    return gemv_scalar;
+}
+const char* backend_name() {
+#ifdef ENGINE_X86_TARGET
+    if (has_avx2()) return "avx2-fma";
+#endif
+    return "scalar";
+}
+}

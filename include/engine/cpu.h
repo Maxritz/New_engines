@@ -1,0 +1,14 @@
+#pragma once
+#include <cstddef>
+
+namespace engine::cpu {
+// Row-major matrix [rows, cols] times x [cols], yielding y [rows].
+// Input/output buffers must not overlap. Null pointers are allowed only for
+// zero-sized arrays; when cols is zero, each output is set to zero.
+using Gemv = void (*)(const float* matrix, const float* x, float* y,
+                      std::size_t rows, std::size_t cols);
+void gemv_scalar(const float*, const float*, float*, std::size_t, std::size_t);
+// Dispatches only to instruction sets supported by the current machine.
+Gemv gemv();
+const char* backend_name();
+}

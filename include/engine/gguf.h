@@ -1,0 +1,49 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace engine::gguf {
+struct Metadata {
+    std::string key;
+    std::uint32_t type;
+    // Scalars are rendered for inspection. Arrays are summarized, not materialized.
+    std::string value;
+    std::uint32_t array_type = 0;
+    std::uint64_t array_count = 0;
+    std::uint64_t array_offset = 0; // start of encoded elements
+};
+struct Tensor {
+    std::string name;
+    std::vector<std::uint64_t> dimensions;
+    std::uint32_t type;
+    std::uint64_t offset; // relative to data_offset
+    std::uint64_t byte_size; // zero means unknown type / unvalidated extent
+};
+struct Model {
+    std::uint32_t version;
+    std::uint64_t file_size;
+    std::uint64_t data_offset;
+    std::vector<Metadata> metadata;
+    std::vector<Tensor> tensors;
+};
+// Parses GGUF v2/v3 little-endian files. Throws std::runtime_error on invalid,
+// unsupported, or truncated input. This inspects descriptors, not tensor data.
+Model inspect(const std::string& path);
+struct TensorData {
+    Tensor descriptor;
+    std::vector<std::uint8_t> bytes; // original GGUF little-endian representation
+};
+// Re-inspects the file on every call and reads only a fully validated known-type
+// tensor. max_bytes is an explicit caller allocation limit. Rejects files with
+// unknown tensor extents, since their overlaps cannot be checked. The caller
+// must keep the file immutable for the duration of inspection and reading.
+TensorData read_tensor(const std::string& path, const std::string& name, std::uint64_t max_bytes);
+// Bounded array access for tokenizer metadata. The file must remain immutable
+// during the call. Wrong element type, missing key or exceeded limits throws.
+std::vector<std::string> read_string_array(const std::string& path, const std::string& key,
+                                           std::uint64_t max_elements, std::uint64_t max_payload_bytes);
+std::vector<float> read_float_array(const std::string& path, const std::string& key, std::uint64_t max_elements);
+std::vector<std::int32_t> read_int32_array(const std::string& path, const std::string& key, std::uint64_t max_elements);
+const char* tensor_type_name(std::uint32_t type);
+}
