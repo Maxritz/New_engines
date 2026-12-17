@@ -32,6 +32,19 @@ int main() {
         for(int r=0;r<2;++r) { m.row(r,row); double expected=0; for(int i=0;i<32;++i) { check(row[i]==.5f*(i-16+r)); expected+=row[i]*x[i]; } check(std::abs(y[r]-expected)<1e-5); }
         float partial[1]={};m.multiply_rows(x,partial,1,1);check(std::abs(partial[0]-y[1])<1e-6f);
         bool range_bad=false;try {m.multiply_rows(x,partial,2,1);}catch(const std::out_of_range&){range_bad=true;}check(range_bad);
+        bool slice_bad=false;try{m.multiply_batch_rows(x,partial,1,2,1);}catch(const std::out_of_range&){slice_bad=true;}check(slice_bad);
+        bool conversion_bad=false;try{m.multiply_batch(x,y,1,static_cast<engine::cpu::BatchConversion>(42));}catch(const std::invalid_argument&){conversion_bad=true;}check(conversion_bad);
+        slice_bad=false;try{m.multiply_batch_rows(x,partial,1,0,0);}catch(const std::out_of_range&){slice_bad=true;}check(slice_bad);
+        { // Four-row batched projection into disjoint strided slices.
+            constexpr std::size_t n=4,stride=5;float inputs[n*32],ref[n*2],out[n*stride];
+            for(std::size_t i=0;i<n*32;++i)inputs[i]=float(int(i%17)-8)/7;
+            m.multiply_batch(inputs,ref,n);std::fill(std::begin(out),std::end(out),-987.f);
+            const bool supported=m.multiply_batch4_q8_rows_strided(inputs,out+1,1,1,stride);
+            if(supported)for(std::size_t t=0;t<n;++t){check(std::abs(out[t*stride+1]-ref[t*2+1])<1e-5f);for(std::size_t j=0;j<stride;++j)if(j!=1)check(out[t*stride+j]==-987.f);}
+            else for(float value:out)check(value==-987.f);
+            bool invalid=false;try{m.multiply_batch4_q8_rows_strided(inputs,out,2,1,stride);}catch(const std::out_of_range&){invalid=true;}check(invalid);
+            invalid=false;try{m.multiply_batch4_q8_rows_strided(inputs,out,0,2,1);}catch(const std::out_of_range&){invalid=true;}check(invalid);
+        }
         bool bad=false; try { m.row(2,row); } catch(const std::out_of_range&) { bad=true; } check(bad);
         // F32 batch vs independent double reference across row/column/token tails.
         { std::mt19937 gen(701);
@@ -40,6 +53,7 @@ int main() {
             for(auto& v:w){v=float(int(gen()%2001)-1000)/173.f;std::uint32_t bits;std::memcpy(&bits,&v,4);put(bytes,bits,4);}
             for(auto&v:x)v=float(int(gen()%2001)-1000)/197.f;
             engine::cpu::Matrix a(make(0,nc,nr,std::move(bytes)));a.multiply_batch(x.data(),out.data(),nt);
+            for(std::size_t first=0;first<nr;++first){const auto count=nr-first;std::vector<float> slice(nt*count);a.multiply_batch_rows(x.data(),slice.data(),nt,first,count);for(std::size_t t=0;t<nt;++t)for(std::size_t r=0;r<count;++r)check(std::abs(slice[t*count+r]-out[t*nr+first+r])<0.002f);}
             for(std::size_t t=0;t<nt;++t)for(std::size_t r=0;r<nr;++r){double want=0;for(std::size_t c=0;c<nc;++c)want+=double(w[r*nc+c])*x[t*nc+c];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.002+0.00002*std::abs(want));}
           }
         }
@@ -49,8 +63,21 @@ int main() {
             const std::size_t nc=type==8?96:512, block=type==8?32:256,bs=type==8?34:210;Bytes bytes(nr*(nc/block)*bs);
             for(std::size_t b=0;b<nr*(nc/block);++b){auto* p=bytes.data()+b*bs;for(std::size_t j=0;j<bs;++j)p[j]=std::uint8_t(gen());if(type==8){p[0]=0;p[1]=0x38;}else{p[208]=0;p[209]=0x38;}}
             engine::cpu::Matrix a(make(type,nc,nr,std::move(bytes)));std::vector<float>x(nt*nc),out(nt*nr),w(nc);for(auto&v:x)v=float(int(gen()%2001)-1000)/800.f;a.multiply_batch(x.data(),out.data(),nt);
+            for(std::size_t first=0;first<nr;++first){auto count=nr-first;std::vector<float> slice(nt*count);a.multiply_batch_rows(x.data(),slice.data(),nt,first,count);for(int t=0;t<nt;++t)for(std::size_t r=0;r<count;++r)check(std::abs(slice[t*count+r]-out[t*nr+first+r])<0.02f);}
             for(std::size_t r=0;r<nr;++r){a.row(r,w.data());for(int t=0;t<nt;++t){double want=0;for(std::size_t j=0;j<nc;++j)want+=double(w[j])*x[t*nc+j];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.05+0.00004*std::abs(want));}}
         }}
+        // Q8 four-token strided row partitions: odd tails, nonzero starts,
+        // untouched padding and signed values/scales. Scalar build returns false.
+        {std::mt19937 gen(787);constexpr std::size_t cols=96,nt=4;
+         for(std::size_t rows:{1u,2u,3u,7u,8u,9u,17u}){
+            Bytes raw(rows*(cols/32)*34);for(std::size_t b=0;b<rows*(cols/32);++b){auto* p=raw.data()+b*34;p[0]=std::uint8_t(gen());p[1]=std::uint8_t((gen()%12+8)<<2 | ((b%2)?128:0));for(int i=0;i<32;++i)p[2+i]=std::uint8_t(gen());}
+            engine::cpu::Matrix a(make(8,cols,rows,std::move(raw)));std::vector<float>x(nt*cols),ref(nt*rows);for(auto& v:x)v=float(int(gen()%201)-100)/31.f;a.multiply_batch(x.data(),ref.data(),nt);
+            const auto stride=rows+3;for(std::size_t first=0;first<rows;++first)for(std::size_t count=1;count<=rows-first;++count){
+                std::vector<float> out(nt*stride,-999.f);const bool supported=a.multiply_batch4_q8_rows_strided(x.data(),out.data()+1,first,count,stride);
+                for(std::size_t t=0;t<nt;++t)for(std::size_t j=0;j<stride;++j){const float value=out[t*stride+j];if(supported && j>=1 && j<1+count){const auto want=ref[t*rows+first+j-1];check(std::isfinite(value) && std::abs(value-want)<0.003f+0.0001f*std::abs(want));}else check(value==-999.f);}
+            }
+         }
+        }
         // Packed Q8_0 head: arbitrary row slices, padded tails and negative weights/scales.
         std::mt19937 rng(7);
         for(std::size_t nr:{std::size_t(1),std::size_t(7),std::size_t(8),std::size_t(9),std::size_t(17)}) {
@@ -76,6 +103,12 @@ int main() {
                 check(head.q8_fp32_rows8_bytes()==((nr+7)/8)*blocks*272);head.multiply(inp.data(),got.data());
                 for(std::size_t r=0;r<nr;++r)check(std::abs(baseline[r]-got[r])<0.002f+std::abs(baseline[r])*0.0001f);
                 for(std::size_t first=0;first<nr;++first)for(std::size_t n=0;n<=nr-first;++n){head.multiply_rows(inp.data(),got.data(),first,n);for(std::size_t j=0;j<n;++j)check(std::abs(baseline[first+j]-got[j])<0.002f+std::abs(baseline[first+j])*0.0001f);}
+                {constexpr int nt=4;const auto stride=nr+2;std::vector<float> activ(nt*nc),base(nt*nr),val(nt*stride);for(auto& v:activ)v=float(int(rng()%2001)-1000)/71.f;
+                 head.multiply_batch(activ.data(),base.data(),nt);
+                 for(std::size_t first=0;first<nr;++first)for(std::size_t count=1;count<=nr-first;++count){std::fill(val.begin(),val.end(),-999.f);
+                    const bool supported=head.multiply_batch4_q8_packed_rows_strided(activ.data(),val.data()+1,first,count,stride);
+                    for(int t=0;t<nt;++t)for(std::size_t j=0;j<stride;++j){if(supported && j>=1 && j<1+count){const auto want=base[t*nr+first+j-1];check(std::isfinite(val[t*stride+j]) && std::abs(val[t*stride+j]-want)<0.003f+0.0001f*std::abs(want));}else check(val[t*stride+j]==-999.f);}
+                 }}
                 std::vector<float> without_f16c(nr);
                 head.set_q8_rows8_f16c(false); head.multiply(inp.data(),without_f16c.data());
                 head.set_q8_rows8_f16c(true); head.multiply(inp.data(),got.data());

@@ -1,0 +1,28 @@
+# RUN-030 — restricted Llama MoE, row-batched projection and 4096 reference probe
+
+## Scope and correctness
+
+Implemented a **restricted** Llama MoE forward path for exactly two experts, both selected. The loader rejects other expert counts/top-k and extra `llama.expert_*` metadata, as well as unsupported tensors/architectures. It reads the 3-D expert tensors in their original byte order, uses an FP32 router, softmax plus selected-weight renormalization, evaluates both distinct gate/up/SiLU/down FFNs, and sums their weighted outputs. There is no expert folding. The selected configuration permits the same tokens to be batched for each expert. MoE prefill now uses the existing quantized-weight FP32-input GEMM on expert row slices; formats without a batched kernel still fall back to GEMV. MoE scratch buffers are retained per model (approximately `2*n*hidden + n*width + 2*n` floats at maximum seen), and are outside the weight limit. Dense behavior remains covered by the existing tests. Optional experimental Q8 activation policies still apply elsewhere, but **the router and expert FFNs remain FP32 activation**.
+
+The all-position reference gate now checks all 2-D and 3-D matrix weights against a separate F32 file dequantized by pinned ggml: **147,867,648 values** checked. On Tiny-MoE, CPU Flash disabled, F32 KV, 23 mixed prefill/decode cases, the scalar gate checked **18,027,776 intermediate values**, max absolute difference **0.000152588**, zero tolerance failures (atol 0.0005 + rtol 0.0002); the final optimized gate max was **0.00004673**, also zero failures. The gate compares MoE combined outputs, not individual expert internals or routing probabilities; both experts are always selected in this model. All per-position sequential logits are checked against llama.cpp, batched prefill logits only for the last token; batch KV is compared to sequential engine KV, not read independently from llama.cpp. Observer callbacks split the reference graph and are not suitable for timing. The optimized gate was rerun after scratch reuse; the scalar result predates only scratch reuse and deletion of a default-off kernel. Synthetic tests cover MoE prefill/decode, KV and rollback on observer exception, and rejection of unsupported top-k. Normal CTest **13/13**; ASan/UBSan tensor and model fixtures passed (leak detection disabled). They are not comprehensive model coverage.
+
+## Performance and tracing
+
+Shared two-vCPU Intel Xeon VM, Release, two threads, context 256 matched, 32 prefill/16 decode, four alternating pairs after two warmups. Median milliseconds engine / llama.cpp:
+
+| Reference | Prefill | Decode 16 |
+|---|---:|---:|
+| Flash enabled | 334.705 / 77.780 | 437.285 / 146.359 |
+| Flash disabled | 326.840 / 89.776 | 425.085 / 109.503 |
+
+Both use F32 KV, but arithmetic differs: engine's default is FP32 activation; llama.cpp quantized-weight dot paths use quantized activation intermediates, and its Flash path internally casts K/V to F16. These are performance comparisons, **not** equal-precision quality comparisons. The engine remains much slower. Results are noisy, small samples, no Zen 3 claim. Before expert row batching, separate non-paired runs gave prefill medians 664.539/679.943 ms (Flash on/off), so improvement is suggestive but not an isolated paired A/B measurement; decode medians 438.104/432.179 ms. The prior and final raw samples are saved. Instrumented run 1 measured MoE FFN 289.9 ms of 335.1 ms prefill and 362.0 ms of 474.4 ms decode, with ~49.7 ns wall per empty trace scope; timings are nested instrumentation, not additive. Expert computation still runs serially; Q6_K down projection falls back to per-token GEMV.
+
+Removed the off-by-default `ENGINE_EXPERIMENTAL_DEQUANT_GEMM` implementation/option: RUN-027 had shown a substantial Tiny-LLM regression (~2.6 to ~4.8 ms). An explicitly enabled stale cache value is rejected rather than silently ignored. Historical code remains in Git. This is **one** evidence-backed pruning, not comprehensive flag pruning; no new fast Q8_0/Q6_K kernel is claimed.
+
+## Long-context probe, remaining work
+
+Drive supplied Falcon-H1-Tiny-Coder-90M (MD5 `09d6bcff0df8470fac880b6d7a822087`), whose GGUF declares context 262144, but its `falcon-h1` hybrid SSM architecture is **not supported by this engine**. As a reference-only operational probe, separate llama.cpp runs at depth 4048 followed by prompt 32 plus decode 16 (4096 total positions), two threads, F32 KV, yielded combined prompt+decode times: Flash on **1109.10/1126.69 ms**, off **638.55/625.89 ms**. Each is a separate process with two repetitions and batch/ubatch 256. Depth setup is excluded, the numbers are not phase-separated, and Flash uses different internal precision. An initial combined on/off invocation logged an incompatible V-transposition state-restore error; that invocation was discarded and the separate runs had empty stderr. This is **not engine validation, model quality validation, or an engine-vs-llama comparison**; the model's declared context alone does not independently verify its training. Bitnet-SmolLM GGUF was also inspected and declares context 768. The 144.8 MB SmolLM file still exceeds the connector's 100 MiB per-file limit.
+
+Real multi-request continuous batching with independent KV/lifecycle, general top-k/MoE architectures, fast Q8_0/Q6_K kernels, comprehensive flag pruning, and trained-4096 model validation on this engine remain open. No claims are made for GPU FA2 or physical Zen 3.
+
+Raw logs and benchmark samples: `docs/evidence/run30/`. Reference source commit: `b8d32bd4fb5af838843a6616776b9a44dc3ac0b3`.

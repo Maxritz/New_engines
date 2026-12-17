@@ -1,6 +1,6 @@
 # New engine: CPU foundation
 
-This is an early CPU inference engine prototype. It contains a scalar FP32 matrix-vector reference, an x86 AVX2/FMA implementation selected at runtime, correctness tests, and a single-threaded kernel microbenchmark. A GGUF v2/v3 metadata and tensor-descriptor inspector is also included. Scalar Q4_0, Q8_0, and Q3_K matrix-vector primitives are included as correctness foundations; they are not optimized or integrated into a model. Known-layout tensor bytes and tokenizer metadata arrays can be loaded under caller-specified limits. Checked CPU matrices support F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, Q3_K, Q4_K, Q5_K and Q6_K row reads and matrix-vector multiplication. A restricted dense Llama token-ID forward path and SPM tokenizer are included, as well as a toy single-head decoder test bed. The prototype is not yet a production text-generation runtime and does not outperform llama.cpp.
+This is an early CPU inference engine prototype. It contains a scalar FP32 matrix-vector reference, an x86 AVX2/FMA implementation selected at runtime, correctness tests, and a single-threaded kernel microbenchmark. A GGUF v2/v3 metadata and tensor-descriptor inspector is also included. Scalar Q4_0, Q8_0, and Q3_K matrix-vector primitives are included as correctness foundations; they are not optimized or integrated into a model. Known-layout tensor bytes and tokenizer metadata arrays can be loaded under caller-specified limits. Checked CPU matrices support F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, Q3_K, Q4_K, Q5_K and Q6_K row reads and matrix-vector multiplication. A restricted Llama token-ID forward path (dense or restricted Llama softmax top-k MoE) and SPM tokenizer are included, as well as a toy single-head decoder test bed. The prototype is not yet a production text-generation runtime and does not outperform llama.cpp.
 
 ## Build and test
 
@@ -69,7 +69,7 @@ g++ -std=c++17 -O2 -Iinclude tests/quant_llama_compare.cpp src/quant.cpp src/ten
 LD_LIBRARY_PATH=/path/to/llama-build/bin ./build/quant_compare
 ```
 
-Q4_K, Q5_K and Q6_K matrix-vector paths have runtime-dispatched AVX2/FMA implementations with scalar fallbacks; batched Q5_K/Q6_K currently use independent GEMVs rather than dedicated GEMM tiles.
+Q4_K, Q5_K and Q6_K matrix-vector paths have runtime-dispatched AVX2/FMA implementations with scalar fallbacks; Q6_K and Q8_0 have AVX2/FMA four-token FP32-activation kernels; Q5_K and token tails use independent GEMVs.
 
 `quant_bench` compares single-threaded scalar and runtime-dispatched Q4_0/Q8_0/IQ4_NL/Q4_K GEMV on deterministic synthetic matrices. It alternates execution order, warms up, and prints each timing sample and median. Results are kernel-only; they do not compare full inference or llama.cpp. On GCC/Clang x86, AVX2/FMA is selected at runtime; other platforms use scalar kernels. Q3_K remains scalar; `kquant_bench` measures Q5_K/Q6_K separately.
 
@@ -85,9 +85,11 @@ LD_LIBRARY_PATH=/path/to/llama-build/bin ./build/model_tensor_compare /path/to/m
 
 This checks three rows and matrix-vector output per matrix, not full forward-pass logits.
 
-## Restricted dense Llama forward
+## Restricted Llama forward
 
-`engine/llama_model.h` provides token-ID prefill and decode on one sequence with an FP32 KV cache. Prefill processes layers across a token batch, with FP32 AVX2/FMA four-token tiles and quantized-weight/FP32-activation tiles for IQ4_NL, Q4_K, Q5_0 and Q5_1, with tails; other weight formats currently fall back to independent GEMVs by default. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. It computes logits only for the final input token. Scratch buffers are reused per model; cached RoPE factors grow with the largest position used. Both scale with workload and are not covered by the weight limit. The loader rejects unsupported extra tensors, MoE, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
+`engine/llama_model.h` provides token-ID prefill and decode on the default sequence, plus independently managed continuous-batch sequences with FP32 KV caches. Prefill processes layers across a token batch, with FP32 AVX2/FMA four-token tiles and quantized-weight/FP32-activation tiles for IQ4_NL, Q4_K, Q5_0, Q5_1, Q8_0 and Q6_K, with tails; other weight formats currently fall back to independent GEMVs by default. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. It computes logits only for the final input token. Scratch buffers are reused per model; cached RoPE factors grow with the largest position used. Both scale with workload and are not covered by the weight limit. The loader accepts dense Llama and restricted Llama softmax top-k MoE; it rejects unsupported MoE routing variants, unsupported extra tensors, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. MoE uses normalized softmax top-k router weights and independent expert FFNs; expert activations remain FP32 even when experimental Q8 activation policies are enabled elsewhere. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
+
+Continuous sequences use `create_sequence(id)`, `decode_sequences({{id, token}, ...})`, `reset_sequence(id)` and `remove_sequence(id)`. Every call batches projections across distinct live IDs, with independent KV and positions; the caller schedules admission, prompt tokens, completion and cancellation. One token per sequence per call; this is not a background server, paged KV allocator or multi-token-per-request prefill. A failed call rolls back all participating KV lengths. `reset()` affects only the legacy default sequence. Sequence caches reserve full configured context immediately and are not covered by the weight limit. API is single-submitter/non-reentrant. See `docs/SHERLOCK_RUN31_CONTINUOUS.md`.
 
 The optional reference comparisons below require the pinned llama.cpp revision and its locally built libraries. Run them against the same model and KV precision; do not use kernel-only numbers to claim an inference win.
 
@@ -315,3 +317,5 @@ See [RUN-026: scalar correctness and open architecture gates](docs/SHERLOCK_RUN2
 Current progress and unresolved limitations: [RUN-027](docs/SHERLOCK_RUN27_FP32_GATES.md).
 
 See [RUN-028](docs/SHERLOCK_RUN28_INFRASTRUCTURE.md) for scratch/RoPE reuse, dispatch measurements and open limitations.
+
+For four-token continuous batches, the opt-in `LlamaModel::set_packed_q8_head(true)` can accelerate a Q8 output head on supported CPUs, at the cost of extra memory and a one-time packing step. It is not enabled by default. The end-to-end measurements, precision caveats, and validation are in [RUN-032](docs/SHERLOCK_RUN32_BATCH_HEAD.md).

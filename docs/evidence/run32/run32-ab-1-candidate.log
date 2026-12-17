@@ -1,0 +1,4 @@
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--flash kv=F32 rounds=4 warmup=2 checksum=-8679.47
+engine_batched median_ms=44.6546 samples_ms=81.7753,48.2039,37.4245,41.1052,
+engine_serial median_ms=141.914 samples_ms=154.922,128.984,128.281,154.844,
+llama_batched median_ms=37.0058 samples_ms=49.0451,34.4213,37.7858,36.2258,

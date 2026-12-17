@@ -1,14 +1,18 @@
 #include "engine/llama_model.h"
 #include "engine/gguf.h"
+#include "engine/cpu.h"
 #include "engine/ops.h"
 #include "engine/tensor.h"
 #include "engine/thread_pool.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <unordered_set>
+#include <unordered_map>
 #include <utility>
 
 namespace engine::cpu {
@@ -47,6 +51,7 @@ void apply_rope(float* x,const float* angles,std::size_t dim) {
 struct Layer {
     std::vector<float> anorm,fnorm;
     Matrix q,k,v,o,gate,up,down;
+    std::unique_ptr<Matrix> router; // Present only for supported Llama MoE layers.
     KVCache cache;
     Layer(std::vector<float> a,std::vector<float> f,Matrix q_,Matrix k_,Matrix v_,Matrix o_,Matrix gate_,Matrix up_,Matrix down_,std::size_t kv_width,std::size_t context)
       : anorm(std::move(a)),fnorm(std::move(f)),q(std::move(q_)),k(std::move(k_)),v(std::move(v_)),o(std::move(o_)),gate(std::move(gate_)),up(std::move(up_)),down(std::move(down_)),cache(kv_width,context) {}
@@ -54,6 +59,7 @@ struct Layer {
 }
 struct LlamaModel::Impl {
     std::size_t width,hidden,heads,kv_heads,head_dim,kv_width,context,vocab,pos=0;
+    std::size_t expert_count=0,expert_used=0;
     float epsilon,rope_base;
     Trace* trace=nullptr;
     TensorObserver observer=nullptr; void* observer_user=nullptr; bool observe_all_prefill=false;
@@ -77,9 +83,23 @@ struct LlamaModel::Impl {
     std::unique_ptr<Matrix> embedding,output;
     std::vector<float> output_norm;
     std::vector<Layer> layers;
+    struct Sequence {
+        std::size_t position=0;
+        std::vector<KVCache> caches;
+        Sequence(std::size_t count,std::size_t width,std::size_t context) {
+            caches.reserve(count);for(std::size_t i=0;i<count;++i)caches.emplace_back(width,context);
+        }
+    };
+    std::unordered_map<std::uint64_t,Sequence> sequences;
+    bool any_position() const {
+        if(pos)return true;
+        for(const auto& item:sequences)if(item.second.position)return true;
+        return false;
+    }
     // Reused per-instance buffers. A model is single-submitter/non-reentrant.
     struct Scratch {std::vector<float> x,norm,q,k,v,attn,proj,gate,up,down;std::vector<double> scores;} scratch;
     std::vector<float> rope_cache;
+    std::vector<float> moe_gate,moe_up,moe_out,moe_weights,continuous_logits;
     const float* rope_for(std::size_t begin,std::size_t count) {
         if(begin>context || count>context-begin || begin+count>std::numeric_limits<std::size_t>::max()/head_dim)
             throw std::overflow_error("RoPE cache dimensions overflow");
@@ -98,8 +118,17 @@ struct LlamaModel::Impl {
             throw std::runtime_error("invalid Llama dimensions or context");
         head_dim=width/heads;
         if(head_dim%2 || u32(m,"llama.rope.dimension_count",head_dim)!=head_dim) throw std::runtime_error("only full even-dimensional RoPE is supported");
-        if(u32(m,"llama.expert_count",0) || find_meta(m,"llama.rope.scaling.type") || find_meta(m,"llama.attention.layer_norm_epsilon") || find_meta(m,"llama.attention.scale"))
-            throw std::runtime_error("unsupported MoE, RoPE scaling, attention scaling or norm variant");
+        expert_count=u32(m,"llama.expert_count",0);
+        if(expert_count) {
+            expert_used=u32(m,"llama.expert_used_count");
+            if(expert_count<2 || expert_count>1024 || !expert_used || expert_used>expert_count)
+                throw std::runtime_error("invalid or unsupported Llama MoE expert counts");
+        }
+        if(expert_count) for(const auto& entry:m.metadata)
+            if(entry.key.rfind("llama.expert_",0)==0 && entry.key!="llama.expert_count" && entry.key!="llama.expert_used_count")
+                throw std::runtime_error("unsupported MoE metadata: "+entry.key);
+        if(find_meta(m,"llama.rope.scaling.type") || find_meta(m,"llama.attention.layer_norm_epsilon") || find_meta(m,"llama.attention.scale"))
+            throw std::runtime_error("unsupported RoPE scaling, attention scaling or norm variant");
         epsilon=real(m,"llama.attention.layer_norm_rms_epsilon",0); rope_base=real(m,"llama.rope.freq_base",10000);
         if(!(epsilon>0) || !(rope_base>0)) throw std::runtime_error("invalid Llama norm or RoPE parameters");
         kv_width=head_dim*kv_heads; context=ctx;
@@ -116,6 +145,11 @@ struct LlamaModel::Impl {
             return gguf::read_tensor(path,name,desc.byte_size);
         };
         auto matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) { return Matrix(read(name,{cols,rows})); };
+        auto expert_matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) {
+            if(rows>std::numeric_limits<std::size_t>::max()/expert_count) throw std::overflow_error("expert dimensions overflow");
+            auto data=read(name,{cols,rows,expert_count}); data.descriptor.dimensions={cols,rows*expert_count};
+            return Matrix(std::move(data));
+        };
         auto norm=[&](const std::string& name) {
             auto data=read(name,{width});
             if(data.descriptor.type!=0 && data.descriptor.type!=1) throw std::runtime_error("unsupported norm type: "+name);
@@ -130,8 +164,12 @@ struct LlamaModel::Impl {
             const auto prefix="blk."+std::to_string(i)+".";
             auto a=norm(prefix+"attn_norm.weight"), f=norm(prefix+"ffn_norm.weight");
             auto q=matrix(prefix+"attn_q.weight",width,width), k=matrix(prefix+"attn_k.weight",width,kv_width), v=matrix(prefix+"attn_v.weight",width,kv_width);
-            auto o=matrix(prefix+"attn_output.weight",width,width), gate=matrix(prefix+"ffn_gate.weight",width,hidden), up=matrix(prefix+"ffn_up.weight",width,hidden), down=matrix(prefix+"ffn_down.weight",hidden,width);
+            auto o=matrix(prefix+"attn_output.weight",width,width);
+            auto gate=expert_count?expert_matrix(prefix+"ffn_gate_exps.weight",width,hidden):matrix(prefix+"ffn_gate.weight",width,hidden);
+            auto up=expert_count?expert_matrix(prefix+"ffn_up_exps.weight",width,hidden):matrix(prefix+"ffn_up.weight",width,hidden);
+            auto down=expert_count?expert_matrix(prefix+"ffn_down_exps.weight",hidden,width):matrix(prefix+"ffn_down.weight",hidden,width);
             layers.emplace_back(std::move(a),std::move(f),std::move(q),std::move(k),std::move(v),std::move(o),std::move(gate),std::move(up),std::move(down),kv_width,context);
+            if(expert_count) layers.back().router=std::make_unique<Matrix>(matrix(prefix+"ffn_gate_inp.weight",width,expert_count));
         }
         for(const auto& t:m.tensors) if(!used.count(t.name)) throw std::runtime_error("unsupported extra tensor: "+t.name);
     }
@@ -170,11 +208,29 @@ struct LlamaModel::Impl {
     }
     void project_batch(const Matrix& matrix,const float* input,float* output,std::size_t n,const Packed* p=nullptr) {
         const auto* packed=p?p->for_matrix(matrix):nullptr;
+        // For one four-token tile, token partitioning leaves workers idle.
+        // Split large Q8 projections by rows, writing directly to each token's
+        // final stride; avoid extra packing and output copies.
+        if(!q8_activations && n==4 && matrix.type()==8 && matrix.rows()>=8192 &&
+           pool && pool->size()>1 && cpu_features().avx2 && cpu_features().fma) {
+            const bool use_packed=matrix.q8_fp32_rows8_bytes()!=0 && cpu_features().f16c;
+            if(use_packed) {
+                const auto groups=matrix.rows()/8+(matrix.rows()%8!=0);
+                pool->run(groups,[&](std::size_t a,std::size_t b){const auto first=a*8,last=std::min(matrix.rows(),b*8);
+                    if(!matrix.multiply_batch4_q8_packed_rows_strided(input,output+first,first,last-first,matrix.rows()))
+                        throw std::runtime_error("packed Q8 batch unavailable");
+                });
+            } else pool->run(matrix.rows(),[&](std::size_t a,std::size_t b){
+                if(!matrix.multiply_batch4_q8_rows_strided(input,output+a,a,b-a,matrix.rows()))
+                    throw std::runtime_error("strided Q8 batch unavailable");
+            });
+            return;
+        }
         const auto tiles=n/4+(n%4!=0);
         auto work=[&](std::size_t start,std::size_t count) {
             if(packed && matrix.supports_q8_activations()) matrix.multiply_q8(packed+start*(matrix.cols()/32),output+start*matrix.rows(),count);
             else if(q8_activations) for(std::size_t i=0;i<count;++i) matrix.multiply(input+(start+i)*matrix.cols(),output+(start+i)*matrix.rows());
-            else matrix.multiply_batch(input+start*matrix.cols(),output+start*matrix.rows(),count,false,prefill_f16c && !q8_activations);
+            else matrix.multiply_batch(input+start*matrix.cols(),output+start*matrix.rows(),count,(prefill_f16c && !q8_activations)?BatchConversion::F16C:BatchConversion::Default);
         };
         if(pool && pool->size()>1 && tiles>=pool->size() && n>=8) {
             pool->run(tiles,[&](std::size_t a,std::size_t b){const auto start=a*4,end=std::min(n,b*4);work(start,end-start);});
@@ -188,9 +244,9 @@ struct LlamaModel::Impl {
             for(auto tile=a;tile<b;++tile) {
                 const auto start=tile*8,count=std::min<std::size_t>(8,n-start);
                 if(pg)layer.gate.multiply_q8(pg+start*(width/32),gate+start*hidden,count);
-                else layer.gate.multiply_batch(input+start*width,gate+start*hidden,count,false,prefill_f16c && !q8_activations);
+                else layer.gate.multiply_batch(input+start*width,gate+start*hidden,count,(prefill_f16c && !q8_activations)?BatchConversion::F16C:BatchConversion::Default);
                 if(pu)layer.up.multiply_q8(pu+start*(width/32),up+start*hidden,count);
-                else layer.up.multiply_batch(input+start*width,up+start*hidden,count,false,prefill_f16c && !q8_activations);
+                else layer.up.multiply_batch(input+start*width,up+start*hidden,count,(prefill_f16c && !q8_activations)?BatchConversion::F16C:BatchConversion::Default);
                 if(observed_gate)std::copy_n(gate+start*hidden,count*hidden,observed_gate+start*hidden);
                 silu_multiply(gate+start*hidden,up+start*hidden,gate+start*hidden,count*hidden);
             }
@@ -200,11 +256,81 @@ struct LlamaModel::Impl {
                 const auto& m=job==0?layer.gate:layer.up; float* dst=job==0?gate:up;
                 const auto* packed=job==0?pg:pu;
                 if(packed)m.multiply_q8(packed,dst,n);
-                else m.multiply_batch(input,dst,n,false,prefill_f16c && !q8_activations);
+                else m.multiply_batch(input,dst,n,(prefill_f16c && !q8_activations)?BatchConversion::F16C:BatchConversion::Default);
             }});
             if(observed_gate)std::copy_n(gate,n*hidden,observed_gate);
             silu_multiply(gate,up,gate,n*hidden);
         } else if(pool && pool->size()>1 && tiles>=pool->size() && n>=16)pool->run(tiles,work);else work(0,tiles);
+    }
+    // Softmax/top-k routing with independent expert weights and FP32 activations.
+    // The general path groups tokens by selected expert for batched projection,
+    // then combines outputs in per-token routing order.
+    void project_moe(Layer& l,const float* input,float* output,std::size_t n) {
+        if(expert_count!=2 || expert_used!=2) {project_moe_topk(l,input,output,n);return;}
+        auto& gate=moe_gate; auto& up=moe_up; auto& expert_out=moe_out; auto& weights=moe_weights;
+        gate.resize(n*hidden); up.resize(n*hidden); expert_out.resize(n*width); weights.resize(n*2);
+        for(std::size_t t=0;t<n;++t) {
+            float logits[2]; l.router->multiply(input+t*width,logits);
+            if(!std::isfinite(logits[0]) || !std::isfinite(logits[1])) throw std::runtime_error("non-finite expert logits");
+            const float maxlog=std::max(logits[0],logits[1]);
+            float w0=std::exp(logits[0]-maxlog),w1=std::exp(logits[1]-maxlog);
+            const float sum=w0+w1; w0/=sum; w1/=sum;
+            const float selected_sum=std::max(w0+w1,6.103515625e-5f);
+            weights[2*t]=w0/selected_sum; weights[2*t+1]=w1/selected_sum;
+        }
+        // Both experts are selected for every token, so each expert can reuse
+        // the existing multi-token GEMM without padding or approximating routes.
+        for(std::size_t e=0;e<2;++e) {
+            l.gate.multiply_batch_rows(input,gate.data(),n,e*hidden,hidden);
+            l.up.multiply_batch_rows(input,up.data(),n,e*hidden,hidden);
+            silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);
+            l.down.multiply_batch_rows(gate.data(),expert_out.data(),n,e*width,width);
+            for(std::size_t t=0;t<n;++t) for(std::size_t i=0;i<width;++i) {
+                const float v=weights[2*t+e]*expert_out[t*width+i];
+                if(e==0)output[t*width+i]=v;else output[t*width+i]+=v;
+            }
+        }
+    }
+    void project_moe_topk(Layer& l,const float* input,float* output,std::size_t n) {
+        const auto max=std::numeric_limits<std::size_t>::max();
+        if(n>max/expert_count || n>max/expert_used || n*expert_used>max/width)
+            throw std::overflow_error("MoE routing scratch overflow");
+        const auto slots=n*expert_used;
+        std::vector<float> scores(expert_count),weights(slots),routed(slots*width),group_in(n*width);
+        std::vector<std::size_t> ids(expert_count),selected(slots),group_slots;
+        for(std::size_t t=0;t<n;++t) {
+            l.router->multiply(input+t*width,scores.data());
+            float maximum=-std::numeric_limits<float>::infinity();
+            for(float value:scores){if(!std::isfinite(value))throw std::runtime_error("non-finite expert logits");maximum=std::max(maximum,value);}
+            double denom=0;for(float& value:scores){value=std::exp(value-maximum);denom+=value;}
+            for(float& value:scores)value*=float(1.0/denom);
+            std::iota(ids.begin(),ids.end(),0);
+            std::sort(ids.begin(),ids.end(),[&](auto a,auto b){return scores[a]>scores[b];});
+            double total=0;for(std::size_t k=0;k<expert_used;++k)total+=scores[ids[k]];
+            const float selected_sum=std::max(float(total),6.103515625e-5f);
+            for(std::size_t k=0;k<expert_used;++k){const auto slot=t*expert_used+k;selected[slot]=ids[k];weights[slot]=scores[ids[k]]/selected_sum;}
+        }
+        auto& gate=moe_gate;auto& up=moe_up;auto& expert_out=moe_out;
+        for(std::size_t e=0;e<expert_count;++e) {
+            group_slots.clear();
+            for(std::size_t t=0;t<n;++t)for(std::size_t k=0;k<expert_used;++k) {
+                const auto slot=t*expert_used+k;if(selected[slot]!=e)continue;
+                std::copy_n(input+t*width,width,group_in.data()+group_slots.size()*width);group_slots.push_back(slot);
+            }
+            const auto count=group_slots.size();if(!count)continue;
+            gate.resize(count*hidden);up.resize(count*hidden);expert_out.resize(count*width);
+            l.gate.multiply_batch_rows(group_in.data(),gate.data(),count,e*hidden,hidden);
+            l.up.multiply_batch_rows(group_in.data(),up.data(),count,e*hidden,hidden);
+            silu_multiply(gate.data(),up.data(),gate.data(),count*hidden);
+            l.down.multiply_batch_rows(gate.data(),expert_out.data(),count,e*width,width);
+            for(std::size_t j=0;j<count;++j)for(std::size_t i=0;i<width;++i)
+                routed[group_slots[j]*width+i]=weights[group_slots[j]]*expert_out[j*width+i];
+        }
+        for(std::size_t t=0;t<n;++t)for(std::size_t i=0;i<width;++i){
+            float sum=routed[(t*expert_used)*width+i];
+            for(std::size_t k=1;k<expert_used;++k)sum+=routed[(t*expert_used+k)*width+i];
+            output[t*width+i]=sum;
+        }
     }
     void observe_prefill(const char* name,std::size_t layer,const float* data,std::size_t width,std::size_t n) const {
         if(observer) observe(name,layer,observe_all_prefill?data:data+(n-1)*width,observe_all_prefill?n*width:width);
@@ -238,7 +364,7 @@ struct LlamaModel::Impl {
                         const auto* packed=aq->for_matrix(m);
                         if(packed)m.multiply_q8(packed,dst,n);
                         else if(q8_activations)for(std::size_t j=0;j<n;++j)m.multiply(norm.data()+j*width,dst+j*m.rows());
-                        else m.multiply_batch(norm.data(),dst,n,false,prefill_f16c);
+                        else m.multiply_batch(norm.data(),dst,n,prefill_f16c?BatchConversion::F16C:BatchConversion::Default);
                     };
                     pool->run(2,[&](std::size_t a,std::size_t b){for(auto job=a;job<b;++job){if(job==0){work(l.q,q.data());work(l.k,k.data());}else work(l.v,v.data());}});
                 } else if(fused_qkv && pool && pool->size()>1 && n>=8 && (n/8+(n%8!=0))>=pool->size()) {
@@ -250,7 +376,7 @@ struct LlamaModel::Impl {
                             const auto* packed=aq->for_matrix(m);
                             if(packed)m.multiply_q8(packed+start*(width/32),dst+start*m.rows(),count);
                             else if(q8_activations)for(std::size_t j=0;j<count;++j)m.multiply(norm.data()+(start+j)*width,dst+(start+j)*m.rows());
-                            else m.multiply_batch(norm.data()+start*width,dst+start*m.rows(),count,false,prefill_f16c && !q8_activations);
+                            else m.multiply_batch(norm.data()+start*width,dst+start*m.rows(),count,(prefill_f16c && !q8_activations)?BatchConversion::F16C:BatchConversion::Default);
                         };work(l.q,q.data());work(l.k,k.data());work(l.v,v.data());
                     }});
                 } else {
@@ -286,6 +412,11 @@ struct LlamaModel::Impl {
                 observe_prefill("ffn_inp",li,x.data(),width,n);
                 { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<n;++t) rms_norm(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon); }
                 observe_prefill("ffn_norm",li,norm.data(),width,n);
+                if(l.router) {
+                    TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
+                    project_moe(l,norm.data(),down.data(),n);
+                    observe_prefill("ffn_moe_out",li,down.data(),width,n);
+                } else {
                 auto ffn_q8=pack_if(pack_need(l.gate) | pack_need(l.up),norm.data(),n,width);
                 const auto* fq=&ffn_q8;
                 if(fused_ffn) {
@@ -304,6 +435,7 @@ struct LlamaModel::Impl {
                 auto down_q8=pack_if(pack_need(l.down),gate.data(),n,hidden);
                 { TraceScope scope(trace,TraceOp::Down,l.down.byte_size()*n); project_batch(l.down,gate.data(),down.data(),n,&down_q8); }
                 observe_prefill("ffn_down",li,down.data(),width,n);
+                }
                 for(std::size_t i=0;i<n*width;++i)x[i]+=down[i];
                 observe_prefill("l_out",li,x.data(),width,n);
             }
@@ -316,6 +448,93 @@ struct LlamaModel::Impl {
             }
         } catch(...) { for(auto& l:layers) if(l.cache.size()>start) l.cache.rewind(start); throw; }
         pos+=n; return logits;
+    }
+    // Layer-major decode across unrelated sequences. Matrix projections are
+    // batched, but each attention operation reads and appends only its own KV.
+    std::vector<std::vector<float>> continuous_decode(const std::vector<SequenceToken>& batch) {
+        const auto n=batch.size();
+        if(!n)throw std::invalid_argument("empty continuous batch");
+        if(n>std::numeric_limits<std::size_t>::max()/std::max({width,hidden,kv_width,vocab}))
+            throw std::overflow_error("continuous batch dimensions overflow");
+        std::vector<Sequence*> seq;seq.reserve(n);std::unordered_set<std::uint64_t> seen;
+        std::size_t maxpos=0;
+        for(const auto& item:batch) {
+            if(!seen.insert(item.sequence_id).second)throw std::invalid_argument("duplicate sequence in batch");
+            auto it=sequences.find(item.sequence_id);if(it==sequences.end())throw std::out_of_range("unknown sequence");
+            if(item.token<0 || std::size_t(item.token)>=vocab || it->second.position>=context)throw std::out_of_range("token or sequence context out of range");
+            seq.push_back(&it->second);maxpos=std::max(maxpos,it->second.position);
+        }
+        if(maxpos>std::numeric_limits<std::size_t>::max()-1-head_dim)throw std::overflow_error("attention scratch overflow");
+        auto& [x,norm,q,k,v,attn,proj,gate,up,down,scores]=scratch;
+        x.resize(n*width);norm.resize(n*width);q.resize(n*width);k.resize(n*kv_width);v.resize(n*kv_width);
+        attn.resize(n*width);proj.resize(n*width);gate.resize(n*hidden);up.resize(n*hidden);down.resize(n*width);
+        scores.resize(maxpos+1+head_dim);
+        auto& flat_logits=continuous_logits;
+        flat_logits.resize(n*vocab);
+        std::vector<std::vector<float>> result(n,std::vector<float>(vocab));
+        const float* angles=rope_for(0,maxpos+1);
+        try {
+            for(std::size_t t=0;t<n;++t)embedding->row(batch[t].token,x.data()+t*width);
+            for(std::size_t li=0;li<layers.size();++li) {
+                auto& l=layers[li];
+                for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,l.anorm.data(),norm.data()+t*width,width,epsilon);
+                observe("attn_norm",li,norm.data(),n*width);
+                auto packed=pack_if(pack_need(l.q)|pack_need(l.k)|pack_need(l.v),norm.data(),n,width);
+                {TraceScope scope(trace,TraceOp::Query,l.q.byte_size()*n);project_batch(l.q,norm.data(),q.data(),n,&packed);}
+                {TraceScope scope(trace,TraceOp::Key,l.k.byte_size()*n);project_batch(l.k,norm.data(),k.data(),n,&packed);}
+                {TraceScope scope(trace,TraceOp::Value,l.v.byte_size()*n);project_batch(l.v,norm.data(),v.data(),n,&packed);}
+                {TraceScope scope(trace,TraceOp::Attention);
+                 for(std::size_t t=0;t<n;++t) {
+                    const auto* a=angles+seq[t]->position*head_dim;
+                    for(std::size_t h=0;h<heads;++h)apply_rope(q.data()+t*width+h*head_dim,a,head_dim);
+                    for(std::size_t h=0;h<kv_heads;++h)apply_rope(k.data()+t*kv_width+h*head_dim,a,head_dim);
+                    auto& cache=seq[t]->caches[li];
+                    if(cache.size()!=seq[t]->position || !cache.append(k.data()+t*kv_width,v.data()+t*kv_width))throw std::runtime_error("sequence KV append failed");
+                    for(std::size_t h=0;h<heads;++h) {
+                        const auto kh=h/(heads/kv_heads);
+                        if(!attention_strided(q.data()+t*width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
+                            attn.data()+t*width+h*head_dim,scores.data(),seq[t]->position+1,head_dim,kv_width))throw std::runtime_error("invalid sequence attention");
+                    }
+                 }}
+                observe("Qcur",li,q.data(),n*width);observe("Kcur",li,k.data(),n*kv_width);observe("Vcur",li,v.data(),n*kv_width);
+                auto outpack=pack_if(pack_need(l.o),attn.data(),n,width);
+                {TraceScope scope(trace,TraceOp::AttnOut,l.o.byte_size()*n);project_batch(l.o,attn.data(),proj.data(),n,&outpack);}
+                observe("attn_out",li,proj.data(),n*width);
+                for(std::size_t i=0;i<n*width;++i)x[i]+=proj[i];
+                observe("ffn_inp",li,x.data(),n*width);
+                for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon);
+                observe("ffn_norm",li,norm.data(),n*width);
+                if(l.router) {
+                    TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
+                    project_moe(l,norm.data(),down.data(),n);observe("ffn_moe_out",li,down.data(),n*width);
+                } else {
+                    auto fp=pack_if(pack_need(l.gate)|pack_need(l.up),norm.data(),n,width);
+                    {TraceScope scope(trace,TraceOp::Gate,l.gate.byte_size()*n);project_batch(l.gate,norm.data(),gate.data(),n,&fp);}
+                    {TraceScope scope(trace,TraceOp::Up,l.up.byte_size()*n);project_batch(l.up,norm.data(),up.data(),n,&fp);}
+                    observe("ffn_gate",li,gate.data(),n*hidden);observe("ffn_up",li,up.data(),n*hidden);
+                    silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);observe("ffn_swiglu",li,gate.data(),n*hidden);
+                    auto dp=pack_if(pack_need(l.down),gate.data(),n,hidden);
+                    {TraceScope scope(trace,TraceOp::Down,l.down.byte_size()*n);project_batch(l.down,gate.data(),down.data(),n,&dp);}
+                    observe("ffn_down",li,down.data(),n*width);
+                }
+                for(std::size_t i=0;i<n*width;++i)x[i]+=down[i];
+                observe("l_out",li,x.data(),n*width);
+            }
+            for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,output_norm.data(),norm.data()+t*width,width,epsilon);
+            observe("result_norm",std::size_t(-1),norm.data(),n*width);
+            const auto& head=(output?*output:*embedding);
+            auto hp=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),n,width);
+            {TraceScope scope(trace,TraceOp::Head,head.byte_size()*n);project_batch(head,norm.data(),flat_logits.data(),n,&hp);}
+            observe("result_output",std::size_t(-1),flat_logits.data(),n*vocab);
+            for(std::size_t t=0;t<n;++t)for(std::size_t i=0;i<vocab;++i) {
+                const auto z=flat_logits[t*vocab+i];if(!std::isfinite(z))throw std::runtime_error("non-finite logits");result[t][i]=z;
+            }
+        } catch(...) {
+            for(auto* state:seq)for(auto& cache:state->caches)if(cache.size()>state->position)cache.rewind(state->position);
+            throw;
+        }
+        for(auto* state:seq)++state->position;
+        return result;
     }
     std::vector<float> step(std::int32_t token,bool want_logits=true) {
         if(token<0 || std::size_t(token)>=vocab || pos>=context) throw std::out_of_range("token or context out of range");
@@ -354,6 +573,11 @@ struct LlamaModel::Impl {
                 observe("ffn_inp",li,x.data(),width);
                 { TraceScope scope(trace,TraceOp::Norm); rms_norm(x.data(),l.fnorm.data(),norm.data(),width,epsilon); }
                 observe("ffn_norm",li,norm.data(),width);
+                if(l.router) {
+                    TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
+                    project_moe(l,norm.data(),down.data(),1);
+                    observe("ffn_moe_out",li,down.data(),width);
+                } else {
                 auto ffn_q8=pack_if(pack_need(l.gate) | pack_need(l.up),norm.data(),1,width);
                 const auto* fq=&ffn_q8;
                 if(decode_ffn_parallel && pool && pool->size()>1 && hidden<=std::numeric_limits<std::size_t>::max()/2) {
@@ -394,6 +618,7 @@ struct LlamaModel::Impl {
                 auto down_q8=pack_if(pack_need(l.down),gate.data(),1,hidden);
                 { TraceScope scope(trace,TraceOp::Down,l.down.byte_size()); project(l.down,gate.data(),down.data(),&down_q8); }
                 observe("ffn_down",li,down.data(),width);
+                }
                 for(std::size_t i=0;i<width;++i) x[i]+=down[i];
                 observe("l_out",li,x.data(),width);
             }
@@ -420,6 +645,20 @@ std::vector<float> LlamaModel::prefill(const std::vector<std::int32_t>& tokens,b
     if(tokens.size()==1) return impl_->step(tokens[0],want_logits);
     return impl_->prefill_batch(tokens,want_logits);
 }
+void LlamaModel::create_sequence(std::uint64_t id) {
+    if(impl_->sequences.count(id))throw std::invalid_argument("sequence already exists");
+    impl_->sequences.emplace(std::piecewise_construct,std::forward_as_tuple(id),std::forward_as_tuple(impl_->layers.size(),impl_->kv_width,impl_->context));
+}
+void LlamaModel::remove_sequence(std::uint64_t id) {if(!impl_->sequences.erase(id))throw std::out_of_range("unknown sequence");}
+void LlamaModel::reset_sequence(std::uint64_t id) {auto& s=impl_->sequences.at(id);for(auto& c:s.caches)c.reset();s.position=0;}
+std::size_t LlamaModel::sequence_position(std::uint64_t id) const {return impl_->sequences.at(id).position;}
+void LlamaModel::copy_sequence_kv(std::uint64_t id,std::size_t layer,std::vector<float>& keys,std::vector<float>& values) const {
+    if(&keys==&values)throw std::invalid_argument("KV output vectors must be distinct");
+    const auto& state=impl_->sequences.at(id);if(layer>=state.caches.size())throw std::out_of_range("invalid KV layer");
+    const auto& c=state.caches[layer];const auto count=c.size()*impl_->kv_width;
+    keys.assign(c.keys(),c.keys()+count);values.assign(c.values(),c.values()+count);
+}
+std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {return impl_->continuous_decode(batch);}
 void LlamaModel::set_tensor_observer(TensorObserver observer,void* user) { impl_->observer=observer;impl_->observer_user=user; }
 void LlamaModel::set_observe_all_prefill_tokens(bool enabled) { impl_->observe_all_prefill=enabled; }
 void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::vector<float>& values) const {
@@ -497,9 +736,9 @@ std::size_t LlamaModel::packed_q8_head_bytes() const {
     const auto& head=(impl_->output?*impl_->output:*impl_->embedding);return head.q8_fp32_rows8_bytes();
 }
 ActivationPolicy LlamaModel::activation_policy() const {return impl_->ggml_q8_activations?ActivationPolicy::ExperimentalGgmlQ8:impl_->q8_activations?ActivationPolicy::ExperimentalQ8:ActivationPolicy::FP32;}
-void LlamaModel::set_q8_activations(bool enabled) { if(impl_->pos && (enabled!=impl_->q8_activations || impl_->ggml_q8_activations)) throw std::logic_error("reset before changing activation precision");impl_->q8_activations=enabled;impl_->ggml_q8_activations=false; }
-void LlamaModel::set_ggml_q8_head(bool enabled) { if(impl_->pos && enabled!=impl_->ggml_q8_head)throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_head=enabled; }
-void LlamaModel::set_ggml_q8_activations(bool enabled) {if(impl_->pos && (enabled!=impl_->ggml_q8_activations || enabled!=impl_->q8_activations))throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_activations=enabled;impl_->q8_activations=enabled;}
+void LlamaModel::set_q8_activations(bool enabled) { if(impl_->any_position() && (enabled!=impl_->q8_activations || impl_->ggml_q8_activations)) throw std::logic_error("reset before changing activation precision");impl_->q8_activations=enabled;impl_->ggml_q8_activations=false; }
+void LlamaModel::set_ggml_q8_head(bool enabled) { if(impl_->any_position() && enabled!=impl_->ggml_q8_head)throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_head=enabled; }
+void LlamaModel::set_ggml_q8_activations(bool enabled) {if(impl_->any_position() && (enabled!=impl_->ggml_q8_activations || enabled!=impl_->q8_activations))throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_activations=enabled;impl_->q8_activations=enabled;}
 void LlamaModel::set_prefill_attention(PrefillAttention mode) {
     if(mode!=PrefillAttention::Strided && mode!=PrefillAttention::TiledOnline) throw std::invalid_argument("invalid attention mode");
     impl_->prefill_attention=mode;

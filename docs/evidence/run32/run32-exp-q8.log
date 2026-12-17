@@ -1,0 +1,4 @@
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--flash activation=experimental-partial-ggml-q8 kv=F32 rounds=4 warmup=2 checksum=-8680.14
+engine_batched median_ms=74.0434 samples_ms=78.6512,72.2408,73.557,74.5298,
+engine_serial median_ms=126.375 samples_ms=127.686,125.065,128.055,123.503,
+llama_batched median_ms=32.3956 samples_ms=33.8897,30.9014,29.4768,37.9465,
