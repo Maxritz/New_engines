@@ -12,6 +12,7 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -34,21 +35,31 @@ const bool is_scalar=std::string(engine::cpu::backend_name())=="scalar";
  // Verify every decoded matrix value against the independently dequantized
  // oracle file, not just the rows touched by inference. Converter uses ggml.
  auto source_meta=engine::gguf::inspect(argv[1]);std::size_t checked_weights=0;
- for(const auto& source:source_meta.tensors){if(source.dimensions.size()!=2)continue;
+ for(const auto& source:source_meta.tensors){if(source.dimensions.size()!=2 && source.dimensions.size()!=3)continue;
    auto it=std::find_if(meta.tensors.begin(),meta.tensors.end(),[&](const auto& x){return x.name==source.name;});
    if(it==meta.tensors.end() || it->dimensions!=source.dimensions || it->type!=0)throw std::runtime_error("oracle tensor mismatch: "+source.name);
-   engine::cpu::Matrix a(engine::gguf::read_tensor(argv[1],source.name,512ull<<20));
-   engine::cpu::Matrix b(engine::gguf::read_tensor(argv[2],source.name,512ull<<20));
+   auto ad=engine::gguf::read_tensor(argv[1],source.name,512ull<<20);
+   auto bd=engine::gguf::read_tensor(argv[2],source.name,512ull<<20);
+   if(source.dimensions.size()==3){
+     if(source.dimensions[1]>std::numeric_limits<std::uint64_t>::max()/source.dimensions[2])throw std::runtime_error("expert dimensions overflow");
+     ad.descriptor.dimensions={source.dimensions[0],source.dimensions[1]*source.dimensions[2]};
+     bd.descriptor.dimensions=ad.descriptor.dimensions;
+   }
+   engine::cpu::Matrix a(std::move(ad));
+   engine::cpu::Matrix b(std::move(bd));
    std::vector<float> av(a.cols()),bv(b.cols());for(size_t r=0;r<a.rows();++r){a.row(r,av.data());b.row(r,bv.data());for(size_t i=0;i<a.cols();++i){if(!std::isfinite(av[i]) || !std::isfinite(bv[i]) || std::abs(double(av[i])-bv[i])>1e-6*std::max(1.,std::abs(double(bv[i]))))throw std::runtime_error("dequantized weight mismatch: "+source.name);++checked_weights;}}
  }
  std::cout<<"independent_weight_values="<<checked_weights<<"\n";if(!checked_weights)throw std::runtime_error("no matrix weights checked");
+ bool moe=false;for(const auto& kv:meta.metadata)if(kv.key=="llama.expert_count")moe=std::get<std::uint64_t>(kv.typed_value)!=0;
  size_t layers=0;for(const auto& kv:meta.metadata)if(kv.key=="llama.block_count")layers=std::get<std::uint64_t>(kv.typed_value);if(!layers)throw std::runtime_error("missing layer count");
  engine::cpu::LlamaModel ours(argv[1],64,512ull<<20), sequential(argv[1],64,512ull<<20);Capture c;if(spin){ours.set_pool_spin_iterations(512);ours.set_threads(2);}if(fused){ours.set_threads(2);ours.set_fused_ffn(true);ours.set_fused_qkv(true);ours.set_decode_ffn_parallel(true);ours.set_decode_ffn_tile_activation(true);}ours.set_tensor_observer(observe,&c);ours.set_observe_all_prefill_tokens(true);llama_backend_init();auto mp=llama_model_default_params();mp.n_gpu_layers=0;auto*m=llama_model_load_from_file(argv[2],mp);if(!m)throw std::runtime_error("reference model");auto cp=llama_context_default_params();cp.n_ctx=64;cp.n_batch=64;cp.n_ubatch=64;cp.n_threads=1;cp.n_threads_batch=1;cp.type_k=GGML_TYPE_F32;cp.type_v=GGML_TYPE_F32;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_DISABLED;cp.cb_eval=reference;cp.cb_eval_user_data=&c;auto*ctx=llama_init_from_model(m,cp);if(!ctx)throw std::runtime_error("reference context");
  constexpr double atol=0.0005,rtol=0.0002;int runs=0;double globalmax=0;size_t total_values=0,failed=0;
  auto compare=[&](const std::string& case_name,const std::vector<float>& output){
    if(!c.error.empty())throw std::runtime_error(c.error);
-   const char* names[]={"attn_norm","Qcur","Kcur","Vcur","attn_out","ffn_inp","ffn_norm","ffn_gate","ffn_up","ffn_swiglu","ffn_down","l_out"};
-   if(c.engine.size()!=layers*12+2)throw std::runtime_error("wrong engine tensor count");
+   std::vector<const char*> names={"attn_norm","Qcur","Kcur","Vcur","attn_out","ffn_inp","ffn_norm"};
+   if(moe)names.push_back("ffn_moe_out");else for(const char* name:{"ffn_gate","ffn_up","ffn_swiglu","ffn_down"})names.push_back(name);
+   names.push_back("l_out");
+   if(c.engine.size()!=layers*names.size()+2)throw std::runtime_error("wrong engine tensor count");
    for(size_t layer=0;layer<layers;layer++)for(const char* name:names){auto key=std::string(name)+"-"+std::to_string(layer);if(!c.engine.count(key))throw std::runtime_error("missing engine tensor: "+key);}
    for(const auto& [key,a]:c.engine){auto it=c.ref.find(key);if(it==c.ref.end())throw std::runtime_error("missing reference tensor: "+key);auto& b=it->second;if(a.size()!=b.size())throw std::runtime_error("size mismatch: "+key);double max=0,mae=0,sq=0;size_t bad=0,at=0;
     for(size_t i=0;i<a.size();i++){if(!std::isfinite(a[i])||!std::isfinite(b[i]))throw std::runtime_error("nonfinite "+key);double d=std::abs(double(a[i])-b[i]);mae+=d;sq+=d*d;if(d>max){max=d;at=i;}if(d>atol+rtol*std::abs(double(b[i])))bad++;}

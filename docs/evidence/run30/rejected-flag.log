@@ -1,0 +1,12 @@
+-- The CXX compiler identification is GNU 12.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+CMake Error at CMakeLists.txt:9 (message):
+  ENGINE_EXPERIMENTAL_DEQUANT_GEMM was removed after a measured regression;
+  unset it
+
+
+-- Configuring incomplete, errors occurred!

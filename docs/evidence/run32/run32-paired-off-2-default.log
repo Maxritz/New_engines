@@ -1,0 +1,4 @@
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 packed_head_bytes=0 pack_setup_ms=0.000112 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=48.4085 samples_ms=57.7848,62.0355,66.4986,52.4745,47.25,48.7805,42.6953,45.3046,40.9071,53.6553,48.0365,42.4146,
+engine_serial median_ms=135.094 samples_ms=132.416,137.078,156.353,172.827,139.13,140.977,119.483,139.81,133.109,122.645,122.416,128.318,
+llama_batched median_ms=40.248 samples_ms=39.6439,48.0819,40.8522,44.6654,42.9446,34.2859,35.1317,42.7753,41.7411,39.1809,33.2199,33.2682,

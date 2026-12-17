@@ -12,6 +12,7 @@ struct BatchDispatchCounts { std::size_t calls=0,n8=0,n4=0,n2=0,n1=0; };
 struct BatchDispatchAudit { BatchDispatchCounts by_type[32]{}; };
 void set_batch_dispatch_audit(BatchDispatchAudit* audit);
 #endif
+enum class BatchConversion { Default, F16C };
 // A checked view over a GGUF tensor held in host memory. Owns its bytes.
 // Supported formats: F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, Q3_K, Q4_K, Q5_K, Q6_K. No implicit dequantization
 // of the entire tensor. GGUF dimensions are [columns, rows].
@@ -42,7 +43,14 @@ public:
     // Experimental IQ4 two-row GEMV, regular fallback on other types.
     void multiply_rows_iq4_rows2(const float*,float*,std::size_t first,std::size_t count,bool f16c=false) const;
     // Batch-major contiguous vectors; input/output must not overlap.
-    void multiply_batch(const float* input, float* output, std::size_t count, bool rows2=false, bool f16c=false) const;
+    void multiply_batch(const float* input, float* output, std::size_t count, BatchConversion conversion=BatchConversion::Default) const;
+    // Same layout, but only [first_row, first_row+row_count) per input.
+    void multiply_batch_rows(const float* input, float* output, std::size_t count, std::size_t first_row, std::size_t row_count, BatchConversion conversion=BatchConversion::Default) const;
+    // Four FP32 inputs, Q8_0 rows [first,first+count), writing each
+    // token at output+t*stride. Returns false without writing when unsupported.
+    bool multiply_batch4_q8_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
+    // Optional FP32-activation packed-head batch; returns false if unsupported.
+    bool multiply_batch4_q8_packed_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
     bool supports_q8_activations() const { return data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==6 || data_.descriptor.type==7 || data_.descriptor.type==8; }
     void set_q4k_scale_cache(bool enabled) { q4k_scale_cache_=enabled; }
     // Experimental quantized activations; packed has count*(cols/32) blocks.

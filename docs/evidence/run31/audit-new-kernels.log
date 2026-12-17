@@ -1,0 +1,5 @@
+type=6 calls=5 batched_tile_tokens=160 gemv_or_two_token_fallback=0
+type=8 calls=1 batched_tile_tokens=32 gemv_or_two_token_fallback=0
+type=14 calls=1 batched_tile_tokens=32 gemv_or_two_token_fallback=0
+tokens=32 backend=avx2-fma total_calls=7 batched_tile_tokens=224 gemv_or_two_token_fallback=0
+GATE PASS: all observed prefill projection tokens used batched tiles

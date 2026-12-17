@@ -10,12 +10,15 @@ namespace engine::cpu {
 // TiledOnline is a CPU FlashAttention-style experiment, not GPU FlashAttention-2.
 enum class PrefillAttention { Strided, TiledOnline };
 enum class ActivationPolicy { FP32, ExperimentalQ8, ExperimentalGgmlQ8 };
-// Restricted dense Llama, one sequence, unscaled full-head RoPE, no biases.
+// Restricted dense Llama or Llama softmax top-k MoE, unscaled full-head RoPE,
+// no biases; unsupported architectures/routing variants are rejected.
 // Model/file remain immutable during construction. Not thread-safe.
 // Diagnostic last-token tensor observer. Called synchronously; data is borrowed
 // until return. layer == size_t(-1) denotes final norm/logits. Disabled by default.
 using TensorObserver = void (*)(void* user, const char* name, std::size_t layer,
                                 const float* data, std::size_t count);
+// One token for an existing independent sequence; results follow input order.
+struct SequenceToken { std::uint64_t sequence_id; std::int32_t token; };
 class LlamaModel {
 public:
     // context <= model training context. max_weight_bytes limits GGUF tensor
@@ -33,6 +36,22 @@ public:
     // Chunked-prefill building block: false skips vocabulary projection and
     // returns an empty vector while still committing the chunk's KV state.
     std::vector<float> prefill(const std::vector<std::int32_t>& tokens,bool want_logits);
+    // Continuous batch lifecycle. The caller owns scheduling and may add/remove
+    // sequences between calls. Each sequence reserves a full context-sized KV
+    // cache, separate from the default prefill/decode sequence and other IDs.
+    // All IDs in a batch must be distinct; one token per sequence per call.
+    // On any failure all positions and committed KV lengths remain unchanged.
+    // Returns logits per input in the same order. Empty batches are rejected.
+    // Model and these operations are not concurrent/reentrant.
+    void create_sequence(std::uint64_t sequence_id);
+    void remove_sequence(std::uint64_t sequence_id);
+    void reset_sequence(std::uint64_t sequence_id);
+    std::size_t sequence_position(std::uint64_t sequence_id) const;
+    void copy_sequence_kv(std::uint64_t sequence_id,std::size_t layer,
+                          std::vector<float>& keys,std::vector<float>& values) const;
+    std::vector<std::vector<float>> decode_sequences(const std::vector<SequenceToken>& batch);
+    // For decode_sequences, observer stages are always batch-major; unlike
+    // prefill, result_norm/result_output include every participating sequence.
     // Optional non-owning, per-instance trace sink; nullptr disables timing.
     // Like the model itself, tracing is not thread-safe.
     void set_trace(Trace* trace);
@@ -90,6 +109,7 @@ public:
     void set_q8_activations(bool enabled);
     ActivationPolicy activation_policy() const;
     // ggml Q8_0/Q8_1/Q8_K quantization for supported types; others use FP32.
+    // In MoE the router and expert FFN remain FP32 activation.
     void set_ggml_q8_activations(bool enabled);
     // Disable quantized activations for head only, retaining packed FP32 head.
     void set_ggml_q8_head(bool enabled);

@@ -1130,3 +1130,29 @@ See `docs/SHERLOCK_RUN27_FP32_GATES.md` for measurement context and evidence. Al
 
 ## RUN-028 — HIGH — scratch, pool dispatch and structured cleanup
 `docs/SHERLOCK_RUN28_INFRASTRUCTURE.md` has details and raw evidence. Per-instance scratch reuse and lazily cached RoPE added, typed metadata replaces numeric string round-trip in loaders, CPU probe unified, packed-head conversion/reduction implementations consolidated, and a previously regressing model rows2 flag removed. Optional bounded spinning reduced two-thread no-op dispatch median 53.17→2.50 µs but end-to-end effect is noisy and it remains opt-in. Q4_K 2-row exact-order prototype passed randomized and real-weight parity but regressed isolated down GEMV 0.0353→0.0406 ms, so not integrated. Synthetic 4096 boundary test passes; no real 4096 validation. 783-position technical-corpus quality smoke completed. Normal/scalar CTest 13/13, ASan/UBSan and TSan stress pass after fixing a new stress-test out-of-bounds issue. Continuous batching and MoE remain absent; Tiny-Moe Drive transfer failed. No general llama.cpp victory.
+
+## RUN-029 — HIGH — Tiny-MoE acquisition and weight baseline
+
+- Download succeeded, Drive MD5 matched; 90,008,224-byte file reports 2 experts, 12 layers and context 2048. See `docs/SHERLOCK_RUN29_MOE_WEIGHTS.md`.
+- Extended the ggml weight gate to 3-D expert planes and Q6_K/F32. 98 tensors (36 expert tensors, 72 planes), sampled three rows per plane and corresponding FP32 GEMV passed. This is not routing or end-to-end MoE parity.
+- Normal reference-linked CTest 13/13. Continuous batching, MoE inference, kernel acceleration, comprehensive flag pruning and trained 4096 validation remain open. A 144,811,552-byte candidate download exceeded the connector's 100 MiB per-file transfer limit; its suitability is unknown.
+
+## RUN-030 — HIGH — restricted exact two-expert Llama MoE
+
+- Implemented two experts with both selected, FP32 softmax routing, independent expert FFNs, row-batched prefill, reusable scratch, and rejection of unsupported variants. General top-k/architectures and continuous batching are still open.
+- 147,867,648 independent F32-oracle matrix values checked; scalar 23-case all-position intermediate gate max 0.000152588, optimized max 0.00004673, 18,027,776 observed values each, no tolerance failures. Unit CTest 13/13, ASan/UBSan tensor and synthetic MoE model fixtures passed.
+- Final Tiny-MoE 32/16 context256 2-thread engine/llama median prefill 334.705/77.780 ms Flash on, 326.840/89.776 off; decode 437.285/146.359 on, 425.085/109.503 off; arithmetic differs. Expert FFN dominates trace. Details and sample caveats in `docs/SHERLOCK_RUN30_MOE_FORWARD.md`.
+- Deleted the measured-regressing off-by-default Q8_0/Q6_K dequant GEMM experiment and reject stale enabled flag. This is not comprehensive pruning or a faster Q8_0/Q6_K kernel.
+- Downloaded Falcon-H1 GGUF with declared long context, unsupported by engine. Separate llama.cpp-only 4048+32+16 reference probes completed Flash on/off; not engine correctness or trained-model quality validation.
+
+## RUN-031 — HIGH — continuous decode and Llama top-k
+
+- Added caller-scheduled multi-sequence layer-major batch execution with shared weights, independently allocated KV, lifecycle/rollback and all-sequence logits. Not a serving scheduler, paged KV or multi-token-per-sequence chunked prefill. `docs/SHERLOCK_RUN31_CONTINUOUS.md` records API, memory costs and limitations.
+- Pinned llama.cpp F32-oracle multi-sequence checks cover 20 steps, up to 8 unequal-length sequences and membership changes. Max logit abs: Tiny-LLM 0.0000143, Tiny-MoE 0.0000482, modified top-1 0.0000191, modified 3-expert/top-2 0.0000415; no failures. Synthetic KV/rollback tests pass; 13/13 CTest, scalar and ASan/UBSan tensor/model pass. The 3-expert test duplicates one expert; not trained-model validation.
+- Generalized restricted Llama softmax top-k routing; no claim for arbitrary MoE architectures/metadata. Scalar 3-expert oracle gate 23 cases max abs 0.000152588, optimized 0.0000457764; 204,499,968 independent dequantized matrix values checked.
+- Added vector Q8_0/Q6_K FP32-activation GEMM4. Actual Tiny-LLM paired 4-token microbenchmark GEMV/GEMM4: Q8_0 2.954/1.675 ms, Q6_K 0.1534/0.0510 ms. Full model and Flash on/off samples in RUN-031; engine generally remains slower than llama.cpp, arithmetic differs.
+- Removed regressing Matrix rows2 opt-in (typed conversion API replaces ambiguous bool); retained isolated research kernel. This and RUN-030's deletion are not comprehensive flag pruning. Trained 4096 engine validation and physical Zen 3 remain open.
+
+## RUN-032 — four-stream Q8 output-head bottleneck
+
+See `docs/SHERLOCK_RUN32_BATCH_HEAD.md` and `docs/evidence/run32/`. Row-parallel Q8 GEMM4 fixes worker underutilization; optional existing packed-head layout now supports FP32-activation GEMM4. Alternating paired medians (4×32 tokens, two threads): Flash on default 41.928 ms, packed 34.004 ms, llama 36.407 ms across six outer runs; Flash off 47.442 / 35.820 / 38.617 ms across four. A separate Flash-off 12-round measurement favored llama 30.187 vs packed 33.164 ms; shared VM drift and arithmetic differences prevent a consistent superiority claim. Extra packed memory 6,528,000 bytes and setup 4.6–7.0 ms excluded. F32 independent oracle, 1–4 thread packed/unpacked, scalar, ASan/UBSan and TSan passed; see report for exact coverage and limitations.
