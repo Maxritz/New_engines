@@ -1,0 +1,45 @@
+process=0 mode=packed-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.63999 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=33.2888 samples_ms=31.0701,34.8577,47.5531,31.7199,27.3899,37.6291,29.377,29.0757,40.5642,40.463,39.7997,29.1106,
+engine_serial median_ms=107.805 samples_ms=100.331,120.598,113.549,111.825,108.051,107.56,113.721,104.217,106.142,109.8,101.081,103.868,
+llama_batched median_ms=30.1352 samples_ms=27.6269,29.2391,36.8695,35.8338,29.2197,29.6994,33.1525,25.8731,30.571,39.7087,31.6419,24.2933,
+process=0 mode=default-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000135 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=35.2307 samples_ms=35.1005,32.0726,35.361,34.269,31.7401,34.5956,35.7643,39.1984,42.6194,39.4725,33.4543,35.364,
+engine_serial median_ms=116.927 samples_ms=114.761,114.443,116.51,129.114,163.513,116.056,115.585,115.321,123.74,117.345,131.437,118.825,
+llama_batched median_ms=32.9391 samples_ms=25.9845,42.2171,27.3157,25.3229,34.8982,31.7158,35.1268,37.4821,33.526,32.3268,40.7047,32.3522,
+process=0 mode=packed-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.53016 kv=F32 rounds=12 warmup=2 checksum=-20252.1
+engine_batched median_ms=30.9409 samples_ms=34.346,37.7031,29.5429,31.172,28.1805,30.0919,30.7394,28.9676,31.1425,29.9299,40.6146,31.3251,
+engine_serial median_ms=106.463 samples_ms=102.929,101.196,109.159,120.493,99.5614,104.345,105.273,110.077,105.41,110.748,109.35,107.515,
+llama_batched median_ms=35.9262 samples_ms=35.8418,42.903,34.058,32.6559,34.0809,35.3479,38.1626,36.0105,36.7034,31.9335,36.6689,38.2601,
+process=1 mode=packed-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.19531 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=35.8766 samples_ms=39.7759,35.6987,31.0076,31.3412,38.3569,33.1433,29.805,41.1469,43.1608,36.0545,30.3123,38.3664,
+engine_serial median_ms=113.208 samples_ms=130.481,133.196,122.238,113.582,132.743,136.091,104.74,104.491,101.755,105.259,106.766,112.835,
+llama_batched median_ms=41.5847 samples_ms=79.1476,41.6877,43.559,34.5076,43.3701,53.0375,33.6882,41.4817,40.6817,33.3061,38.8635,74.4299,
+process=1 mode=default-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000148 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=36.854 samples_ms=37.3979,33.8092,49.7358,46.4582,36.6201,36.8553,34.8698,47.8417,37.3738,35.6664,33.9741,36.8527,
+engine_serial median_ms=119.191 samples_ms=127.375,130.796,117.229,113.897,115.327,121.515,121.352,116.998,115.901,115.503,121.342,121.153,
+llama_batched median_ms=35.6697 samples_ms=37.1402,33.9724,41.3312,37.9575,37.4049,35.3363,34.7306,34.9188,31.8324,34.1874,38.6491,36.0032,
+process=1 mode=packed-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.15887 kv=F32 rounds=12 warmup=2 checksum=-20252.1
+engine_batched median_ms=31.2028 samples_ms=40.402,29.599,30.6573,30.7553,31.9223,47.7311,40.3133,28.8553,31.6494,31.5256,27.5968,30.8799,
+engine_serial median_ms=102.36 samples_ms=102.906,101.278,101.814,98.5464,114.323,108.194,105.007,102.934,104.062,100.842,100.73,101.65,
+llama_batched median_ms=36.4053 samples_ms=43.1968,36.3673,36.4432,32.618,40.6785,42.0677,40.4803,34.2728,36.1917,33.2933,38.7082,33.7568,
+process=2 mode=packed-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.16941 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=31.3209 samples_ms=31.0704,31.5714,29.6203,28.2021,34.2348,30.9073,28.9288,36.7533,28.4547,33.3287,36.5841,32.4002,
+engine_serial median_ms=104.892 samples_ms=106.575,102.252,107.859,102.747,105.726,101.815,99.1756,101.606,108.892,106.328,104.057,106.184,
+llama_batched median_ms=28.7459 samples_ms=28.2395,32.1101,29.5425,29.2522,27.1821,26.7276,26.682,76.8975,28.1381,27.9204,33.6313,33.8251,
+process=2 mode=default-no-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000151 kv=F32 rounds=12 warmup=2 checksum=-20249.4
+engine_batched median_ms=41.0329 samples_ms=35.9577,33.2418,46.7361,40.2161,41.8498,50.1111,47.3293,31.8566,43.6377,58.2546,37.4525,36.6625,
+engine_serial median_ms=120.803 samples_ms=116.238,117.699,120.478,121.363,115.847,120.795,128.225,117.448,140.969,132.661,140.053,120.811,
+llama_batched median_ms=34.3423 samples_ms=28.1689,29.4761,33.615,37.5635,30.9089,35.088,35.0695,29.4334,42.395,42.2657,38.345,27.8813,
+process=2 mode=packed-flash
+streams=4 ticks=32 tokens=128 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--flash activation=FP32 reference_weights=original-quantized packed_head_bytes=6528000 pack_setup_ms=5.63694 kv=F32 rounds=12 warmup=2 checksum=-20252.1
+engine_batched median_ms=29.9724 samples_ms=29.926,27.2087,29.8721,30.0188,41.7982,48.7183,29.5824,29.8708,40.6494,30.1039,27.4026,35.5195,
+engine_serial median_ms=105.916 samples_ms=103.919,104.092,105.526,131.73,104.469,107.214,106.528,153.034,102.61,106.306,107.605,104.386,
+llama_batched median_ms=34.6911 samples_ms=27.7456,37.1721,32.098,30.6246,39.9044,119.572,59.5688,33.0198,36.3623,32.8628,31.8109,52.1172,

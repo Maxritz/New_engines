@@ -1,0 +1,1 @@
+streams=4 ticks=32 layer=0 group=32 groups=32 kept=16 max_dense_reference_abs=2.98023e-07 relative_rms=0.510207 mean_cos=0.84813 max_abs=0.462492

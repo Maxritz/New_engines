@@ -46,6 +46,8 @@ public:
     // Four FP32 inputs, Q8_0 rows [first,first+count), writing each
     // token at output+t*stride. Returns false without writing when unsupported.
     bool multiply_batch4_q8_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
+    // Q6_K equivalent; returns false without writing on unsupported CPUs/types.
+    bool multiply_batch4_q6_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
     // Optional FP32-activation packed-head batch; returns false if unsupported.
     bool multiply_batch4_q8_packed_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
     // Packed FP32 Q8 four-token projection into four nonoverlapping slices.

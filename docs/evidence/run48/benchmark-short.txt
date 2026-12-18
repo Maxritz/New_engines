@@ -1,0 +1,5 @@
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000155 kv=F32 rounds=3 warmup=1 checksum=488.302
+engine_batched median_ms=634.983 samples_ms=634.983,646.786,631.127,
+engine_serial median_ms=1548.92 samples_ms=1548.92,1558.74,1508.67,
+llama_batched median_ms=352.153 samples_ms=377.125,345.24,352.153,

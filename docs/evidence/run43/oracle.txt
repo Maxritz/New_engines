@@ -1,0 +1,1 @@
+steps=20 logit_values=4160000 max_abs=1.43051e-05 failures=0 threads=2 packed_head=1 atol=0.0005 rtol=0.0002 reference=F32 flash=off kv=F32

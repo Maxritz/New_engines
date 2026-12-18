@@ -1,0 +1,24 @@
+version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000167 kv=F32 rounds=2 warmup=1 checksum=366.226
+engine_batched median_ms=547.333 samples_ms=543.398,551.267,
+engine_serial median_ms=1508.84 samples_ms=1519.61,1498.08,
+llama_batched median_ms=326.51 samples_ms=327.297,325.722,
+version=final
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000165 kv=F32 rounds=2 warmup=1 checksum=366.226
+engine_batched median_ms=424.171 samples_ms=402.979,445.363,
+engine_serial median_ms=1535.89 samples_ms=1585.5,1486.29,
+llama_batched median_ms=400.5 samples_ms=472.577,328.423,
+version=final
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000159 kv=F32 rounds=2 warmup=1 checksum=366.226
+engine_batched median_ms=442.965 samples_ms=432.537,453.392,
+engine_serial median_ms=1554.99 samples_ms=1552.6,1557.37,
+llama_batched median_ms=364.121 samples_ms=336.139,392.104,
+version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000132 kv=F32 rounds=2 warmup=1 checksum=366.226
+engine_batched median_ms=592.859 samples_ms=569.636,616.083,
+engine_serial median_ms=1609.05 samples_ms=1608.52,1609.58,
+llama_batched median_ms=392.169 samples_ms=422.359,361.98,

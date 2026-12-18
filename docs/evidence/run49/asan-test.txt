@@ -1,0 +1,7 @@
+Test project /home/user/New_engines/build/asan
+    Start 7: tensor_test
+1/1 Test #7: tensor_test ......................   Passed    0.17 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.17 sec

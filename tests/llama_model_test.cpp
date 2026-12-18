@@ -1,5 +1,7 @@
 #include "engine/llama_model.h"
 #include "engine/microbatch.h"
+#include "engine/speculative.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -18,7 +20,7 @@ static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);pu
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
 struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2) {
+static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false) {
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
@@ -28,17 +30,20 @@ static void make_model(const std::string& path,std::uint32_t context=8,bool moe=
     add("token_embd.weight",{4,8}); add("output_norm.weight",{4},true);
     for(int i=0;i<2;++i) { auto p="blk."+std::to_string(i)+".";
         add(p+"attn_norm.weight",{4},true); add(p+"ffn_norm.weight",{4},true);
-        add(p+"attn_q.weight",{4,4}); add(p+"attn_k.weight",{4,2}); add(p+"attn_v.weight",{4,2});
-        add(p+"attn_output.weight",{4,4});
+        add(p+"attn_q.weight",{4,qwen?8u:4u}); add(p+"attn_k.weight",{4,qwen?4u:2u}); add(p+"attn_v.weight",{4,qwen?4u:2u});
+        add(p+"attn_output.weight",{qwen?8u:4u,4});
+        if(qwen){add(p+"attn_q_norm.weight",{4},true);add(p+"attn_k_norm.weight",{4},true);}
         if(moe){add(p+"ffn_gate_inp.weight",{4,experts});add(p+"ffn_gate_exps.weight",{4,8,experts});add(p+"ffn_up_exps.weight",{4,8,experts});add(p+"ffn_down_exps.weight",{8,4,experts});}
         else {add(p+"ffn_gate.weight",{4,8}); add(p+"ffn_up.weight",{4,8}); add(p+"ffn_down.weight",{8,4});}
     }
-    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,moe?12:10,8);
-    str(b,"general.architecture");put(b,8,4);str(b,"llama");
-    u32meta(b,"llama.embedding_length",4);u32meta(b,"llama.feed_forward_length",8);u32meta(b,"llama.attention.head_count",2);
-    u32meta(b,"llama.attention.head_count_kv",1);u32meta(b,"llama.block_count",2);u32meta(b,"llama.context_length",context);
-    u32meta(b,"llama.rope.dimension_count",2);f32meta(b,"llama.attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,"llama.rope.freq_base",10000.f);
-    if(moe){u32meta(b,"llama.expert_count",experts);u32meta(b,"llama.expert_used_count",used);}
+    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,qwen?15:moe?12:10,8);
+    const std::string arch=qwen?"qwen3moe":"llama", a=arch+".";
+    str(b,"general.architecture");put(b,8,4);str(b,arch);
+    u32meta(b,a+"embedding_length",4);u32meta(b,a+"feed_forward_length",8);u32meta(b,a+"attention.head_count",2);
+    u32meta(b,a+"attention.head_count_kv",1);u32meta(b,a+"block_count",2);u32meta(b,a+"context_length",context);
+    u32meta(b,a+"rope.dimension_count",qwen?4:2);f32meta(b,a+"attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,a+"rope.freq_base",10000.f);
+    if(moe){u32meta(b,a+"expert_count",experts);u32meta(b,a+"expert_used_count",used);}
+    if(qwen){u32meta(b,a+"attention.key_length",4);u32meta(b,a+"attention.value_length",4);u32meta(b,a+"expert_feed_forward_length",8);}
     std::size_t offset=0;
     for(auto& t:tensors) { t.offset=offset; str(b,t.name);put(b,t.dims.size(),4);for(auto d:t.dims)put(b,d,8);put(b,0,4);put(b,offset,8);offset=(offset+t.values.size()+31)/32*32; }
     while(b.size()%32)b.push_back(0);auto start=b.size();
@@ -63,6 +68,23 @@ static void continuous_test(const std::string& path) {
     compare({{0,1},{1,2},{2,3},{3,4},{4,5},{5,6},{6,7},{7,1},{8,2}});
     compare({{8,3},{2,1},{1,7},{0,6}});
     compare({{9,4},{0,5},{3,2},{8,6},{5,1},{2,7},{1,3},{7,6}});
+    // Roll back a suffix and replay it alongside an unaffected sequence.
+    // Recreate the reference prefix, exercising all layers and both dense/MoE fixtures.
+    auto unaffected=batch.sequence_position(1);
+    std::vector<float> pre_k,pre_v,post_k,post_v;
+    batch.copy_sequence_kv(1,0,pre_k,pre_v);
+    batch.rewind_sequence(0,1);refs[0]->reset();refs[0]->decode(1);
+    check(batch.sequence_position(0)==1 && batch.sequence_position(1)==unaffected);
+    batch.copy_sequence_kv(1,0,post_k,post_v);check(pre_k==post_k && pre_v==post_v);
+    compare({{0,6},{1,2}});
+    auto p=batch.sequence_position(0);
+    bool rewind_bad=false;try{batch.rewind_sequence(0,p+1);}catch(const std::out_of_range&){rewind_bad=true;}
+    check(rewind_bad && batch.sequence_position(0)==p);
+    rewind_bad=false;try{batch.rewind_sequence(999,0);}catch(const std::out_of_range&){rewind_bad=true;}
+    check(rewind_bad && batch.sequence_position(0)==p);
+    batch.rewind_sequence(0,p);check(batch.sequence_position(0)==p);
+    batch.rewind_sequence(0,0);refs[0]->reset();check(batch.sequence_position(0)==0);
+    compare({{0,1},{2,2}});
     auto before=batch.sequence_position(0);bool bad=false;
     try{batch.decode_sequences({{0,1},{0,2}});}catch(const std::invalid_argument&){bad=true;}check(bad && batch.sequence_position(0)==before);
     bad=false;try{batch.decode_sequences({{0,1},{1000,2}});}catch(const std::out_of_range&){bad=true;}check(bad && batch.sequence_position(0)==before);
@@ -85,6 +107,56 @@ static void continuous_test(const std::string& path) {
     check(batch.sequence_position(0)==1);batch.reset();check(batch.position()==0 && batch.sequence_position(0)==1);
     while(batch.sequence_position(9)<8)compare({{9,1}});
     bad=false;try{batch.decode_sequences({{0,1},{9,1}});}catch(const std::out_of_range&){bad=true;}check(bad && batch.sequence_position(0)==1);
+}
+static void speculative_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel m(path,8,1024*1024), ref(path,8,1024*1024);
+    for(int i=0;i<3;++i){m.create_sequence(i);ref.create_sequence(i);}
+    auto seed=m.decode_sequences({{0,1},{1,2},{2,3}});
+    auto seed_ref=ref.decode_sequences({{0,1},{1,2},{2,3}});check(seed==seed_ref);
+    auto argmax=[](const std::vector<float>& x){return std::int32_t(std::max_element(x.begin(),x.end())-x.begin());};
+    // Generate an oracle continuation, then make one rejection, one complete
+    // acceptance, and one empty proposal with identical prefix semantics.
+    std::vector<std::int32_t> candidates;auto cur=seed_ref[0];
+    for(int j=0;j<3;++j){auto tok=argmax(cur);candidates.push_back(tok);cur=ref.decode_sequences({{0,tok}})[0];}
+    auto mismatch=std::int32_t((argmax(seed[1])+1)%m.vocab_size());
+    std::vector<GreedyDraft> drafts={{0,candidates,seed[0]},{1,{mismatch},seed[1]},{2,{},seed[2]}};
+    auto result=verify_greedy_drafts(m,drafts);
+    check(result.size()==3 && result[0].accepted==3 && result[0].next_logits==cur && result[0].next_token==argmax(cur));
+    check(result[1].accepted==0 && result[1].next_logits==seed[1] && result[1].next_token==argmax(seed[1]));
+    check(result[2].accepted==0 && result[2].next_logits==seed[2]);
+    check(m.sequence_position(0)==4 && m.sequence_position(1)==1 && m.sequence_position(2)==1);
+    for(std::size_t layer=0;layer<2;++layer){std::vector<float> ak,av,bk,bv;m.copy_sequence_kv(0,layer,ak,av);ref.copy_sequence_kv(0,layer,bk,bv);check(ak==bk && av==bv);}
+    bool bad=false;try{verify_greedy_drafts(m,{{1,{},seed[1]},{1,{},seed[1]}});}catch(const std::invalid_argument&){bad=true;}check(bad && m.sequence_position(1)==1);
+    bad=false;try{verify_greedy_drafts(m,{{1,{-1},seed[1]}});}catch(const std::out_of_range&){bad=true;}check(bad && m.sequence_position(1)==1);
+    auto nan=seed[1];nan[0]=std::numeric_limits<float>::quiet_NaN();
+    bad=false;try{verify_greedy_drafts(m,{{1,{},nan}});}catch(const std::invalid_argument&){bad=true;}check(bad);
+    auto equal=std::vector<float>(m.vocab_size(),0);auto tied=verify_greedy_drafts(m,{{1,{},equal}});check(tied[0].next_token==0);
+    // Both sequences accept on the first batch; the second stops on a later
+    // mismatch while the first continues, exercising changing batch sizes.
+    auto a1=argmax(seed[1]),a2=argmax(seed[2]);
+    auto expected1=ref.decode_sequences({{1,a1},{2,a2}});
+    auto wrong2=std::int32_t((argmax(expected1[1])+1)%m.vocab_size());
+    auto b1=argmax(expected1[0]);
+    auto expected2=ref.decode_sequences({{1,b1}})[0];
+    auto mixed=verify_greedy_drafts(m,{{1,{a1,b1},seed[1]},{2,{a2,wrong2},seed[2]}});
+    check(mixed[0].accepted==2 && mixed[1].accepted==1);
+    for(std::size_t k=0;k<expected2.size();++k)check(std::abs(mixed[0].next_logits[k]-expected2[k])<1e-5f);
+    for(std::size_t k=0;k<expected1[1].size();++k)check(std::abs(mixed[1].next_logits[k]-expected1[1][k])<1e-5f);
+    check(m.sequence_position(1)==3 && m.sequence_position(2)==2);
+    // Force a failure on the second committed decode. All earlier accepted KV
+    // must roll back, including across the different candidate sequences.
+    struct Failure {int calls=0;} failure;
+    auto observer=[](void* p,const char* name,std::size_t,const float*,std::size_t){if(std::string(name)=="result_output" && ++static_cast<Failure*>(p)->calls==2)throw std::runtime_error("injected failure");};
+    auto first=argmax(cur);auto following=ref.decode_sequences({{0,first}})[0];auto second=argmax(following);
+    m.set_tensor_observer(observer,&failure);
+    auto start=m.sequence_position(0);std::vector<float> ak,av,bk,bv;m.copy_sequence_kv(0,0,ak,av);
+    bad=false;try{verify_greedy_drafts(m,{{0,{first,second},cur}});}catch(const std::runtime_error&){bad=true;}
+    m.set_tensor_observer(nullptr);
+    check(bad && failure.calls==2 && m.sequence_position(0)==start);
+    m.copy_sequence_kv(0,0,bk,bv);check(ak==bk && av==bv);
+    // Empty and invalid input must never advance a sequence.
+    bad=false;try{verify_greedy_drafts(m,{});}catch(const std::invalid_argument&){bad=true;}check(bad);
 }
 static void parallel_trace_test(const std::string& path) {
     using namespace engine::cpu;
@@ -195,6 +267,25 @@ int main() {
         bad=false;try{engine::cpu::LlamaModel limited(path,4,1);}catch(const std::runtime_error&){bad=true;}check(bad);
         bad=false;try{engine::cpu::LlamaModel longctx(path,9,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         continuous_test(path);
+        speculative_test(path);
+        // Qwen3 MoE: query width differs from embedding width, per-head Q/K
+        // norms and NeoX rotary layout. Exercise sequence lifecycle and prefill.
+        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);
+        engine::cpu::LlamaModel qm(path,8,1024*1024);
+        auto qp=qm.prefill({1,2,3});std::vector<float> qk,qv;qm.copy_kv_cache(0,qk,qv);
+        qm.reset();qm.decode(1);qm.decode(2);auto qs=qm.decode(3);
+        for(std::size_t i=0;i<qp.size();++i)check(std::abs(qp[i]-qs[i])<1e-5f);
+        std::vector<float> qsk,qsv;qm.copy_kv_cache(0,qsk,qsv);check(qk.size()==12 && qk.size()==qsk.size());
+        for(std::size_t i=0;i<qk.size();++i)check(std::abs(qk[i]-qsk[i])<1e-5f && std::abs(qv[i]-qsv[i])<1e-5f);
+        qm.reset();qm.set_prefill_attention(engine::cpu::PrefillAttention::TiledOnline);auto qt=qm.prefill({1,2,3});
+        for(std::size_t i=0;i<qp.size();++i)check(std::abs(qp[i]-qt[i])<1e-5f);
+        qm.reset();qm.decode(1);auto qprefix=qm.prefill({2,3});
+        for(std::size_t i=0;i<qp.size();++i)check(std::abs(qp[i]-qprefix[i])<1e-5f);
+        // Unknown architecture-specific metadata must not be silently ignored.
+        {std::ifstream in(path,std::ios::binary);Bytes bytes((std::istreambuf_iterator<char>(in)),{});
+         const std::string key="qwen3moe.rope.freq_base";auto it=std::search(bytes.begin(),bytes.end(),key.begin(),key.end());check(it!=bytes.end());
+         *(it+key.size()-1)='x';std::ofstream out(path,std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());check(bool(out));}
+        bool rejected_qwen=false;try{engine::cpu::LlamaModel bad_model(path,8,1024*1024);}catch(const std::runtime_error&){rejected_qwen=true;}check(rejected_qwen);
         // Synthetic long-context boundary test; this is not a trained 4096
         // model or an external llama.cpp quality/performance comparison.
         make_model(path,4128);engine::cpu::LlamaModel long_model(path,4128,1024*1024);
@@ -216,6 +307,14 @@ int main() {
         mm.reset();state.should_throw=true;state.throw_stage="ffn_moe_out";mm.set_tensor_observer(observer,&state);observer_failed=false;try{mm.prefill({1,2});}catch(const std::runtime_error&){observer_failed=true;}check(observer_failed && mm.position()==0);mm.copy_kv_cache(0,sk,sv);check(sk.empty() && sv.empty());
         make_model(path,8,true,1);continuous_test(path);
         make_model(path,8,true,2,3);continuous_test(path);
+        // Parallel routed experts: compare against single-thread instances over
+        // mixed batches, KV, rewinds, error rollback, and both architectures.
+        make_model(path,8,true,4,8);continuous_test(path);
+        make_model(path,8,true,4,8,true);continuous_test(path);
+        {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);parallel.set_threads(3);
+         for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
+             serial.reset();parallel.reset();auto a=serial.prefill(ids),b=parallel.prefill(ids);check(a==b);
+         }}
         make_model(path,8,true,0);bad=false;try{engine::cpu::LlamaModel unsupported(path,8,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}

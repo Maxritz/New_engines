@@ -1,0 +1,1 @@
+streamed F32 generator output byte-identical

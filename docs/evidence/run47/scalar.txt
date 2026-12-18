@@ -1,0 +1,7 @@
+Test project /home/user/New_engines/build/scalar
+    Start 9: llama_model_test
+1/1 Test #9: llama_model_test .................   Passed    1.35 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   1.35 sec
