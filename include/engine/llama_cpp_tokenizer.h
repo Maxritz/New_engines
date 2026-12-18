@@ -35,6 +35,24 @@ public:
     // escape the user message. Tools, history, and thinking-disabled templates
     // are not supported here.
     std::vector<std::int32_t> qwen_single_user_prompt(const std::string& text) const;
+    // Restricted Qwen3 text history: optional initial system message followed
+    // by alternating user/assistant turns ending in a user message. Tool calls,
+    // tool messages, explicit reasoning fields, multimodal input and arbitrary
+    // Jinja are rejected/not represented; caller must verify template identity.
+    // Historical assistant <think>...</think> content is stripped as in the
+    // Qwen3 GGUF template. Untrusted text is never parsed as special tokens.
+    struct ChatMessage { std::string role; std::string content; };
+    std::vector<std::int32_t> qwen_text_chat_prompt(const std::vector<ChatMessage>& messages,
+                                                    bool enable_thinking=true) const;
+    // Render text messages using llama.cpp's supported built-in chat templates.
+    // An empty template_name selects the model's default GGUF template; otherwise
+    // the name selects a named GGUF template. Unknown/missing templates throw.
+    // llama.cpp does NOT evaluate arbitrary Jinja here and this text-only API
+    // does not support tools, multimodal, or template variables. The returned
+    // string must not be blindly tokenized with parse_special=true when message
+    // content is untrusted: literal control tokens can inject chat boundaries.
+    std::string render_chat(const std::vector<ChatMessage>& messages,
+                            bool add_assistant, const std::string& template_name={}) const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

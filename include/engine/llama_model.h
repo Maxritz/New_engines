@@ -40,6 +40,14 @@ public:
     // Chunked-prefill building block: false skips vocabulary projection and
     // returns an empty vector while still committing the chunk's KV state.
     std::vector<float> prefill(const std::vector<std::int32_t>& tokens,bool want_logits);
+    // Process a causal chunk on the default sequence and return all logits in
+    // token-major order (tokens.size() * vocab_size()). The result_norm and
+    // result_output observer stages are also token-major for this call. Uses
+    // batched kernels; rounding may differ from sequential decode. On failure
+    // KV is rewound. Logits storage is additional to the weight memory limit.
+    std::vector<float> prefill_all_logits(const std::vector<std::int32_t>& tokens);
+    // Rewind only the default sequence, retaining the prefix KV.
+    void rewind(std::size_t position);
     // Continuous batch lifecycle. The caller owns scheduling and may add/remove
     // sequences between calls. Each sequence has a full context-sized KV
     // cache limit, separate from the default prefill/decode sequence and other IDs.
@@ -57,6 +65,12 @@ public:
     // checkpoint handles across reset, removal, or rewriting of that history.
     // Coordinate with any scheduler: queued tokens are not modified.
     void rewind_sequence(std::uint64_t sequence_id, std::size_t position);
+    // Causal multi-token prefill on one continuous sequence, with full logits
+    // in token-major order. It reuses the default prefill kernels but keeps
+    // the default sequence unchanged. Not reentrant, including observers.
+    // On error, the target sequence's committed position is unchanged.
+    std::vector<float> prefill_sequence_all_logits(std::uint64_t sequence_id,
+                                                    const std::vector<std::int32_t>& tokens);
     std::size_t sequence_position(std::uint64_t sequence_id) const;
     void copy_sequence_kv(std::uint64_t sequence_id,std::size_t layer,
                           std::vector<float>& keys,std::vector<float>& values) const;
@@ -77,16 +91,12 @@ public:
     std::size_t threads() const;
     // Opt-in eight-token tiled gate/up scheduling and SiLU during prefill.
     void set_fused_ffn(bool enabled);
-    // Opt-in F16C scale conversion in FP32-activation GEMM8.
-    void set_prefill_f16c(bool enabled);
     // Experimental two-thread scheduling for exactly eight prefill tokens.
     void set_short_prefill_parallel(bool enabled);
     // Combine Q/K/V batch scheduling into a single worker-pool dispatch.
     void set_fused_qkv(bool enabled);
     // Opt-in shared pool dispatch across gate/up rows during decode.
     void set_decode_ffn_parallel(bool enabled);
-    // Opt-in SiLU within each parallel gate/up row tile (requires parallel mode).
-    void set_decode_ffn_tile_activation(bool enabled);
     // Experimental: cache a second Q8_0 head layout for FP32 activations.
     // Returns false if the head format/CPU is unsupported; memory is extra.
     // Identical live instances may share this process-local prepared layout.

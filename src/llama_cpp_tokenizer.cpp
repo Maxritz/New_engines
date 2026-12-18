@@ -45,13 +45,46 @@ bool LlamaCppTokenizer::is_end_of_generation(std::int32_t token) const {
     if(token<0 || static_cast<std::size_t>(token)>=vocab_size())throw std::out_of_range("invalid token id");
     return llama_vocab_is_eog(impl_->vocab,token);
 }
+std::string LlamaCppTokenizer::render_chat(const std::vector<ChatMessage>& messages,bool add,const std::string& name) const {
+    if(messages.empty() || name.find('\0')!=std::string::npos)throw std::invalid_argument("invalid chat input");
+    std::vector<llama_chat_message> chat;chat.reserve(messages.size());
+    for(const auto& m:messages){
+        if(m.role.empty() || m.role.find('\0')!=std::string::npos || m.content.find('\0')!=std::string::npos)
+            throw std::invalid_argument("chat role/content contains NUL or empty role");
+        chat.push_back({m.role.c_str(),m.content.c_str()});
+    }
+    const char* tmpl=llama_model_chat_template(impl_->model,name.empty()?nullptr:name.c_str());
+    if(!tmpl)throw std::invalid_argument("missing model chat template");
+    int32_t n=llama_chat_apply_template(tmpl,chat.data(),chat.size(),add,nullptr,0);
+    if(n<0 || n==INT32_MAX)throw std::runtime_error("unsupported or oversized chat template");
+    std::vector<char> buf(static_cast<std::size_t>(n)+1);
+    int32_t got=llama_chat_apply_template(tmpl,chat.data(),chat.size(),add,buf.data(),static_cast<int32_t>(buf.size()));
+    if(got!=n)throw std::runtime_error("chat rendering failed");
+    return std::string(buf.data(),static_cast<std::size_t>(n));
+}
 std::vector<std::int32_t> LlamaCppTokenizer::qwen_single_user_prompt(const std::string& text) const {
+    return qwen_text_chat_prompt({{"user",text}},true);
+}
+std::vector<std::int32_t> LlamaCppTokenizer::qwen_text_chat_prompt(const std::vector<ChatMessage>& messages,bool thinking) const {
     auto start=encode("<|im_start|>",false,true),end=encode("<|im_end|>",false,true);
     if(start.size()!=1 || end.size()!=1 || start==end || encode("<|im_start|>",false,false)==start || encode("<|im_end|>",false,false)==end)
         throw std::runtime_error("incompatible ChatML vocabulary");
-    auto result=start;
+    if(messages.empty() || messages.back().role!="user")throw std::invalid_argument("chat must end in a user message");
+    std::size_t i=messages.front().role=="system"?1:0;
+    if(i==messages.size())throw std::invalid_argument("chat requires a user message");
+    for(std::size_t k=i;k<messages.size();++k)
+        if(messages[k].role!=((k-i)%2==0?"user":"assistant"))throw std::invalid_argument("unsupported chat role/order");
+    std::vector<std::int32_t> result;
     auto append=[&](const std::vector<std::int32_t>& v){result.insert(result.end(),v.begin(),v.end());};
-    append(encode("user\n"+text,false,false));append(end);append(encode("\n",false,false));append(start);append(encode("assistant\n",false,false));
+    for(const auto& msg:messages){
+        std::string content=msg.content;
+        if(msg.role=="assistant"){
+            auto close=content.rfind("</think>");
+            if(close!=std::string::npos){content.erase(0,close+8);auto first=content.find_first_not_of('\n');if(first==std::string::npos)content.clear();else content.erase(0,first);}
+        }
+        append(start);append(encode(msg.role+"\n"+content,false,false));append(end);append(encode("\n",false,false));
+    }
+    append(start);append(encode(thinking?"assistant\n":"assistant\n<think>\n\n</think>\n\n",false,false));
     return result;
 }
 }

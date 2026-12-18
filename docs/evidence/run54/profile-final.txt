@@ -1,0 +1,14 @@
+......................................................................
+run=1 engine=llama traced=1 outer_ms=297.582 api_ms=297.573 graph_compute_ms=295.521
+run=1 engine=ours traced=1 outer_ms=963.913 api_ms=963.907 embed_ms=0.055732 query_ms=163.561 key_ms=82.6105 value_ms=52.6665 attention_kv_ms=4.59729 attn_out_ms=162.589 gate_ms=0 up_ms=0 down_ms=0 head_ms=85.7635 rope_ms=0 moe_ffn_ms=407.717 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.884151 pool_wait_nested_ms=63.5348 moe_routing_nested_ms=2.85754 moe_expert_critical_nested_ms=381.858 moe_expert_worker_sum_nested_ms=724.955 scopes_sum_ms=960.444
+run=2 engine=ours traced=0 outer_ms=951.925 api_ms=951.92
+run=2 engine=llama traced=0 outer_ms=323.54 api_ms=323.532
+run=3 engine=llama traced=1 outer_ms=334.026 api_ms=334.018 graph_compute_ms=330.454
+run=3 engine=ours traced=1 outer_ms=911.005 api_ms=911 embed_ms=0.054268 query_ms=156.684 key_ms=81.1197 value_ms=49.8126 attention_kv_ms=4.23889 attn_out_ms=152.388 gate_ms=0 up_ms=0 down_ms=0 head_ms=78.4485 rope_ms=0 moe_ffn_ms=384.416 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.863196 pool_wait_nested_ms=63.3837 moe_routing_nested_ms=2.50309 moe_expert_critical_nested_ms=360.956 moe_expert_worker_sum_nested_ms=689.533 scopes_sum_ms=908.026
+run=4 engine=ours traced=0 outer_ms=949.034 api_ms=949.03
+run=4 engine=llama traced=0 outer_ms=307.75 api_ms=307.744
+run=5 engine=llama traced=1 outer_ms=340.39 api_ms=340.383 graph_compute_ms=337.287
+run=5 engine=ours traced=1 outer_ms=904.998 api_ms=904.993 embed_ms=0.054203 query_ms=158.165 key_ms=79.1831 value_ms=49.4126 attention_kv_ms=4.21593 attn_out_ms=149.137 gate_ms=0 up_ms=0 down_ms=0 head_ms=78.0684 rope_ms=0 moe_ffn_ms=382.883 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.905683 pool_wait_nested_ms=49.9579 moe_routing_nested_ms=2.43219 moe_expert_critical_nested_ms=363.221 moe_expert_worker_sum_nested_ms=693.402 scopes_sum_ms=902.025
+run=6 engine=ours traced=0 outer_ms=990.446 api_ms=990.441
+run=6 engine=llama traced=0 outer_ms=329.319 api_ms=329.31
+checksum=696.637

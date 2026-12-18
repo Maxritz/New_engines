@@ -1,0 +1,32 @@
+VERSION=baseline
+run=2 engine=ours traced=0 outer_ms=1104.98 api_ms=1104.98
+run=2 engine=llama traced=0 outer_ms=293.247 api_ms=293.239
+run=4 engine=ours traced=0 outer_ms=1106.86 api_ms=1106.86
+run=4 engine=llama traced=0 outer_ms=319.655 api_ms=319.649
+run=6 engine=ours traced=0 outer_ms=1139.71 api_ms=1139.71
+run=6 engine=llama traced=0 outer_ms=323.204 api_ms=323.196
+checksum=696.637
+VERSION=candidate
+run=2 engine=ours traced=0 outer_ms=1024.64 api_ms=1024.63
+run=2 engine=llama traced=0 outer_ms=305.005 api_ms=304.997
+run=4 engine=ours traced=0 outer_ms=1006.29 api_ms=1006.29
+run=4 engine=llama traced=0 outer_ms=311.367 api_ms=311.359
+run=6 engine=ours traced=0 outer_ms=1043.24 api_ms=1043.23
+run=6 engine=llama traced=0 outer_ms=306.814 api_ms=306.807
+checksum=696.637
+VERSION=candidate
+run=2 engine=ours traced=0 outer_ms=972.208 api_ms=972.203
+run=2 engine=llama traced=0 outer_ms=297.528 api_ms=297.521
+run=4 engine=ours traced=0 outer_ms=996.588 api_ms=996.584
+run=4 engine=llama traced=0 outer_ms=302.223 api_ms=302.217
+run=6 engine=ours traced=0 outer_ms=983.235 api_ms=983.231
+run=6 engine=llama traced=0 outer_ms=426.204 api_ms=426.196
+checksum=696.637
+VERSION=baseline
+run=2 engine=ours traced=0 outer_ms=1229.06 api_ms=1229.05
+run=2 engine=llama traced=0 outer_ms=346.612 api_ms=346.604
+run=4 engine=ours traced=0 outer_ms=1148.73 api_ms=1148.72
+run=4 engine=llama traced=0 outer_ms=297.226 api_ms=297.217
+run=6 engine=ours traced=0 outer_ms=1154.83 api_ms=1154.82
+run=6 engine=llama traced=0 outer_ms=294.249 api_ms=294.241
+checksum=696.637

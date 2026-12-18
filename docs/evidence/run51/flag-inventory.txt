@@ -1,0 +1,101 @@
+Model-level controls:
+74:    void set_trace(Trace* trace);
+75:    void set_tensor_observer(TensorObserver observer, void* user = nullptr);
+78:    void set_observe_all_prefill_tokens(bool enabled);
+82:    void set_threads(std::size_t threads);
+85:    void set_fused_ffn(bool enabled);
+87:    void set_prefill_f16c(bool enabled);
+89:    void set_short_prefill_parallel(bool enabled);
+91:    void set_fused_qkv(bool enabled);
+93:    void set_decode_ffn_parallel(bool enabled);
+95:    void set_decode_ffn_tile_activation(bool enabled);
+99:    bool set_packed_q8_head(bool enabled);
+101:    std::size_t packed_q8_head_bytes() const;
+103:    void set_q4k_scale_cache(bool enabled);
+105:    bool set_integer_q5_attention(bool enabled);
+106:    std::size_t integer_q5_attention_bytes() const;
+108:    bool set_integer_iq4_qkv(bool enabled);
+109:    std::size_t integer_iq4_qkv_bytes() const;
+111:    bool set_integer_iq4_ffn(bool enabled);
+112:    std::size_t integer_iq4_ffn_bytes() const;
+114:    bool set_integer_q8_head(bool enabled);
+115:    std::size_t integer_q8_head_bytes() const;
+117:    void set_packed_head_four(bool enabled);
+120:    void set_q8_activations(bool enabled);
+121:    ActivationPolicy activation_policy() const;
+124:    void set_ggml_q8_activations(bool enabled);
+126:    void set_ggml_q8_head(bool enabled);
+128:    void set_prefill_attention(PrefillAttention mode);
+
+Build cache feature/fixture controls:
+11:option(ENGINE_BATCH_AUDIT "Enable per-thread projection dispatch audit (diagnostics only)" OFF)
+15:option(ENGINE_FORCE_SCALAR "Disable engine SIMD and compiler vectorization for correctness gates" OFF)
+161:set(GGML_REF_LIBDIR "" CACHE PATH "Directory containing reference libggml-cpu and libggml-base")
+176:set(LLAMA_REF_SOURCE "" CACHE PATH "Path to pinned llama.cpp source")
+301:set(ENGINE_REFERENCE_MODEL "" CACHE FILEPATH "Engine model for scalar/reference gate")
+302:set(ENGINE_F32_ORACLE_MODEL "" CACHE FILEPATH "Matching fully dequantized F32 GGUF for scalar gate")
+
+CLI argument/control inventory:
+bench/continuous_llama_bench.cpp:16:"--flash"
+bench/continuous_llama_bench.cpp:16:"--no-flash"
+bench/continuous_llama_bench.cpp:19:"--ggml-q8"
+bench/continuous_llama_bench.cpp:19:"--packed-head"
+bench/continuous_llama_bench.cpp:19:"--reference-f32"
+bench/continuous_llama_bench.cpp:19:"--rounds"
+bench/continuous_llama_bench.cpp:19:"--ticks"
+bench/continuous_llama_bench.cpp:19:"--warmup"
+bench/continuous_llama_bench.cpp:30:"--flash"
+bench/continuous_trace.cpp:11:"--packed-head"
+bench/head_bench.cpp:11:"--compare-f32"
+bench/llama_compare.cpp:16:"--flash"
+bench/llama_compare.cpp:16:"--no-flash"
+bench/llama_compare.cpp:16:"--strict-context"
+bench/llama_compare.cpp:16:"--tiled"
+bench/llama_compare.cpp:17:"--context"
+bench/llama_compare.cpp:17:"--decode"
+bench/llama_compare.cpp:17:"--decode-ffn-parallel"
+bench/llama_compare.cpp:17:"--decode-ffn-tile"
+bench/llama_compare.cpp:17:"--fused"
+bench/llama_compare.cpp:17:"--fused-qkv"
+bench/llama_compare.cpp:17:"--ggml-q8"
+bench/llama_compare.cpp:17:"--head-four"
+bench/llama_compare.cpp:17:"--integer-head"
+bench/llama_compare.cpp:17:"--integer-iq4-ffn"
+bench/llama_compare.cpp:17:"--integer-iq4-qkv"
+bench/llama_compare.cpp:17:"--integer-q5-attention"
+bench/llama_compare.cpp:17:"--max-weight-mib"
+bench/llama_compare.cpp:17:"--packed-head"
+bench/llama_compare.cpp:17:"--prefill"
+bench/llama_compare.cpp:17:"--prefill-f16c"
+bench/llama_compare.cpp:17:"--q4k-scale-cache"
+bench/llama_compare.cpp:17:"--q8-activations"
+bench/llama_compare.cpp:17:"--rounds"
+bench/llama_compare.cpp:17:"--threads"
+bench/llama_cpu_node_profile.cpp:17:"--flash"
+bench/llama_cpu_node_profile.cpp:17:"--no-flash"
+bench/llama_cpu_node_profile.cpp:20:"--flash"
+bench/llama_graph_trace.cpp:22:"--flash"
+bench/llama_graph_trace.cpp:22:"--no-flash"
+bench/llama_graph_trace.cpp:24:"--flash"
+bench/sherlock_trace.cpp:23:"--decode-ffn-parallel"
+bench/sherlock_trace.cpp:23:"--decode-ffn-tile"
+bench/sherlock_trace.cpp:23:"--fused"
+bench/sherlock_trace.cpp:23:"--fused-qkv"
+bench/sherlock_trace.cpp:23:"--ggml-q8"
+bench/sherlock_trace.cpp:23:"--head-four"
+bench/sherlock_trace.cpp:23:"--integer-head"
+bench/sherlock_trace.cpp:23:"--integer-iq4-ffn"
+bench/sherlock_trace.cpp:23:"--integer-iq4-qkv"
+bench/sherlock_trace.cpp:23:"--packed-head"
+bench/sherlock_trace.cpp:23:"--q4k-scale-cache"
+bench/sherlock_trace.cpp:23:"--q8-activations"
+bench/sherlock_trace.cpp:23:"--threads"
+bench/sherlock_trace.cpp:23:"--tiled"
+tests/continuous_llama_compare.cpp:15:"--packed-head"
+tests/continuous_llama_compare.cpp:15:"--threads"
+tests/ggml_flash_quality.cpp:17:"--flash"
+tests/ggml_flash_quality.cpp:17:"--no-flash"
+tests/ggml_flash_quality.cpp:20:"--flash"
+tests/llama_logits_compare.cpp:9:"--no-flash"
+tests/scalar_intermediate_llama_compare.cpp:29:"--fused"
+tests/scalar_intermediate_llama_compare.cpp:29:"--optimized"

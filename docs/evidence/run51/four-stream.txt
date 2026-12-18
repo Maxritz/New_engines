@@ -1,0 +1,12 @@
+version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.00012 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=1241.61 samples_ms=1209.98,1241.61,1278.01,
+engine_serial median_ms=6926.69 samples_ms=6873.83,6926.69,7363.91,
+llama_batched median_ms=403.173 samples_ms=406.683,381.629,403.173,
+version=current
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000127 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=1206.69 samples_ms=1206.69,1249.14,1165.62,
+engine_serial median_ms=6779.06 samples_ms=6813.78,6559.27,6779.06,
+llama_batched median_ms=350.714 samples_ms=348.31,421.962,350.714,

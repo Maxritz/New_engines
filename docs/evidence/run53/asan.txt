@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/run53-asan
+    Start  9: llama_model_test
+1/2 Test  #9: llama_model_test .................   Passed    7.26 sec
+    Start 10: speculative_sampling_test
+2/2 Test #10: speculative_sampling_test ........   Passed    0.29 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   7.55 sec

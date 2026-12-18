@@ -1,0 +1,14 @@
+...........................................................................
+run=1 engine=llama traced=1 outer_ms=536.359 api_ms=536.35 graph_compute_ms=534.16
+run=1 engine=ours traced=1 outer_ms=1062.18 api_ms=1062.17 embed_ms=0.064102 query_ms=182.707 key_ms=93.2789 value_ms=62.7751 attention_kv_ms=4.99655 attn_out_ms=182.794 gate_ms=0 up_ms=0 down_ms=0 head_ms=84.5374 rope_ms=0 moe_ffn_ms=446.341 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.932343 pool_wait_nested_ms=111.862 moe_routing_nested_ms=2.80347 moe_expert_critical_nested_ms=413.616 moe_expert_worker_sum_nested_ms=772.424 scopes_sum_ms=1058.43
+run=2 engine=ours traced=0 outer_ms=967.505 api_ms=967.5
+run=2 engine=llama traced=0 outer_ms=554.384 api_ms=554.377
+run=3 engine=llama traced=1 outer_ms=591.656 api_ms=591.647 graph_compute_ms=589.307
+run=3 engine=ours traced=1 outer_ms=991.484 api_ms=991.479 embed_ms=0.058584 query_ms=171.057 key_ms=86.127 value_ms=52.5262 attention_kv_ms=4.59729 attn_out_ms=162.766 gate_ms=0 up_ms=0 down_ms=0 head_ms=95.2475 rope_ms=0 moe_ffn_ms=414.863 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.918297 pool_wait_nested_ms=81.817 moe_routing_nested_ms=2.63799 moe_expert_critical_nested_ms=380.694 moe_expert_worker_sum_nested_ms=724.31 scopes_sum_ms=988.161
+run=4 engine=ours traced=0 outer_ms=1021.15 api_ms=1021.15
+run=4 engine=llama traced=0 outer_ms=530.153 api_ms=530.145
+run=5 engine=llama traced=1 outer_ms=580.958 api_ms=580.95 graph_compute_ms=578.723
+run=5 engine=ours traced=1 outer_ms=1018.63 api_ms=1018.63 embed_ms=0.066388 query_ms=177.447 key_ms=90.6794 value_ms=56.753 attention_kv_ms=4.74886 attn_out_ms=171.216 gate_ms=0 up_ms=0 down_ms=0 head_ms=85.2406 rope_ms=0 moe_ffn_ms=428.404 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.910413 pool_wait_nested_ms=106.946 moe_routing_nested_ms=2.6721 moe_expert_critical_nested_ms=403.526 moe_expert_worker_sum_nested_ms=753.219 scopes_sum_ms=1015.46
+run=6 engine=ours traced=0 outer_ms=974.63 api_ms=974.625
+run=6 engine=llama traced=0 outer_ms=585.83 api_ms=585.822
+checksum=682.004

@@ -1,0 +1,1 @@
+streams=2 draft_depth=2 identical_models=1 logits=303872 max_logit_abs=0 kv_values=458752 max_kv_abs=0 grouped_draws=250000 rejected=90583 target=0.325433,0.344059,0.330508 observed=0.325104,0.344276,0.33062 PASS
