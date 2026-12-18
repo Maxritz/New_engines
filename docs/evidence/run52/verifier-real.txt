@@ -1,0 +1,1 @@
+cases=10 logit_values=1519360 max_logit_abs=1.71661e-05 max_kv_abs=9.15527e-05 failures=0

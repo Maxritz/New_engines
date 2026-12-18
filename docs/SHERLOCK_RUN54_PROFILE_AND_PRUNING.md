@@ -1,0 +1,52 @@
+# RUN-054: compute vs inference overhead, four-stream tuning, and validation
+
+## Bottom line
+
+For the measured short four-stream workload, **the external request-loop overhead is tiny; most elapsed time is inside model/graph execution**. That does not mean all internal execution time is arithmetic: traced operations include memory movement, scheduling, synchronization, allocation and OS descheduling. We cannot separate pure math from those internal costs with the available wall timers. The `perf` tool is unavailable here, so no cycle/FLOP or hardware-counter attribution is claimed. The axiom of choice does not help: this is a finite, measurable optimization problem. Finite expert assignment/bin packing and empirical profiling are relevant; an existence axiom for arbitrary families of sets is not.
+
+## Reproducible workload and profiling boundaries
+
+Qwen3-0.6B-MoE Q4_K_M GGUF (`evidence/run54/model-sha.txt`), four streams × four ticks, context 256 per stream, two threads, FP32 engine activations and F32 KV, all logits, flash off. Same token IDs, positions, output requests and context capacity; model loading and reset excluded. Host is a noisy shared 2-vCPU Intel Xeon KVM, not target Zen 3. Reference is pinned llama.cpp `b8d32bd4fb5af838843a6616776b9a44dc3ac0b3`, built `GGML_NATIVE=OFF` with CPU only. The usual quantized llama.cpp reference uses different activation arithmetic. The separate F32-weight reference uses independently dequantized weights and F32 execution but incurs very different 2.3 GB weight traffic versus the engine's 416 MB quantized weights.
+
+`bench/continuous_profile.cpp` measures (1) an outer per-workload wall interval including preparation of the four per-tick request arrays, (2) the model API calls including retrieval of all reference logit pointers, and (3) engine operation scopes or llama.cpp `ggml_graph_compute` CPU wall time. For the reference, `tools/instrument_ggml_cpu.py` patches a **disposable pinned reference checkout** and exports reset/read functions; the counter is off for the untraced rounds. This excludes graph planning, allocation, input setup and result retrieval but includes all ggml graph operations, CPU backend work and synchronization. The CPU backend in this reference is synchronous. Each process has one warmup followed by six alternating engine/reference rounds, of which odd rounds are traced and even are not. Tracing modifies execution and is not free; untraced samples are the comparison, while individual traced rounds explain where time goes. No network, tokenization, generation sampling, prompt rendering, load, cache reset, request admission or serving costs are included. Full rows in `evidence/run54/profile-final.txt` and `profile-f32-reference.txt`.
+
+Quantized reference, untraced round medians (three samples): engine outer **951.925 ms**, API **951.920 ms**; llama.cpp outer **323.540 ms**, API **323.532 ms**. For the middle traced pair (round 3), engine API **911.000 ms**, non-overlapping selected operation scopes **908.026 ms**, unscoped remainder **2.974 ms**; llama API **334.018 ms**, ggml graph compute **330.454 ms**, difference **3.564 ms**. These are not exact overhead numbers: engine MoE scope includes routing/dispatch/copies and waits, other untraced operations are in the remainder, and reference graph operations themselves include scheduling/worker barriers. `PoolWait` is nested inside operations and includes waiting for useful worker computation; **do not add it to the scopes or call it overhead**. MoE route and expert counters are also nested. The worker-sum counter double-counts overlapping wall intervals; the critical counter sums, per layer, the maximum worker's total matrix-call intervals, not a measurement of CPU cycles or true critical-path math.
+
+In that engine traced round: MoE scope **384.416 ms**, Q/K/V projections **287.616 ms** combined, attention output projection **152.388 ms**, vocabulary head **78.449 ms**, attention and KV **4.239 ms**, norms **0.863 ms**. Within MoE, routing scope **2.503 ms**, expert matrix critical proxy **360.956 ms** and worker-sum **689.533 ms**. These overlap MoE and cannot be summed with it. The measurements strongly suggest the main tuning opportunity is kernels and execution/scheduling inside those scopes, not the external request-array loop. They do not prove a unique compute-vs-overhead division inside kernels.
+
+F32 llama.cpp reference with dequantized F32 weights: untraced engine median **974.630 ms**, reference **554.384 ms**; traced round 3 reference API **591.647 ms**, graph **589.307 ms**. The graph/reference weight format and bandwidth differ; neither reference makes a perfect apples-to-apples compute-only comparison.
+
+## Exact Q4_K kernel change
+
+Profiling indicated routed expert projections dominate. Q4_K one- and two-input AVX2/FMA GEMVs now select existing-equivalent F16C scale conversion on supported CPUs; non-F16C and scalar fallbacks remain. Activations and KV remain FP32, no weight, expert, token or logit pruning. Alternating baseline/candidate/candidate/baseline process medians over three untraced rounds each: baseline **1106.860, 1154.830 ms**, candidate **1024.640, 983.235 ms**; median-of-process-medians **1130.845 → 1003.938 ms** (~11.2% lower). Both candidate process medians were lower than both baseline process medians in this small trial. Reference timings and all samples are in `q4-f16c-trial.txt`; host variation and small sample count prevent a general performance guarantee. This does not reach 50 ms and the engine remains slower than llama.cpp here.
+
+An independent F32 continuous llama.cpp oracle passes **19,751,680 logits**, max abs **2.0504e-05**, 0 failures; `f32-oracle.txt`. Full release CTest **15/15**, sanitizer **4/4**, forced-scalar **3/3** (`ctest.txt`, `asan.txt`, `scalar.txt`). These numerical results cover the tested model and lifecycle, not every model or every FP16 edge case.
+
+## Stochastic verification
+
+`speculative_stream_real` uses two actual Qwen model instances with the same weights, two streams and draft depth two. It replays committed tokens on independent target sequence IDs and checks **303,872 logits** and **458,752 KV values**, maximum error 0 for the tested tokens. Because draft and target are identical, this checks real-model integration/acceptance and cache replay, not a distinct draft model or its performance. A further **250,000** rejection-sampling draws use a three-bin grouping of real target logits and a deliberately reweighted, different proposal distribution: **90,583 rejections**, target probabilities 0.325433/0.344059/0.330508 versus observed 0.325104/0.344276/0.330620. This grouped test checks the sampling decision, not the full vocabulary scheduler with a real distinct drafter. Prior synthetic tests cover forced rejection, stopped tokens, transactional rollback, RNG restoration and scheduler first-token frequencies. `speculative-real.txt`.
+
+## Chat
+
+`tools/render_chat_jinja.py` accepts a caller-provided template, JSON messages with structured content, tool definitions and variables, and uses Jinja2's sandbox to render a text prompt. Tests include actual Qwen template rendering, tool definitions and structured text/image placeholders (`jinja-test.txt`); install `Jinja2>=3.1.6,<4` to run. It does **not** execute tools, fetch or encode images/audio/video, attach media embeddings to this text-only model, implement model-specific multimodal vision encoders, parse model tool calls, or guarantee compatibility with every Jinja environment/template. JSON text rendering is not full multimodal chat. Template and output size limits are not reliable CPU/memory limits; Jinja sandbox alone is not an OS security boundary. Isolate untrusted templates with external process resource/time limits. Never tokenize rendered untrusted content with special-token parsing enabled unless template/control-token isolation is handled safely.
+
+## Pruning decisions and remaining work
+
+Removed model `set_prefill_f16c`, its benchmark CLI flag and model-level comparison binary, preserving default behavior. This is source/API breaking for opt-in callers. RUN-052 Qwen short-prefill ablations showed no reliable model win, while some Tiny runs/trials were mixed, so this deliberately trades an unproven niche optimization for a smaller model API; it is not proof that the option could never win. Low-level `BatchConversion::F16C` and its tests remain for research. This is separate from automatic Q4_K F16C GEMV dispatch above. The previous run removed `set_decode_ffn_tile_activation`.
+
+Model-level switch inventory and current decisions:
+
+| Group | Decision and limitation |
+|---|---|
+| threads | Keep: essential CPU resource control. |
+| trace, tensor observer, observe-all | Keep: correctness/profiling diagnostics, not fast paths. |
+| fused FFN/QKV, short-prefill parallel | Keep opt-in; measured workload and model-dependent gains, combinations and targets not comprehensively covered. |
+| decode FFN parallel | Keep opt-in; historical Tiny decode gains, no broad hardware proof. |
+| packed Q8 head and four-chain option | Keep opt-in; observed Tiny improvements, additional memory/setup and rounding tradeoffs. |
+| Q4K scale cache, integer Q5 attention/IQ4 QKV/IQ4 FFN/Q8 head | Keep explicitly experimental; hardware/model/packing costs and interaction studies remain incomplete. |
+| Q8 and ggml-Q8 activations/head | Keep as explicit approximation research controls, never default; quantization affects output and some measurements regress. Product removal/promotion needs a quality and deployment decision. |
+| prefill attention mode | Keep explicit strided default/tiled experiment; longer-context/hardware coverage incomplete. |
+| low-level Matrix packed rows, conversion and scale-cache controls | Keep research/diagnostic interfaces pending model/format-specific audit. |
+| `ENGINE_FORCE_SCALAR`, `ENGINE_BATCH_AUDIT`, reference/model paths | Keep correctness/diagnostic/build controls; removed dequant GEMM switch is rejected. |
+
+This enumerates the current public model controls and principal low-level/build controls, but is **not comprehensive performance proof or comprehensive pruning** of every research API/benchmark CLI, combination, precision, context length, architecture and host. Further removal without that evidence could discard useful paths; no claim that all retained switches are beneficial.

@@ -158,6 +158,67 @@ static void speculative_test(const std::string& path) {
     // Empty and invalid input must never advance a sequence.
     bad=false;try{verify_greedy_drafts(m,{});}catch(const std::invalid_argument&){bad=true;}check(bad);
 }
+static void batched_verifier_test(const std::string& path) {
+    using namespace engine::cpu;
+    auto argmax=[](const std::vector<float>& x){return std::int32_t(std::max_element(x.begin(),x.end())-x.begin());};
+    for(int mode=0;mode<2;++mode)for(int mismatch=0;mismatch<=4;++mismatch) {
+        LlamaModel m(path,8,1024*1024),oracle(path,8,1024*1024);m.set_threads(2);
+        if(mode)m.set_prefill_attention(PrefillAttention::TiledOnline);
+        auto prefix=m.decode(1);auto cur=oracle.decode(1);std::vector<std::int32_t> draft;
+        for(int i=0;i<4;++i){auto token=argmax(cur);draft.push_back(token);cur=oracle.decode(token);}
+        if(mismatch<4)draft[mismatch]=(draft[mismatch]+1)%m.vocab_size();
+        LlamaModel ref(path,8,1024*1024);auto want=ref.decode(1);
+        for(int i=0;i<mismatch;++i)want=ref.decode(draft[i]);
+        auto result=verify_greedy_draft_batched(m,draft,prefix);
+        check(result.accepted==std::size_t(mismatch) && result.next_token==argmax(want) && m.position()==1+std::size_t(mismatch));
+        for(std::size_t j=0;j<want.size();++j)check(std::abs(result.next_logits[j]-want[j])<1e-5f);
+        for(int layer=0;layer<2;++layer){std::vector<float> ak,av,bk,bv;m.copy_kv_cache(layer,ak,av);ref.copy_kv_cache(layer,bk,bv);check(ak.size()==bk.size());for(std::size_t j=0;j<ak.size();++j)check(std::abs(ak[j]-bk[j])<1e-5f && std::abs(av[j]-bv[j])<1e-5f);}
+        auto empty=verify_greedy_draft_batched(m,{},result.next_logits);check(empty.accepted==0 && empty.next_logits==result.next_logits);
+    }
+    LlamaModel m(path,8,1024*1024),ref(path,8,1024*1024);m.set_threads(2);
+    auto seed=m.decode(1);ref.decode(1);const std::vector<std::int32_t> ids{2,3,4,5};auto all=m.prefill_all_logits(ids);
+    check(all.size()==ids.size()*m.vocab_size());
+    for(std::size_t t=0;t<ids.size();++t){auto r=ref.decode(ids[t]);for(std::size_t j=0;j<r.size();++j)check(std::abs(all[t*r.size()+j]-r[j])<1e-5f);}
+    m.rewind(1);check(m.position()==1);bool bad=false;
+    try{m.rewind(2);}catch(const std::out_of_range&){bad=true;}check(bad && m.position()==1);
+    struct Failure{bool enabled=true;} fail;
+    auto observer=[](void* p,const char* name,std::size_t,const float*,std::size_t){if(static_cast<Failure*>(p)->enabled && std::string(name)=="result_output")throw std::runtime_error("injected");};
+    m.set_tensor_observer(observer,&fail);bad=false;try{verify_greedy_draft_batched(m,ids,seed);}catch(const std::runtime_error&){bad=true;}m.set_tensor_observer(nullptr);check(bad && m.position()==1);
+    bad=false;try{verify_greedy_draft_batched(m,{1,2,3,4,5,6,7,1},seed);}catch(const std::invalid_argument&){bad=true;}check(bad && m.position()==1);
+    bad=false;try{verify_greedy_draft_batched(m,{-1},seed);}catch(const std::out_of_range&){bad=true;}check(bad && m.position()==1);
+    auto nan=seed;nan[0]=std::numeric_limits<float>::quiet_NaN();bad=false;try{verify_greedy_draft_batched(m,{},nan);}catch(const std::invalid_argument&){bad=true;}check(bad);
+}
+static void sampled_and_multisequence_test(const std::string& path) {
+    using namespace engine::cpu;
+    auto argmax=[](const std::vector<float>& x){return std::int32_t(std::max_element(x.begin(),x.end())-x.begin());};
+    LlamaModel m(path,8,1024*1024),ref(path,8,1024*1024);m.set_threads(2);
+    auto default_seed=m.decode(3);auto default_pos=m.position();
+    for(int i=0;i<2;++i){m.create_sequence(i);ref.create_sequence(i);}
+    auto initial=m.decode_sequences({{0,1},{1,2}});auto prior=ref.decode_sequences({{0,1},{1,2}});
+    std::vector<std::vector<std::int32_t>> proposals(2);auto cur=prior;
+    for(int t=0;t<3;++t){std::vector<SequenceToken> batch;for(int i=0;i<2;++i){auto id=argmax(cur[i]);proposals[i].push_back(id);batch.push_back({std::uint64_t(i),id});}cur=ref.decode_sequences(batch);}
+    auto wrong=proposals[1];wrong[1]=(wrong[1]+1)%m.vocab_size();
+    auto result=verify_greedy_drafts_batched_depth(m,{{0,proposals[0],initial[0]},{1,wrong,initial[1]}});
+    check(result[0].accepted==3 && result[1].accepted==1 && m.position()==default_pos);
+    for(std::size_t i=0;i<cur[0].size();++i)check(std::abs(result[0].next_logits[i]-cur[0][i])<1e-5f);
+    check(m.sequence_position(0)==4 && m.sequence_position(1)==2);
+    // Failure after one sequence has committed must rewind every request, and
+    // leave the default sequence unaffected.
+    auto start0=m.sequence_position(0),start1=m.sequence_position(1);bool bad=false;
+    try{verify_greedy_drafts_batched_depth(m,{{0,{result[0].next_token},result[0].next_logits},{1,std::vector<std::int32_t>(7,1),result[1].next_logits}});}catch(const std::invalid_argument&){bad=true;}
+    check(bad && m.sequence_position(0)==start0 && m.sequence_position(1)==start1 && m.position()==default_pos);
+    std::vector<float> ak,av,bk,bv;m.copy_kv_cache(0,ak,av);LlamaModel direct(path,8,1024*1024);direct.decode(3);direct.copy_kv_cache(0,bk,bv);check(ak==bk && av==bv);
+    // Proposal with all mass on one token: force acceptance, rejection,
+    // empty draft bonus, and invalid proposal; never commit correction.
+    LlamaModel s(path,8,1024*1024),control(path,8,1024*1024);auto seed=s.decode(1);control.decode(1);
+    auto token=argmax(seed);std::vector<double> q(s.vocab_size(),0);q[token]=1;
+    auto accept=verify_sampled_draft_batched(s,{token},seed,{q},{0.0},0.3);check(accept.accepted==1 && s.position()==2);
+    auto expected=control.decode(token);for(std::size_t i=0;i<expected.size();++i)check(std::abs(expected[i]-accept.next_logits[i])<1e-5f);
+    s.rewind(1);auto reject=verify_sampled_draft_batched(s,{token},seed,{q},{0.999999999999},0.5);
+    check(reject.accepted==0 && reject.next_token!=token && s.position()==1 && reject.next_logits==seed);
+    auto bonus=verify_sampled_draft_batched(s,{},seed,{}, {},0.5);check(bonus.accepted==0 && s.position()==1 && bonus.next_token>=0);
+    q[token]=0;bad=false;try{verify_sampled_draft_batched(s,{token},seed,{q},{0.0},0.5);}catch(const std::invalid_argument&){bad=true;}check(bad && s.position()==1);
+}
 static void parallel_trace_test(const std::string& path) {
     using namespace engine::cpu;
     LlamaModel traced(path,8,1024*1024),plain(path,8,1024*1024);traced.set_threads(2);plain.set_threads(2);
@@ -215,6 +276,40 @@ static void scheduler_test(const std::string& path) {
     model.set_tensor_observer(fail);bad=false;try{q.flush();}catch(const std::runtime_error&){bad=true;}check(bad && q.pending()==2 && model.sequence_position(0)==1 && model.sequence_position(1)==1);
     model.set_tensor_observer(nullptr);auto done=q.flush();check(done.requests.size()==2 && q.pending()==0 && model.sequence_position(0)==2);
 }
+static void scheduled_sampling_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel target(path,8,1024*1024), draft(path,8,1024*1024), ref(path,8,1024*1024);
+    for(int i=0;i<2;++i){target.create_sequence(i);draft.create_sequence(i);ref.create_sequence(i);}
+    auto a=target.decode_sequences({{0,1},{1,2}}),b=draft.decode_sequences({{0,1},{1,2}});
+    ref.decode_sequences({{0,1},{1,2}});
+    std::vector<SpeculativeStream> streams={{0,a[0],b[0]},{1,a[1],b[1]}};std::mt19937_64 rng(17);
+    auto result=speculative_stream_step(target,draft,streams,2,{},rng);
+    for(int i=0;i<2;++i){check(result[i].accepted==2 && result[i].tokens.size()==3 && !result[i].stopped);for(auto t:result[i].tokens)ref.decode_sequences({{std::uint64_t(i),t}});check(target.sequence_position(i)==4 && draft.sequence_position(i)==4);for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;target.copy_sequence_kv(i,l,k,v);ref.copy_sequence_kv(i,l,rk,rv);check(k==rk && v==rv);}}
+    auto before=streams;auto saved=rng;bool bad=false;
+    try{speculative_stream_step(target,draft,streams,8,{},rng);}catch(const std::out_of_range&){bad=true;}
+    check(bad && target.sequence_position(0)==4 && draft.sequence_position(1)==4 && rng==saved && streams[0].target_logits==before[0].target_logits);
+    auto stopped=speculative_stream_step(target,draft,streams,1,{0,1,2,3,4,5,6,7},rng);
+    check(stopped[0].stopped && stopped[0].tokens.size()==1 && stopped[1].stopped && stopped[1].tokens.size()==1);
+    bad=false;try{speculative_stream_step(target,target,streams,1,{},rng);}catch(const std::invalid_argument&){bad=true;}check(bad);
+    // Force q to propose token 0 and p to reject it in favor of 1. This
+    // tests correction, shared batch commit and cache synchronization.
+    for(auto& x:streams){x.target_logits.assign(8,-1000);x.target_logits[1]=1000;x.draft_logits.assign(8,-1000);x.draft_logits[0]=1000;}
+    auto rejected=speculative_stream_step(target,draft,streams,2,{},rng);
+    for(int i=0;i<2;++i){check(rejected[i].accepted==0 && rejected[i].tokens==std::vector<std::int32_t>{1});check(target.sequence_position(i)==6 && draft.sequence_position(i)==6);}
+    // Repeated complete scheduler draws with distinct target/draft distributions.
+    // Initial logits are injected intentionally to give a known distribution.
+    int histogram[3]={};
+    for(int trial=0;trial<2000;++trial){
+        target.reset_sequence(0);draft.reset_sequence(0);
+        target.decode_sequences({{0,1}});draft.decode_sequences({{0,1}});
+        SpeculativeStream x{0,std::vector<float>(8,-1000),std::vector<float>(8,-1000)};
+        x.target_logits[0]=std::log(0.1f);x.target_logits[1]=std::log(0.3f);x.target_logits[2]=std::log(0.6f);
+        x.draft_logits[0]=std::log(0.6f);x.draft_logits[1]=std::log(0.3f);x.draft_logits[2]=std::log(0.1f);
+        std::vector<SpeculativeStream> one{x};auto r=speculative_stream_step(target,draft,one,1,{0,1,2},rng);
+        check(r[0].stopped && r[0].tokens.size()==1);++histogram[r[0].tokens[0]];
+    }
+    check(std::abs(histogram[0]/2000.0-0.1)<0.04 && std::abs(histogram[1]/2000.0-0.3)<0.04 && std::abs(histogram[2]/2000.0-0.6)<0.04);
+}
 int main() {
     const std::string path="llama_model_fixture.tmp";
     try {
@@ -267,10 +362,10 @@ int main() {
         bad=false;try{engine::cpu::LlamaModel limited(path,4,1);}catch(const std::runtime_error&){bad=true;}check(bad);
         bad=false;try{engine::cpu::LlamaModel longctx(path,9,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         continuous_test(path);
-        speculative_test(path);
+        speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);
         // Qwen3 MoE: query width differs from embedding width, per-head Q/K
         // norms and NeoX rotary layout. Exercise sequence lifecycle and prefill.
-        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);
+        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);
         engine::cpu::LlamaModel qm(path,8,1024*1024);
         auto qp=qm.prefill({1,2,3});std::vector<float> qk,qv;qm.copy_kv_cache(0,qk,qv);
         qm.reset();qm.decode(1);qm.decode(2);auto qs=qm.decode(3);
@@ -310,7 +405,7 @@ int main() {
         // Parallel routed experts: compare against single-thread instances over
         // mixed batches, KV, rewinds, error rollback, and both architectures.
         make_model(path,8,true,4,8);continuous_test(path);
-        make_model(path,8,true,4,8,true);continuous_test(path);
+        make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);
         {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);parallel.set_threads(3);
          for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
              serial.reset();parallel.reset();auto a=serial.prefill(ids),b=parallel.prefill(ids);check(a==b);

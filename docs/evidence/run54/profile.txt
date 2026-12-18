@@ -1,0 +1,14 @@
+......................................................................
+run=1 engine=llama traced=1 outer_ms=349.256 api_ms=349.247 graph_compute_ms=347.011
+run=1 engine=ours traced=1 outer_ms=1320.89 api_ms=1320.89 embed_ms=0.064574 query_ms=187.897 key_ms=95.9385 value_ms=59.8885 attention_kv_ms=5.24859 attn_out_ms=183.366 gate_ms=0 up_ms=0 down_ms=0 head_ms=104.716 rope_ms=0 moe_ffn_ms=679.015 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.973124 pool_wait_nested_ms=124.361 scopes_sum_ms=1317.11
+run=2 engine=ours traced=0 outer_ms=1205.71 api_ms=1205.7
+run=2 engine=llama traced=0 outer_ms=337.589 api_ms=337.58
+run=3 engine=llama traced=1 outer_ms=325.931 api_ms=325.922 graph_compute_ms=323.59
+run=3 engine=ours traced=1 outer_ms=1321.56 api_ms=1321.55 embed_ms=0.069867 query_ms=190.285 key_ms=99.9347 value_ms=59.3348 attention_kv_ms=5.22477 attn_out_ms=182.999 gate_ms=0 up_ms=0 down_ms=0 head_ms=92.4493 rope_ms=0 moe_ffn_ms=686.582 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=1.03444 pool_wait_nested_ms=122.779 scopes_sum_ms=1317.91
+run=4 engine=ours traced=0 outer_ms=1254.36 api_ms=1254.36
+run=4 engine=llama traced=0 outer_ms=323.089 api_ms=323.08
+run=5 engine=llama traced=1 outer_ms=375.649 api_ms=375.639 graph_compute_ms=373.177
+run=5 engine=ours traced=1 outer_ms=1219.82 api_ms=1219.81 embed_ms=0.056104 query_ms=177.409 key_ms=91.2202 value_ms=57.1199 attention_kv_ms=4.46078 attn_out_ms=172.945 gate_ms=0 up_ms=0 down_ms=0 head_ms=86.4016 rope_ms=0 moe_ffn_ms=626.156 pack_ms=0 qkv_ms=0 scratch_ms=0 norm_ms=0.930472 pool_wait_nested_ms=133.523 scopes_sum_ms=1216.7
+run=6 engine=ours traced=0 outer_ms=1245.4 api_ms=1245.39
+run=6 engine=llama traced=0 outer_ms=313.782 api_ms=313.774
+checksum=696.637

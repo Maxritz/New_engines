@@ -1,0 +1,10 @@
+round=1 mode=batched ms=331.144 max_abs=1.71661e-05 accepted=4
+round=1 mode=serial ms=1149.17 max_abs=0 accepted=4
+round=2 mode=serial ms=1167.59 max_abs=0 accepted=4
+round=2 mode=batched ms=327.802 max_abs=1.71661e-05 accepted=4
+round=3 mode=batched ms=344.343 max_abs=1.71661e-05 accepted=4
+round=3 mode=serial ms=1143.44 max_abs=0 accepted=4
+round=4 mode=serial ms=1146.47 max_abs=0 accepted=4
+round=4 mode=batched ms=325.206 max_abs=1.71661e-05 accepted=4
+round=5 mode=batched ms=358.398 max_abs=1.71661e-05 accepted=4
+round=5 mode=serial ms=1141.62 max_abs=0 accepted=4

@@ -9,7 +9,7 @@ int main(int argc,char** argv) {
  if(argc<2 || argc>3){std::cerr<<"usage: continuous_trace MODEL.gguf [--packed-head]\n";return 2;}
  try {
   engine::cpu::LlamaModel m(argv[1],256,512ull<<20);m.set_threads(2);for(int i=2;i<argc;++i){if(std::string(argv[i])=="--packed-head"){if(!m.set_packed_q8_head(true))throw std::runtime_error("packed head unavailable");}else throw std::invalid_argument("unknown option");}for(int i=0;i<4;++i)m.create_sequence(i);
-  const char* names[]={"embed","q","k","v","attention","attn_out","gate","up","down","head","rope","ffn_fused","pack","qkv_fused","scratch","norm","pool_wait"};
+  const char* names[]={"embed","q","k","v","attention","attn_out","gate","up","down","head","rope","ffn_fused","pack","qkv_fused","scratch","norm","pool_wait","moe_routing_nested","moe_expert_critical_nested","moe_expert_worker_sum_nested"};
   engine::cpu::Trace floor; auto begin=Clock::now();for(int i=0;i<256000;++i){engine::cpu::TraceScope scope(&floor,engine::cpu::TraceOp::Embed);}auto end=Clock::now();
   std::cout<<"floor_ns="<<std::chrono::duration<double,std::nano>(end-begin).count()/256000<<'\n';
   double checksum=0;

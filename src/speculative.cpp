@@ -10,6 +10,153 @@ namespace engine::cpu {
 static std::int32_t greedy(const std::vector<float>& logits) {
     return static_cast<std::int32_t>(std::max_element(logits.begin(),logits.end())-logits.begin());
 }
+namespace {
+void uniform_valid(double u) {if(!std::isfinite(u) || u<0 || u>=1)throw std::invalid_argument("uniform outside [0,1)");}
+double prob_total(const std::vector<double>& x) {
+    if(x.empty() || x.size()-1>std::size_t(std::numeric_limits<std::int32_t>::max()))throw std::invalid_argument("invalid probability size");
+    double sum=0;for(double v:x){if(!std::isfinite(v) || v<0)throw std::invalid_argument("invalid probability");sum+=v;}
+    if(!std::isfinite(sum) || std::abs(sum-1)>1e-9)throw std::invalid_argument("probabilities must sum to one");return sum;
+}
+std::int32_t sample_weights(const std::vector<double>& weights,double total,double u){
+    uniform_valid(u);if(!(total>0) || !std::isfinite(total))throw std::runtime_error("empty sampling distribution");
+    double threshold=u*total,cumulative=0;std::int32_t last=-1;
+    for(std::size_t i=0;i<weights.size();++i)if(weights[i]>0){last=static_cast<std::int32_t>(i);cumulative+=weights[i];if(threshold<cumulative)return last;}
+    if(last<0)throw std::runtime_error("empty sampling distribution");return last;
+}
+std::vector<double> softmax_prob(const float* logits,std::size_t n){
+    float max=-std::numeric_limits<float>::infinity();for(std::size_t i=0;i<n;++i){if(!std::isfinite(logits[i]))throw std::invalid_argument("non-finite target logits");max=std::max(max,logits[i]);}
+    std::vector<double> p(n);double sum=0;for(std::size_t i=0;i<n;++i){p[i]=std::exp(double(logits[i])-double(max));sum+=p[i];}for(auto& x:p)x/=sum;return p;
+}
+}
+SpeculativeDecision speculative_sample_decision(const std::vector<double>& p,const std::vector<double>& q,std::int32_t token,double accept_u,double replacement_u) {
+    if(p.size()!=q.size() || token<0 || std::size_t(token)>=p.size())throw std::invalid_argument("invalid proposal token or shape");
+    uniform_valid(accept_u);uniform_valid(replacement_u);const auto ps=prob_total(p),qs=prob_total(q);auto at=std::size_t(token);
+    if(q[at]==0)throw std::invalid_argument("proposal token has zero probability");
+    if(accept_u<std::min(1.0,(p[at]/ps)/(q[at]/qs)))return {true,token};
+    std::vector<double> residual(p.size());double total=0;
+    for(std::size_t i=0;i<p.size();++i){residual[i]=std::max(0.0,p[i]/ps-q[i]/qs);total+=residual[i];}
+    return {false,sample_weights(residual,total,replacement_u)};
+}
+std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,LlamaModel& draft,
+    std::vector<SpeculativeStream>& streams,std::size_t max_draft,
+    const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng) {
+    if(&target==&draft || streams.empty() || max_draft==std::numeric_limits<std::size_t>::max())
+        throw std::invalid_argument("invalid speculative scheduler arguments");
+    const auto vocab=target.vocab_size();
+    if(!vocab || vocab!=draft.vocab_size() || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()))
+        throw std::invalid_argument("incompatible vocabularies");
+    for(auto t:stop_tokens)if(t<0 || std::size_t(t)>=vocab)throw std::invalid_argument("invalid stop token");
+    std::unordered_set<std::uint64_t> ids;std::vector<std::size_t> starts;
+    for(const auto& s:streams){
+        if(!ids.insert(s.sequence_id).second)throw std::invalid_argument("duplicate stream");
+        auto a=target.sequence_position(s.sequence_id),b=draft.sequence_position(s.sequence_id);
+        if(a!=b)throw std::invalid_argument("stream lengths differ");starts.push_back(a);
+        if(s.target_logits.size()!=vocab || s.draft_logits.size()!=vocab)throw std::invalid_argument("invalid stream logits");
+        for(float x:s.target_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite target logits");
+        for(float x:s.draft_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite draft logits");
+    }
+    auto local=streams;auto gen=rng;std::uniform_real_distribution<double> uniform(0.0,1.0);
+    std::vector<SpeculativeStep> out(streams.size());std::vector<bool> done(streams.size(),false);
+    try {
+        for(std::size_t depth=0;depth<=max_draft;++depth){
+            std::vector<SequenceToken> batch;std::vector<std::size_t> index;
+            for(std::size_t i=0;i<local.size();++i)if(!done[i]){
+                auto p=softmax_prob(local[i].target_logits.data(),vocab);std::int32_t token;
+                if(depth==max_draft){token=sample_weights(p,1.0,uniform(gen));done[i]=true;}
+                else {
+                    auto q=softmax_prob(local[i].draft_logits.data(),vocab);
+                    auto proposed=sample_weights(q,1.0,uniform(gen));
+                    auto decision=speculative_sample_decision(p,q,proposed,uniform(gen),uniform(gen));
+                    token=decision.token;if(decision.accepted)++out[i].accepted;else done[i]=true;
+                }
+                out[i].tokens.push_back(token);
+                if(std::find(stop_tokens.begin(),stop_tokens.end(),token)!=stop_tokens.end())out[i].stopped=done[i]=true;
+                batch.push_back({local[i].sequence_id,token});index.push_back(i);
+            }
+            if(batch.empty())break;
+            auto t=target.decode_sequences(batch);auto d=draft.decode_sequences(batch);
+            for(std::size_t j=0;j<index.size();++j){local[index[j]].target_logits=std::move(t[j]);local[index[j]].draft_logits=std::move(d[j]);}
+        }
+        streams.swap(local);rng=gen;return out;
+    } catch(...){
+        for(std::size_t i=0;i<streams.size();++i){target.rewind_sequence(streams[i].sequence_id,starts[i]);draft.rewind_sequence(streams[i].sequence_id,starts[i]);}
+        throw;
+    }
+}
+SampledVerification verify_sampled_draft_batched(LlamaModel& model,const std::vector<std::int32_t>& draft,const std::vector<float>& logits,
+    const std::vector<std::vector<double>>& proposals,const std::vector<double>& uniforms,double final_uniform){
+    const auto vocab=model.vocab_size();if(!vocab || logits.size()!=vocab || proposals.size()!=draft.size() || uniforms.size()!=draft.size())throw std::invalid_argument("invalid sampled draft shape");
+    uniform_valid(final_uniform);for(float x:logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite target logits");
+    for(std::size_t i=0;i<draft.size();++i){uniform_valid(uniforms[i]);if(draft[i]<0 || std::size_t(draft[i])>=vocab)throw std::out_of_range("draft token out of range");if(proposals[i].size()!=vocab)throw std::invalid_argument("invalid proposal shape");prob_total(proposals[i]);if(proposals[i][draft[i]]==0)throw std::invalid_argument("proposal token has zero probability");}
+    const auto start=model.position();
+    try {
+        auto all=draft.empty()?std::vector<float>{}:model.prefill_all_logits(draft);
+        std::size_t accepted=0;std::int32_t next=-1;
+        while(accepted<draft.size()){
+            const auto* x=accepted?all.data()+(accepted-1)*vocab:logits.data();auto p=softmax_prob(x,vocab);
+            auto decision=speculative_sample_decision(p,proposals[accepted],draft[accepted],uniforms[accepted],final_uniform);
+            if(!decision.accepted){next=decision.token;break;}++accepted;
+        }
+        const auto* x=accepted?all.data()+(accepted-1)*vocab:logits.data();std::vector<float> next_logits(x,x+vocab);
+        if(accepted==draft.size()){auto p=softmax_prob(x,vocab);next=sample_weights(p,1.0,final_uniform);}
+        model.rewind(start+accepted);return {accepted,next,std::move(next_logits)};
+    } catch(...){model.rewind(start);throw;}
+}
+GreedyVerification verify_greedy_draft_batched(LlamaModel& model,const std::vector<std::int32_t>& draft,const std::vector<float>& next_logits) {
+    const auto vocab=model.vocab_size();
+    if(!vocab || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()) || next_logits.size()!=vocab)
+        throw std::invalid_argument("invalid target logits size");
+    for(float v:next_logits)if(!std::isfinite(v))throw std::invalid_argument("non-finite target logits");
+    for(auto token:draft)if(token<0 || std::size_t(token)>=vocab)throw std::out_of_range("draft token out of range");
+    if(draft.empty())return {0,greedy(next_logits),next_logits};
+    const auto start=model.position();
+    try {
+        auto logits=model.prefill_all_logits(draft);
+        std::size_t accepted=0;
+        while(accepted<draft.size()) {
+            const float* values=accepted?logits.data()+(accepted-1)*vocab:next_logits.data();
+            const auto predicted=std::int32_t(std::max_element(values,values+vocab)-values);
+            if(predicted!=draft[accepted])break;
+            ++accepted;
+        }
+        const float* values=accepted?logits.data()+(accepted-1)*vocab:next_logits.data();
+        std::vector<float> next(values,values+vocab);
+        auto prediction=greedy(next);
+        model.rewind(start+accepted);
+        return {accepted,prediction,std::move(next)};
+    } catch(...) {model.rewind(start);throw;}
+}
+std::vector<GreedyVerification> verify_greedy_drafts_batched_depth(LlamaModel& model,const std::vector<GreedyDraft>& drafts) {
+    if(drafts.empty())throw std::invalid_argument("empty draft batch");
+    const auto vocab=model.vocab_size();
+    if(!vocab || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()))throw std::invalid_argument("unsupported vocabulary size");
+    std::unordered_set<std::uint64_t> ids;std::vector<std::size_t> starts;starts.reserve(drafts.size());
+    for(const auto& d:drafts){
+        if(!ids.insert(d.sequence_id).second)throw std::invalid_argument("duplicate draft sequence");
+        starts.push_back(model.sequence_position(d.sequence_id));
+        if(d.next_logits.size()!=vocab)throw std::invalid_argument("invalid target logits size");
+        for(float x:d.next_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite target logits");
+        for(auto t:d.tokens)if(t<0 || std::size_t(t)>=vocab)throw std::out_of_range("draft token out of range");
+    }
+    std::vector<GreedyVerification> out;out.reserve(drafts.size());
+    try {
+        for(std::size_t i=0;i<drafts.size();++i){const auto& d=drafts[i];
+            if(d.tokens.empty()){out.push_back({0,greedy(d.next_logits),d.next_logits});continue;}
+            auto logits=model.prefill_sequence_all_logits(d.sequence_id,d.tokens);
+            std::size_t n=0;
+            while(n<d.tokens.size()){
+                const float* p=n?logits.data()+(n-1)*vocab:d.next_logits.data();
+                if(std::int32_t(std::max_element(p,p+vocab)-p)!=d.tokens[n])break;
+                ++n;
+            }
+            const float* p=n?logits.data()+(n-1)*vocab:d.next_logits.data();
+            std::vector<float> next(p,p+vocab);auto id=greedy(next);
+            model.rewind_sequence(d.sequence_id,starts[i]+n);
+            out.push_back({n,id,std::move(next)});
+        }
+    } catch(...){for(std::size_t i=0;i<drafts.size();++i)model.rewind_sequence(drafts[i].sequence_id,starts[i]);throw;}
+    return out;
+}
 std::vector<GreedyVerification> verify_greedy_drafts(LlamaModel& model,const std::vector<GreedyDraft>& drafts) {
     if(drafts.empty())throw std::invalid_argument("empty draft batch");
     const auto vocab=model.vocab_size();

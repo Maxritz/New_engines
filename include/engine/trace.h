@@ -5,8 +5,12 @@
 
 namespace engine::cpu {
 // FfnFused can represent overlapping gate/up wall time; it is not additive
-// with PoolWait, and does not imply activation fusion.
-enum class TraceOp : std::size_t { Embed, Query, Key, Value, Attention, AttnOut, Gate, Up, Down, Head, Rope, FfnFused, ActivationPack, QkvFused, Scratch, Norm, PoolWait, Count };
+// with PoolWait, and does not imply activation fusion. MoeRoutingNested and
+// both MoeExpert* entries are nested in FfnFused. ExpertCritical is the sum
+// of per-invocation maximum worker matrix-call wall intervals, not a pure math
+// or exact critical-path measurement; ExpertWorkerSum includes overlapping
+// worker wall intervals and must not be added to elapsed time.
+enum class TraceOp : std::size_t { Embed, Query, Key, Value, Attention, AttnOut, Gate, Up, Down, Head, Rope, FfnFused, ActivationPack, QkvFused, Scratch, Norm, PoolWait, MoeRoutingNested, MoeExpertCriticalNested, MoeExpertWorkerSumNested, Count };
 struct TraceEntry { std::uint64_t calls=0, nanoseconds=0, weight_bytes=0; };
 struct Trace {
     std::array<TraceEntry,static_cast<std::size_t>(TraceOp::Count)> entries{};

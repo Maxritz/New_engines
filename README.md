@@ -100,9 +100,33 @@ Set `ENGINE_QWEN_TEST_MODEL` to this particular Qwen fixture to include the opti
 
 ## Restricted Llama and Qwen3 MoE forward
 
-`engine/llama_model.h` provides token-ID prefill and decode on the default sequence, plus independently managed continuous-batch sequences with FP32 KV caches. Prefill processes layers across a token batch, with FP32 AVX2/FMA four-token tiles and quantized-weight/FP32-activation tiles for IQ4_NL, Q4_K, Q5_0, Q5_1, Q8_0 and Q6_K, with tails; other weight formats currently fall back to independent GEMVs by default. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. It computes logits only for the final input token. Scratch buffers are reused per model; cached RoPE factors grow with the largest position used. Both scale with workload and are not covered by the weight limit. The loader accepts dense Llama, restricted Llama softmax top-k MoE and a restricted Qwen3 MoE configuration with per-head Q/K RMSNorm and NeoX RoPE; it rejects unsupported MoE routing variants, unsupported extra tensors, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. Qwen3 MoE architecture-specific metadata is explicitly allowlisted so other variants fail closed. The Qwen3 0.6B MoE GGUF was checked against an independent F32 oracle. An optional llama.cpp-backed tokenizer and restricted single-user example are described below; full Qwen chat/template support is not implemented. MoE uses normalized softmax top-k router weights and independent expert FFNs; expert activations remain FP32 even when experimental Q8 activation policies are enabled elsewhere. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
+`engine/llama_model.h` provides token-ID prefill and decode on the default sequence, plus independently managed continuous-batch sequences with FP32 KV caches. Prefill processes layers across a token batch, with FP32 AVX2/FMA four-token tiles and quantized-weight/FP32-activation tiles for IQ4_NL, Q4_K, Q5_0, Q5_1, Q8_0 and Q6_K, with tails; other weight formats currently fall back to independent GEMVs by default. Causal prefill defaults to per-query strided attention; an experimental tiled online-softmax mode is available. `prefill` computes logits only for the final input token; `prefill_all_logits` returns all token-major logits for a causal chunk. Scratch buffers are reused per model; cached RoPE factors grow with the largest position used. Both scale with workload and are not covered by the weight limit. The loader accepts dense Llama, restricted Llama softmax top-k MoE and a restricted Qwen3 MoE configuration with per-head Q/K RMSNorm and NeoX RoPE; it rejects unsupported MoE routing variants, unsupported extra tensors, scaled/partial RoPE, biases, incompatible norms, and context beyond training length. Qwen3 MoE architecture-specific metadata is explicitly allowlisted so other variants fail closed. The Qwen3 0.6B MoE GGUF was checked against an independent F32 oracle. An optional llama.cpp-backed tokenizer and restricted single-user example are described below; full Qwen chat/template support is not implemented. MoE uses normalized softmax top-k router weights and independent expert FFNs; expert activations remain FP32 even when experimental Q8 activation policies are enabled elsewhere. It supports the initial TinyLlama file; general model compatibility is not established. The caller must keep the model immutable during load. The weight memory limit excludes KV and scratch allocations.
 
-Continuous sequences use `create_sequence(id)`, `decode_sequences({{id, token}, ...})`, `reset_sequence(id)` and `remove_sequence(id)`. Every call batches projections across distinct live IDs, with independent KV and positions; the caller schedules admission, prompt tokens, completion and cancellation. One token per sequence per call; this is not a background server, paged KV allocator or multi-token-per-request prefill. A failed call rolls back all participating KV lengths. `reset()` affects only the legacy default sequence. Sequence caches reserve full configured context immediately and are not covered by the weight limit. API is single-submitter/non-reentrant. See `docs/SHERLOCK_RUN31_CONTINUOUS.md`.
+Continuous sequences use `create_sequence(id)`, `decode_sequences({{id, token}, ...})`, `reset_sequence(id)` and `remove_sequence(id)`. Every call batches projections across distinct live IDs, with independent KV and positions; the caller schedules admission, prompt tokens, completion and cancellation. One token per sequence per call; this is not a background server, paged KV allocator or multi-token-per-request prefill. A failed call rolls back all participating KV lengths. `reset()` affects only the legacy default sequence. Sequence caches grow on demand up to the configured context limit and are not covered by the weight limit. API is single-submitter/non-reentrant. See `docs/SHERLOCK_RUN31_CONTINUOUS.md`.
+
+`speculative_stream_step` in `engine/speculative.h` is a synchronous stochastic
+stream-step scheduler: it samples from a second draft model, verifies with the
+target model, batches active streams at each position, commits accepted,
+correction and bonus tokens, and handles caller-supplied stop-token IDs. Both
+models must use identical token-ID semantics and hold the same prefix per ID;
+the caller supplies and maintains the matching next logits. Sampling is plain
+softmax only. The models are evaluated serially at each draft depth, so this is
+not parallel speculative verification and is not an established speedup. It
+is not a complete serving scheduler. See `docs/SHERLOCK_RUN53_SCHEDULING.md`.
+
+The optional `LlamaCppTokenizer::render_chat` renders text conversations using
+the linked llama.cpp's supported built-in templates. Separately,
+`tools/render_chat_jinja.py` renders caller-provided Jinja2 templates with JSON
+messages, tool definitions, structured content and template variables; install
+Jinja2 3.1.6+ and pass a JSON object on stdin. It renders text only: it does not
+execute tools, load media, encode image/audio/video inputs or generate multimodal
+model outputs. Sandboxed Jinja is not a resource/security boundary for untrusted
+templates; isolate such work with OS-enforced CPU, memory and time limits. Do not
+tokenize rendered user-controlled text with special-token parsing enabled: literal
+control tokens could escape messages. The restricted Qwen helper instead encodes
+message content separately. Neither approach guarantees every template works.
+
+`verify_greedy_draft_batched` in `engine/speculative.h` verifies one default-sequence draft using a causal all-logits prefill and rewinds rejected suffix KV. It is greedy only; the caller supplies correct prefix logits and handles EOS/stops, context budget and draft generation. Its batched kernels can round differently from sequential decode, so argmax equality near ties is not guaranteed. It is not a stochastic rejection sampler or a multi-sequence speculative scheduler. See `docs/SHERLOCK_RUN51_BATCHED_VERIFICATION.md` for measured scope and remaining work.
 
 The optional reference comparisons below require the pinned llama.cpp revision and its locally built libraries. Run them against the same model and KV precision; do not use kernel-only numbers to claim an inference win.
 
@@ -212,9 +236,6 @@ scheduler, paged KV cache, request cancellation mechanism, or serving API by its
 and up rows for decode; default is off. This differs from parallelizing each
 small projection separately. `decode_ffn_bench MODEL.gguf` alternates this
 option, and `chunk_prefill_bench MODEL.gguf` compares intermediate-head policy.
-With parallel decode FFN enabled, `set_decode_ffn_tile_activation(true)` runs
-SiLU in each worker's gate/up row tile. It is a separate opt-in because results
-vary by precision and host. `decode_ffn_tile_bench` compares all three modes.
 `kquant_bench` measures Q5_K and Q6_K GEMV with scalar and AVX2 dispatch.
 
 The suggestion documents contain wider scheduler, MoE and GPU proposals and
@@ -276,11 +297,6 @@ CPU tiled attention is not GPU FA2. The opt-in packed Q8 head now converts
 its FP16 scales with F16C when supported and falls back otherwise;
 Runtime CPU detection selects the safe fallback automatically. Historical two-model
 samples and precision/host caveats are in Sherlock RUN-015.
-
-Experimental prefill projection-scale F16C (`set_prefill_f16c`) defaults off; it requires AVX2/FMA/F16C and falls back to
-existing kernels. Initial noisy measurements did not show a reliable combined
-prefill/decode improvement. See `.opencode/sherlock-analysis.md` RUN-016 for
-workloads, correctness scope, and remaining limitations.
 
 `set_short_prefill_parallel(true)` is an experimental two-thread schedule
 for exactly eight prefill tokens when fused QKV/FFN are enabled; other lengths

@@ -2,6 +2,7 @@
 #include "engine/llama_model.h"
 #include <cstddef>
 #include <cstdint>
+#include <random>
 #include <vector>
 
 namespace engine::cpu {
@@ -32,4 +33,77 @@ struct GreedyVerification {
 // conflicting work. This API does not check model-specific EOS or stop rules.
 std::vector<GreedyVerification> verify_greedy_drafts(LlamaModel& model,
                                                      const std::vector<GreedyDraft>& drafts);
+// Verify one default-sequence draft using layer-major causal prefill over all
+// draft positions. `next_logits` is the target output for the existing prefix.
+// Commits only the matching prefix; the correction/bonus token is not committed.
+// Draft (including rejected suffix) must fit the remaining context. On error,
+// the default sequence is rewound to its starting position. Empty drafts are
+// allowed. Caller handles EOS/stop criteria and must ensure prefix-logit provenance.
+// Batched arithmetic can round differently than serial decode and can change an
+// argmax near a tie; this is greedy verification with batched target semantics,
+// not exact stochastic rejection sampling or a guaranteed speedup.
+GreedyVerification verify_greedy_draft_batched(LlamaModel& model,
+    const std::vector<std::int32_t>& draft,const std::vector<float>& next_logits);
+// Depth-batched verification for several continuous sequences. Each request
+// uses a separate causal prefill; requests are processed serially, NOT fused
+// into a cross-sequence target batch. All requests roll back on any exception.
+// Same prefix-logit, context, EOS, non-reentrancy and rounding caveats as above.
+std::vector<GreedyVerification> verify_greedy_drafts_batched_depth(LlamaModel& model,
+    const std::vector<GreedyDraft>& drafts);
+// A single speculative rejection-sampling decision on normalized target p and
+// draft q. `token` must actually have been sampled from q. accept_u and
+// replacement_u must be independent uniform values in [0,1), also independent
+// of token. On rejection the replacement follows normalized max(p-q,0).
+struct SpeculativeDecision { bool accepted; std::int32_t token; };
+SpeculativeDecision speculative_sample_decision(const std::vector<double>& p,
+    const std::vector<double>& q,std::int32_t token,double accept_u,double replacement_u);
+// Full-logit, single-default-sequence stochastic verifier. proposal_probs[i]
+// is the actual draft distribution conditional on the original prefix and
+// preceding draft tokens, and draft[i] was sampled from it. target_next_logits
+// and all subsequent target logits describe the exact desired target sampling
+// policy (this function applies softmax, not temperature/top-k/penalties).
+// accept_uniforms[i] and final_uniform must be mutually independent uniform
+// values in [0,1), independent of proposal sampling. On rejection final_uniform
+// samples the residual; on full acceptance it samples the target bonus. Returns
+// the correction/bonus uncommitted. Caller must handle EOS/stops and commit it.
+// Batched target arithmetic may differ from serial. Full draft must fit context;
+// errors rewind the default sequence. This is not a drafter or scheduler.
+// State for one live sequence in two models whose token IDs are compatible.
+// Both caches must represent the identical committed token prefix, and logits
+// must be the next-token outputs of their respective models at that prefix.
+struct SpeculativeStream {
+    std::uint64_t sequence_id;
+    std::vector<float> target_logits;
+    std::vector<float> draft_logits;
+};
+struct SpeculativeStep {
+    std::vector<std::int32_t> tokens; // committed output, including correction/bonus
+    std::size_t accepted;
+    bool stopped;                    // last token is in stop_tokens
+};
+// One stochastic generation step across streams, using the draft model as an
+// actual sampler and batching each depth across sequences in both models.
+// Each model evaluates depth positions serially; this is cross-sequence fused
+// decode, NOT a single parallel-across-depth speculative target evaluation.
+// Plain-softmax sampling only. Distinct model instances and unique existing IDs
+// are required. Seeded PRNG is copied and advanced only on success. Caller must
+// ensure matching vocabularies/token semantics, prefix provenance, sufficient
+// context (up to max_draft+1 tokens), and no concurrent model operations.
+// Stop tokens terminate each stream immediately and are committed. On errors,
+// all involved model positions and input stream states are restored; observer
+// side effects cannot be undone. No throughput improvement is guaranteed.
+std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,
+    LlamaModel& draft, std::vector<SpeculativeStream>& streams,
+    std::size_t max_draft, const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng);
+
+struct SampledVerification {
+    std::size_t accepted;
+    std::int32_t next_token;
+    std::vector<float> next_logits;
+};
+SampledVerification verify_sampled_draft_batched(LlamaModel& model,
+    const std::vector<std::int32_t>& draft,const std::vector<float>& target_next_logits,
+    const std::vector<std::vector<double>>& proposal_probs,
+    const std::vector<double>& accept_uniforms,double final_uniform);
 }

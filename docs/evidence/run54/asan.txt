@@ -1,0 +1,13 @@
+Test project /home/user/New_engines/build/asan
+    Start  3: quant_test
+1/4 Test  #3: quant_test .......................   Passed    0.19 sec
+    Start  7: tensor_test
+2/4 Test  #7: tensor_test ......................   Passed    0.19 sec
+    Start  9: llama_model_test
+3/4 Test  #9: llama_model_test .................   Passed   15.75 sec
+    Start 10: speculative_sampling_test
+4/4 Test #10: speculative_sampling_test ........   Passed    0.25 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =  16.38 sec

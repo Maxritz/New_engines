@@ -1,0 +1,12 @@
+version=baseline
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=20.8418 samples_ms=25.204,20.9099,21.4214,20.8418,20.3759,19.6374,18.8296,20.8973,20.3079, max_abs_strided_vs_batch=0 checksum=7.89675
+version=candidate
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=18.2212 samples_ms=23.6507,19.6182,19.1707,18.2212,17.6867,18.2275,17.1359,17.3477,17.1092, max_abs_strided_vs_batch=0 checksum=7.89675
+version=candidate
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=22.8483 samples_ms=22.2869,23.9623,22.8483,21.7427,23.1413,21.2748,25.2998,25.9006,21.5232, max_abs_strided_vs_batch=0 checksum=7.89675
+version=baseline
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=20.5612 samples_ms=20.609,20.8645,20.0033,20.8543,20.4348,20.4868,20.5628,20.4663,20.5612, max_abs_strided_vs_batch=0 checksum=7.89675
+version=baseline
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=21.5978 samples_ms=23.3416,21.1877,21.0938,21.1108,20.6022,21.5978,27.1222,22.5458,22.4242, max_abs_strided_vs_batch=0 checksum=7.89675
+version=candidate
+rows=151936 cols=1024 tokens=4 threads=2 median_ms=20.4356 samples_ms=20.4356,23.0489,20.4861,23.6219,19.3773,18.6831,19.9281,21.1635,18.798, max_abs_strided_vs_batch=0 checksum=7.89675
