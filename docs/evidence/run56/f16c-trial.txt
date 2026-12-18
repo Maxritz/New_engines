@@ -1,0 +1,24 @@
+=== baseline ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000119 kv=F32 rounds=4 warmup=1 checksum=610.129
+engine_batched median_ms=982.779 samples_ms=967.997,1093.9,994.473,971.086,
+engine_serial median_ms=3762.21 samples_ms=3786.85,3764.28,3760.14,3735.28,
+llama_batched median_ms=360.512 samples_ms=356.461,364.563,368.343,351.6,
+=== candidate ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=9.8e-05 kv=F32 rounds=4 warmup=1 checksum=610.129
+engine_batched median_ms=607.271 samples_ms=663.505,610.937,603.605,585.488,
+engine_serial median_ms=3747.74 samples_ms=3935.26,3819.72,3612.71,3675.75,
+llama_batched median_ms=379.658 samples_ms=383.074,376.242,349.38,405.233,
+=== candidate ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.00013 kv=F32 rounds=4 warmup=1 checksum=610.129
+engine_batched median_ms=576.202 samples_ms=588.427,573.228,569.407,579.176,
+engine_serial median_ms=3704.5 samples_ms=3558.7,3639.93,3776.67,3769.07,
+llama_batched median_ms=379.204 samples_ms=364.649,393.515,364.893,454.878,
+=== baseline ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000209 kv=F32 rounds=4 warmup=1 checksum=610.129
+engine_batched median_ms=973.862 samples_ms=953.767,960.189,1003.61,987.535,
+engine_serial median_ms=3647.32 samples_ms=3655.94,3577.42,3638.7,3827.92,
+llama_batched median_ms=364.188 samples_ms=354.794,373.582,350.441,374.133,

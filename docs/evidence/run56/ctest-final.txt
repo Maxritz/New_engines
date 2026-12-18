@@ -1,0 +1,37 @@
+Test project /home/user/New_engines/build/engine
+      Start  1: chat_tools_test
+ 1/16 Test  #1: chat_tools_test ..................   Passed    0.07 sec
+      Start  2: thread_pool_test
+ 2/16 Test  #2: thread_pool_test .................   Passed    0.26 sec
+      Start  3: cpu_test
+ 3/16 Test  #3: cpu_test .........................   Passed    0.00 sec
+      Start  4: quant_test
+ 4/16 Test  #4: quant_test .......................   Passed    0.02 sec
+      Start  5: loopres_test
+ 5/16 Test  #5: loopres_test .....................   Passed    0.00 sec
+      Start  6: ops_test
+ 6/16 Test  #6: ops_test .........................   Passed    0.01 sec
+      Start  7: decoder_test
+ 7/16 Test  #7: decoder_test .....................   Passed    0.00 sec
+      Start  8: tensor_test
+ 8/16 Test  #8: tensor_test ......................   Passed    0.01 sec
+      Start  9: tokenizer_test
+ 9/16 Test  #9: tokenizer_test ...................   Passed    0.01 sec
+      Start 10: llama_model_test
+10/16 Test #10: llama_model_test .................   Passed    0.78 sec
+      Start 11: speculative_sampling_test
+11/16 Test #11: speculative_sampling_test ........   Passed    0.07 sec
+      Start 12: gguf_test
+12/16 Test #12: gguf_test ........................   Passed    0.01 sec
+      Start 13: qwen_tokenizer_test
+13/16 Test #13: qwen_tokenizer_test ..............   Passed    0.23 sec
+      Start 14: f16c_quant_test
+14/16 Test #14: f16c_quant_test ..................   Passed    0.01 sec
+      Start 15: ggml_activation_format_test
+15/16 Test #15: ggml_activation_format_test ......   Passed    0.01 sec
+      Start 16: paired_stats_test
+16/16 Test #16: paired_stats_test ................   Passed    0.00 sec
+
+100% tests passed out of 16
+
+Total Test time (real) =   1.54 sec

@@ -57,6 +57,12 @@ std::vector<GreedyVerification> verify_greedy_drafts_batched_depth(LlamaModel& m
 struct SpeculativeDecision { bool accepted; std::int32_t token; };
 SpeculativeDecision speculative_sample_decision(const std::vector<double>& p,
     const std::vector<double>& q,std::int32_t token,double accept_u,double replacement_u);
+// Equivalent rejection decision from finite target logits and normalized q.
+// Uses a stable full-vocabulary partition sum but does not materialize target
+// probabilities unless rejected. Double-precision rounding may differ at a
+// threshold boundary; no approximate activation or FP16 policy is implied.
+SpeculativeDecision speculative_sample_logits_decision(const std::vector<float>& logits,
+    const std::vector<double>& q,std::int32_t token,double accept_u,double replacement_u);
 // Full-logit, single-default-sequence stochastic verifier. proposal_probs[i]
 // is the actual draft distribution conditional on the original prefix and
 // preceding draft tokens, and draft[i] was sampled from it. target_next_logits
@@ -94,6 +100,17 @@ struct SpeculativeStep {
 // side effects cannot be undone. No throughput improvement is guaranteed.
 std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,
     LlamaModel& draft, std::vector<SpeculativeStream>& streams,
+    std::size_t max_draft, const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng);
+
+// A default-sequence, depth-batched end-to-end speculative step. The caller
+// supplies next logits for matching, already-prefilled prefixes and compatible
+// token semantics. Both models and the RNG advance only on success. Plain
+// softmax only; caller must reserve max_draft+1 context positions. Full draft
+// verification uses target prefill, whose rounding can differ from serial
+// target decode. No speedup is guaranteed. Handles token stops, not strings.
+SpeculativeStep speculative_depth_step(LlamaModel& target, LlamaModel& draft,
+    std::vector<float>& target_logits, std::vector<float>& draft_logits,
     std::size_t max_draft, const std::vector<std::int32_t>& stop_tokens,
     std::mt19937_64& rng);
 

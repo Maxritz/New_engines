@@ -1,0 +1,6 @@
+trials=2000 draws=4000 rejections=794 target_draft_tv=0.199553 checked_logits=6400000 replay_max_abs=0
+bin=0 target=0.239888 draft=0.243636 observed=0.23725
+bin=1 target=0.309709 draft=0.362269 observed=0.30625
+bin=2 target=0.204078 draft=0.179622 observed=0.195
+bin=3 target=0.246325 draft=0.214474 observed=0.2615
+PASS (same underlying model, different quantizations; no performance claim)

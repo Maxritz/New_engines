@@ -656,6 +656,56 @@ bool gemm4_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
     }
     return true;
 }
+template<bool kquant>
+__attribute__((target("avx2,fma,f16c")))
+bool gemm4_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t block=kquant?256:32,bytes=kquant?144:18;
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%block || rows>max/4 || cols>max/4 ||
+       (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes) return false;
+    const auto blocks=cols/block; const __m128i mask=_mm_set1_epi8(15);
+    const __m128i table=_mm_setr_epi8(-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 s0=_mm256_setzero_ps(),s1=s0,s2=s0,s3=s0;
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=a+(r*blocks+b)*bytes;
+            if constexpr(!kquant) {
+                const auto raw=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p+2));
+                const auto lo=_mm_shuffle_epi8(table,_mm_and_si128(raw,mask));
+                const auto hi=_mm_shuffle_epi8(table,_mm_and_si128(_mm_srli_epi16(raw,4),mask));
+                const auto scale=_mm256_set1_ps(fp16_to_fp32_f16c(p));
+                for(int g=0;g<4;++g) {
+                    auto bytes8=g<2?lo:hi; if(g%2)bytes8=_mm_srli_si128(bytes8,8);
+                    const auto w=_mm256_mul_ps(scale,_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes8)));
+                    const auto* v=x+b*32+g*8;
+                    s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0);
+                    s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                    s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2);
+                    s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                }
+            } else {
+                const auto* sc=p+4;const auto* qs=p+16;const float d=fp16_to_fp32_f16c(p),dm=fp16_to_fp32_f16c(p+2);
+                for(std::size_t group=0;group<8;++group) {
+                    const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                    const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                    const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
+                    const auto* packed=qs+(group/2)*32;
+                    for(int g=0;g<4;++g) {
+                        auto raw=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(packed+g*8));
+                        if(group%2)raw=_mm_srli_epi16(raw,4);
+                        raw=_mm_and_si128(raw,mask);
+                        const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
+                        const auto* v=x+b*256+group*32+g*8;
+                        s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                        s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                    }
+                }
+            }
+        }
+        y[r]=sum8(s0);y[rows+r]=sum8(s1);y[2*rows+r]=sum8(s2);y[3*rows+r]=sum8(s3);
+    }
+    return true;
+}
 template<bool affine>
 __attribute__((target("avx2,fma")))
 bool gemm8_q5_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
@@ -1080,6 +1130,7 @@ bool gemv_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std
     }
     return true;
 }
+
 }
 #endif
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
@@ -1191,7 +1242,7 @@ template<bool kquant>
 bool gemm4_quant(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
     if(rows>std::numeric_limits<std::size_t>::max()/4 || cols>std::numeric_limits<std::size_t>::max()/4) return false;
 #ifdef ENGINE_QUANT_X86
-    static const bool avx=has_avx2_fma(); if(avx) return gemm4_avx<kquant>(a,x,y,rows,cols);
+    static const bool avx=has_avx2_fma(); if(avx) return cpu_features().f16c ? gemm4_avx_f16c<kquant>(a,x,y,rows,cols) : gemm4_avx<kquant>(a,x,y,rows,cols);
 #endif
     auto fn=kquant?gemv_q4_k_scalar:gemv_iq4_nl_scalar;
     for(std::size_t t=0;t<4;++t) if(!fn(a,cols?x+t*cols:x,rows?y+t*rows:y,rows,cols))return false;

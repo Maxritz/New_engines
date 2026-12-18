@@ -1,0 +1,24 @@
+=== q8-base ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000118 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=583.463 samples_ms=583.463,581.161,662.856,
+engine_serial median_ms=3817.55 samples_ms=3817.55,3831.49,3803.48,
+llama_batched median_ms=385.972 samples_ms=366.416,385.972,407.919,
+=== q8-two-final ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=8.7e-05 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=622.792 samples_ms=600.44,627.399,622.792,
+engine_serial median_ms=3792.8 samples_ms=3792.8,3785.15,3864.45,
+llama_batched median_ms=370.303 samples_ms=357.288,373.463,370.303,
+=== q8-two-final ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000116 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=601.939 samples_ms=612.354,601.939,600.716,
+engine_serial median_ms=3819.31 samples_ms=3788.81,3932.85,3819.31,
+llama_batched median_ms=370.839 samples_ms=370.839,390.615,366.505,
+=== q8-base ===
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000106 kv=F32 rounds=3 warmup=1 checksum=488.103
+engine_batched median_ms=583.596 samples_ms=583.596,575.441,612.482,
+engine_serial median_ms=3749.62 samples_ms=3749.62,3764.65,3578.54,
+llama_batched median_ms=368.408 samples_ms=418.599,368.408,353.755,
