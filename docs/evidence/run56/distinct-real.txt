@@ -1,0 +1,7 @@
+multi_depth=3 streams=200 accepted=426 corrections=83 bonuses=117 replay=PASS
+trials=1000 draws=2000 rejections=409 target_draft_tv=0.199553 checked_logits=3200000 replay_max_abs=0
+bin=0 target=0.239888 draft=0.243636 observed=0.2435
+bin=1 target=0.309709 draft=0.362269 observed=0.3
+bin=2 target=0.204078 draft=0.179622 observed=0.194
+bin=3 target=0.246325 draft=0.214474 observed=0.2625
+PASS (same underlying model, different quantizations; no performance claim)

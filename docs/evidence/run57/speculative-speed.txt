@@ -1,0 +1,9 @@
+round=1 mode=speculative tokens=84 accepted=54 total_ms=262.291 ms_per_token=3.12252
+round=1 mode=target_only tokens=120 accepted=0 total_ms=125.227 ms_per_token=1.04356
+round=2 mode=target_only tokens=120 accepted=0 total_ms=123.459 ms_per_token=1.02883
+round=2 mode=speculative tokens=102 accepted=72 total_ms=269.125 ms_per_token=2.63848
+round=3 mode=speculative tokens=101 accepted=71 total_ms=266.688 ms_per_token=2.64047
+round=3 mode=target_only tokens=120 accepted=0 total_ms=117.689 ms_per_token=0.980744
+round=4 mode=target_only tokens=120 accepted=0 total_ms=129.921 ms_per_token=1.08267
+round=4 mode=speculative tokens=105 accepted=75 total_ms=265.244 ms_per_token=2.52613
+checksum=10908626

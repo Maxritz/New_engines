@@ -1,0 +1,4 @@
+9db93f52244f962b30bca9ca685c9aa3d388dfa6645d15eed3144fa5aa61b4af  build/models/Tiny-LLM.Q4_K_M.gguf
+a9a437111792c5ee7f1b983647f829de220f0795ca13352cf2ed661ae00639d5  build/models/Tiny-LLM.Q6_K.gguf
+e3d4b40853ec6c25f7ac51d3748b638496716e031f91473515f07fdf041b888a  build/models/Tiny-LLM.Q3_K_M.gguf
+4ad1de9e1dc20670fcc02491f4ebe84cfbde41d895d3120da79566b1e2e9afd7  build/models/qwen.gguf
