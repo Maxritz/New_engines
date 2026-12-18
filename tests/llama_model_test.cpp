@@ -1,6 +1,8 @@
 #include "engine/llama_model.h"
 #include "engine/microbatch.h"
 #include "engine/speculative.h"
+#include "engine/sampling_primitives.h"
+#include "engine/parallel_speculative.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -20,14 +22,14 @@ static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);pu
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
 struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false) {
+static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8) {
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
         for(std::size_t i=0;i<n;++i) { float v=norm?1.f:float(int((i*17+tensors.size()*7)%23)-11)/35.f; std::uint32_t bits; std::memcpy(&bits,&v,4);put(t.values,bits,4); }
         tensors.push_back(std::move(t));
     };
-    add("token_embd.weight",{4,8}); add("output_norm.weight",{4},true);
+    add("token_embd.weight",{4,vocab}); add("output_norm.weight",{4},true);
     for(int i=0;i<2;++i) { auto p="blk."+std::to_string(i)+".";
         add(p+"attn_norm.weight",{4},true); add(p+"ffn_norm.weight",{4},true);
         add(p+"attn_q.weight",{4,qwen?8u:4u}); add(p+"attn_k.weight",{4,qwen?4u:2u}); add(p+"attn_v.weight",{4,qwen?4u:2u});
@@ -217,6 +219,23 @@ static void sampled_and_multisequence_test(const std::string& path) {
     s.rewind(1);auto reject=verify_sampled_draft_batched(s,{token},seed,{q},{0.999999999999},0.5);
     check(reject.accepted==0 && reject.next_token!=token && s.position()==1 && reject.next_logits==seed);
     auto bonus=verify_sampled_draft_batched(s,{},seed,{}, {},0.5);check(bonus.accepted==0 && s.position()==1 && bonus.next_token>=0);
+    // Match a causal prefill, first-rejection rewind, returned logits and KV
+    // against the existing serial verifier on the synthetic GGUF model.
+    {LlamaModel parallel(path,8,1024*1024);auto parallel_seed=parallel.decode(1);ThreadPool pool(2);
+     std::vector<int32_t> draft{token,token,token};std::vector<std::vector<double>> raw(3,q);std::vector<PreparedProposal> prepared;for(auto&v:raw)prepared.emplace_back(v);
+     std::vector<double> uniforms{0.0,0.999999999999,0.0};auto a=verify_sampled_draft_batched(s,draft,seed,raw,uniforms,0.37);auto b=verify_sampled_draft_parallel(parallel,draft,parallel_seed,prepared,uniforms,0.37,pool);
+     check(a.accepted==1 && b.accepted==a.accepted && b.next_token==a.next_token && b.next_logits==a.next_logits && s.position()==2 && parallel.position()==2);
+     for(std::size_t layer=0;layer<2;++layer){std::vector<float> k,v,rk,rv;s.copy_kv_cache(layer,k,v);parallel.copy_kv_cache(layer,rk,rv);check(k==rk && v==rv);}
+     s.rewind(1);parallel.rewind(1);
+     auto all_serial=verify_sampled_draft_batched(s,draft,seed,raw,{0.,0.,0.},0.37);auto all_parallel=verify_sampled_draft_parallel(parallel,draft,parallel_seed,prepared,{0.,0.,0.},0.37,pool);
+     check(all_serial.accepted==3 && all_parallel.accepted==3 && all_serial.next_token==all_parallel.next_token && all_serial.next_logits==all_parallel.next_logits);s.rewind(1);parallel.rewind(1);
+     auto zero_serial=verify_sampled_draft_batched(s,{},seed,{}, {},0.37);auto zero_parallel=verify_sampled_draft_parallel(parallel,{},parallel_seed,{}, {},0.37,pool);check(zero_serial.next_token==zero_parallel.next_token && zero_parallel.accepted==0 && parallel.position()==1);
+     auto bad_logits=parallel_seed;bad_logits[0]=std::numeric_limits<float>::quiet_NaN();bad=false;int observer_calls=0;
+     auto throwing_observer=[](void* p,const char*,std::size_t,const float*,std::size_t){++*static_cast<int*>(p);throw std::runtime_error("injected observer failure");};
+     parallel.set_tensor_observer(throwing_observer,&observer_calls);
+     try{verify_sampled_draft_parallel(parallel,draft,bad_logits,prepared,uniforms,0.37,pool);}catch(const std::invalid_argument&){bad=true;}check(bad && parallel.position()==1 && observer_calls==0);
+     bad=false;try{verify_sampled_draft_parallel(parallel,draft,parallel_seed,prepared,uniforms,0.37,pool);}catch(const std::runtime_error&){bad=true;}check(bad && parallel.position()==1 && observer_calls>0);parallel.set_tensor_observer(nullptr);
+    }
     q[token]=0;bad=false;try{verify_sampled_draft_batched(s,{token},seed,{q},{0.0},0.5);}catch(const std::invalid_argument&){bad=true;}check(bad && s.position()==1);
 }
 static void parallel_trace_test(const std::string& path) {
@@ -310,7 +329,11 @@ static void scheduled_sampling_test(const std::string& path) {
     }
     check(std::abs(histogram[0]/2000.0-0.1)<0.04 && std::abs(histogram[1]/2000.0-0.3)<0.04 && std::abs(histogram[2]/2000.0-0.6)<0.04);
 }
-int main() {
+int main(int argc,char** argv) {
+    if(argc==3 && std::string(argv[1])=="--make-sampler-fixture"){
+        try{make_model(argv[2],64,false,2,2,false,32000);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
+    if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH]\n";return 2;}
     const std::string path="llama_model_fixture.tmp";
     try {
         make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
@@ -335,6 +358,13 @@ int main() {
         (void)m.decode(1);check(m.position()==1);m.reset();m.set_tensor_observer(nullptr);
         engine::cpu::Trace trace; m.set_trace(&trace);
         auto first=m.prefill({1,2,3}); check(first.size()==8 && m.position()==3);
+        // Exercise the opt-in verifier on decoder-produced logits and commit
+        // its correction into a separate model; replay in another instance.
+        {engine::cpu::LlamaModel sampling(path,4,1024*1024),replay(path,4,1024*1024);auto actual=sampling.prefill({1,2});auto token=std::min_element(actual.begin(),actual.end())-actual.begin();
+         std::vector<double> q(8,0.5/8);q[token]+=0.5;engine::cpu::PreparedProposal prepared(q);
+         auto out=engine::cpu::gumbel_logits_decision(actual,prepared,std::int32_t(token),0.9999,19,12,3);check(!out.accepted && out.token>=0 && out.token<8);
+         auto next=sampling.decode(out.token),reference=replay.prefill({1,2,out.token});check(next.size()==reference.size() && sampling.position()==3);for(std::size_t i=0;i<next.size();++i)check(std::abs(next[i]-reference[i])<1e-5f);}
+
         check(trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::Query)].calls==2);
         check(trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::Head)].calls==1);
         m.set_trace(nullptr); auto saved=trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::Query)].calls;

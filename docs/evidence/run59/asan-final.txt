@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/asan
+    Start 11: llama_model_test
+1/2 Test #11: llama_model_test .................   Passed   16.61 sec
+    Start 12: sampling_primitives_test
+2/2 Test #12: sampling_primitives_test .........   Passed    1.57 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =  18.19 sec

@@ -1,0 +1,2 @@
+draws=1000 target=0.239888,0.309709,0.204078,0.246325 observed=0.23,0.322,0.205,0.243
+trials=100 corrections=27 bonuses=39 stopped=34 max_replay_abs=0 rollback=PASS

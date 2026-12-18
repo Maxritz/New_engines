@@ -1,0 +1,12 @@
+=== baseline ===
+vocab=151936 forced=accept baseline_ms=1.39195 candidate_ms=1.08965 checksum_match=1 baseline_samples=1.33999,1.39989,1.39872,1.49593,1.36955,1.38186,1.39195, candidate_samples=1.10888,1.05928,0.974516,1.09605,1.09015,1.08965,1.03826,
+vocab=151936 forced=reject baseline_ms=2.23042 candidate_ms=1.90959 checksum_match=1 baseline_samples=2.23042,2.4546,2.23214,2.1728,2.23269,2.19541,2.21542, candidate_samples=1.90324,1.90959,1.83757,1.8814,1.9172,1.94218,1.97538,
+=== candidate ===
+vocab=151936 forced=accept baseline_ms=1.36196 candidate_ms=0.939311 checksum_match=1 baseline_samples=1.37977,1.31911,1.32955,1.36196,1.52736,1.31883,1.50305, candidate_samples=1.00674,0.865744,0.861948,0.913476,0.957268,0.939311,0.974637,
+vocab=151936 forced=reject baseline_ms=2.39036 candidate_ms=1.78468 checksum_match=1 baseline_samples=2.53812,2.40999,2.218,2.22091,2.50568,2.39036,2.32105, candidate_samples=2.00926,1.78468,1.7983,1.82418,1.71621,1.73532,1.70592,
+=== candidate ===
+vocab=151936 forced=accept baseline_ms=1.33618 candidate_ms=0.872753 checksum_match=1 baseline_samples=1.33618,1.37759,1.35992,1.32483,1.33656,1.31556,1.32573, candidate_samples=0.903267,0.897872,0.872753,0.850904,0.900595,0.859056,0.847501,
+vocab=151936 forced=reject baseline_ms=2.31689 candidate_ms=1.7625 checksum_match=1 baseline_samples=2.31842,2.34996,2.24875,2.27976,2.28346,2.31689,2.3452, candidate_samples=1.78893,1.7625,1.73459,1.88435,1.73464,1.84483,1.74809,
+=== baseline ===
+vocab=151936 forced=accept baseline_ms=1.29422 candidate_ms=1.00824 checksum_match=1 baseline_samples=1.30505,1.26793,1.266,1.3117,1.29422,1.2622,1.3551, candidate_samples=1.04385,0.969321,0.979528,1.00824,1.01892,0.991102,1.02718,
+vocab=151936 forced=reject baseline_ms=2.45757 candidate_ms=2.09804 checksum_match=1 baseline_samples=2.26684,2.27066,2.52527,2.53348,2.5147,2.45757,2.42711, candidate_samples=1.85923,2.09804,2.25867,2.15098,2.13396,1.9178,1.92861,

@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/scalar
+    Start 12: experimental_speculative_test
+1/2 Test #12: experimental_speculative_test ....   Passed    0.12 sec
+    Start 13: speculative_sampling_test
+2/2 Test #13: speculative_sampling_test ........   Passed    0.08 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   0.21 sec

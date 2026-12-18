@@ -1,4 +1,5 @@
 #include "engine/speculative.h"
+#include "engine/sampling_primitives.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -24,7 +25,7 @@ std::int32_t sample_weights(const std::vector<double>& weights,double total,doub
     if(last<0)throw std::runtime_error("empty sampling distribution");return last;
 }
 std::vector<double> softmax_prob(const float* logits,std::size_t n){
-    float max=-std::numeric_limits<float>::infinity();for(std::size_t i=0;i<n;++i){if(!std::isfinite(logits[i]))throw std::invalid_argument("non-finite target logits");max=std::max(max,logits[i]);}
+    const float max=finite_max_logits(logits,n);
     std::vector<double> p(n);double sum=0;for(std::size_t i=0;i<n;++i){p[i]=std::exp(double(logits[i])-double(max));sum+=p[i];}for(auto& x:p)x/=sum;return p;
 }
 }
@@ -41,8 +42,7 @@ namespace {
 // q has already been validated; logits are checked while finding the maximum.
 SpeculativeDecision logits_decision(const float* logits,std::size_t n,const std::vector<double>& q,
         double qs,std::int32_t token,double accept_u,double replacement_u) {
-    float maximum=-std::numeric_limits<float>::infinity();
-    for(std::size_t i=0;i<n;++i){if(!std::isfinite(logits[i]))throw std::invalid_argument("non-finite target logits");maximum=std::max(maximum,logits[i]);}
+    const float maximum=finite_max_logits(logits,n);
     double sum=0;for(std::size_t i=0;i<n;++i)sum+=std::exp(double(logits[i])-double(maximum));
     const double proposed=std::exp(double(logits[token])-double(maximum));
     // Algebraically u < p(token)/q(token). q is strictly positive at token.

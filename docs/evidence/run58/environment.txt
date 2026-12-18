@@ -1,0 +1,19 @@
+branch:
+arena/cff6f80c-new-engines
+compiler:
+g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+CPU:
+CPU(s):                                  2
+Vendor ID:                               GenuineIntel
+Model name:                              Intel(R) Xeon(R) Processor @ 2.60GHz
+Thread(s) per core:                      2
+Hypervisor vendor:                       KVM
+upload hashes (flattened file paths):
+347b734c872cedaae9e96069025c892f2aca0a414afa64f8d12e5e028580508a  /tmp/arena-coding-uploads/REPORT.md
+5ccb58afc689b90cbfa8038042fac3c01c33584d1fb0d2edd8b8d9b88cc2c7ca  /tmp/arena-coding-uploads/VALIDATION.txt
+8739bda2d5ce1904572d4cc6bd787d39c2bc0710f0d55ef32b505700a4c6382a  /tmp/arena-coding-uploads/residual_inverse_cdf_avx2.h
+0834826ba47a3239f3bc8abb32168084a25e92bf5200e4153000bf37b5f1db49  /tmp/arena-coding-uploads/zen3_model_avx2_probe.cpp
+20473225df7731af88fad52c3eb13b285c7b5dad221a66399fb98e975055a60d  /tmp/arena-coding-uploads/zen3_residual_sampler_bench.cpp
+b4eb03f6f18fcc02abecc75d5cea1f99b0401502ba64ac7d5972708ba23bee8d  /tmp/arena-coding-uploads/zen3_softmax_avx2.cpp
+f3ccca5f56ec6c6168c71ef35775357d453503fc477f0cb60eb702d2d92431fd  /tmp/arena-coding-uploads/zen3_sampler_frequency.cpp
+1ea7f27ad01d37d14101b2618a392a4698ac76cff02fef44351da2e01ce28cfc  /tmp/arena-coding-uploads/zen3_sampler_stress_10k.cpp

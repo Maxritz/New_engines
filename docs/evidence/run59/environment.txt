@@ -1,0 +1,12 @@
+branch:
+arena/cff6f80c-new-engines
+compiler:
+g++ (Debian 12.2.0-14+deb12u1) 12.2.0
+CPU:
+CPU(s):                                  2
+Vendor ID:                               GenuineIntel
+Model name:                              Intel(R) Xeon(R) Processor @ 2.60GHz
+Thread(s) per core:                      2
+Hypervisor vendor:                       KVM
+synthetic fixture SHA-256:
+10cdd8ab1b44b128e88d8708c72d0c7272f6f01a0cf6477865c8648e7e16232d  build/models/synthetic-32k.gguf
