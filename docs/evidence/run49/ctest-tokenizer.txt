@@ -1,0 +1,7 @@
+Test project /home/user/New_engines/build/engine
+    Start 11: qwen_tokenizer_test
+1/1 Test #11: qwen_tokenizer_test ..............   Passed    0.33 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.33 sec

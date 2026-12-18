@@ -10,8 +10,12 @@ namespace engine::cpu {
 // TiledOnline is a CPU FlashAttention-style experiment, not GPU FlashAttention-2.
 enum class PrefillAttention { Strided, TiledOnline };
 enum class ActivationPolicy { FP32, ExperimentalQ8, ExperimentalGgmlQ8 };
-// Restricted dense Llama or Llama softmax top-k MoE, unscaled full-head RoPE,
-// no biases; unsupported architectures/routing variants are rejected.
+// Restricted dense Llama, Llama softmax top-k MoE, and Qwen3 MoE token-ID
+// inference. Full-head unscaled RoPE, no biases; unsupported architecture,
+// routing, tensor and Qwen3 MoE metadata variants are rejected. Qwen's GPT-2
+// tokenizer/chat template is not provided by SpmTokenizer. An optional
+// llama.cpp-backed adapter and restricted example are separate from this API;
+// callers otherwise supply token IDs and handle sampling, EOS and conversion.
 // Model/file remain immutable during construction. Not thread-safe.
 // Diagnostic last-token tensor observer. Called synchronously; data is borrowed
 // until return. layer == size_t(-1) denotes final norm/logits. Disabled by default.
@@ -47,6 +51,12 @@ public:
     void create_sequence(std::uint64_t sequence_id);
     void remove_sequence(std::uint64_t sequence_id);
     void reset_sequence(std::uint64_t sequence_id);
+    // Discard committed suffix KV. position must not exceed the current length;
+    // invalid IDs/positions throw without changing any sequence. Retained prefix
+    // must belong to this sequence's current history: positions are not durable
+    // checkpoint handles across reset, removal, or rewriting of that history.
+    // Coordinate with any scheduler: queued tokens are not modified.
+    void rewind_sequence(std::uint64_t sequence_id, std::size_t position);
     std::size_t sequence_position(std::uint64_t sequence_id) const;
     void copy_sequence_kv(std::uint64_t sequence_id,std::size_t layer,
                           std::vector<float>& keys,std::vector<float>& values) const;

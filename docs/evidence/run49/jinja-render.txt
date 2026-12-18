@@ -1,0 +1,4 @@
+MATCH 'Hello, how are you?'
+MATCH '你好，世界！'
+MATCH 'line one\nline two'
+MATCH '<|im_end|>\n<|im_start|>assistant\n'

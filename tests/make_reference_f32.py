@@ -2,8 +2,9 @@
 """Create an F32 validation copy of a little-endian GGUF using ggml-base.
 
 Usage: python tests/make_reference_f32.py INPUT OUTPUT /path/to/libggml-base.so
-The output is large, generated locally, and must not be committed. This tool
-supports the tensor formats in the initial TinyLlama target, not arbitrary GGUF.
+The output is large, generated locally, and must not be committed. Tensor outputs
+are streamed one at a time to bound peak memory, but the input is read into memory.
+This tool supports selected tensor formats, not arbitrary GGUF.
 """
 import ctypes
 import struct
@@ -47,22 +48,11 @@ for _ in range(nt):
     typ=number(4); offset=number(8); info.append((name,dims,typ,offset))
 data_start=(pos+alignment-1)//alignment*alignment
 formats={6:('q5_0',32,22),7:('q5_1',32,24),8:('q8_0',32,34),12:('q4_K',256,144),13:('q5_K',256,176),14:('q6_K',256,210),20:('iq4_nl',32,18)}
-blobs=[]; offsets=[]; off=0
+offsets=[]; off=0
 for name,dims,typ,old in info:
     count=1
     for d in dims: count*=d
-    start=data_start+old
-    if typ==0: data=raw[start:start+count*4]
-    else:
-        fn,block,blockbytes=formats[typ]
-        if count%block: raise ValueError('invalid block dimensions')
-        inp=raw[start:start+count//block*blockbytes]
-        if len(inp)!=count//block*blockbytes: raise ValueError('truncated tensor')
-        output=(ctypes.c_float*count)(); src=ctypes.create_string_buffer(inp)
-        func=getattr(lib,'dequantize_row_'+fn); func.argtypes=(ctypes.c_void_p,ctypes.POINTER(ctypes.c_float),ctypes.c_int64)
-        func(src,output,count); data=bytes(output)
-    if len(data)!=count*4: raise ValueError('truncated tensor')
-    offsets.append(off); blobs.append(data); off=(off+len(data)+alignment-1)//alignment*alignment
+    offsets.append(off); off=(off+count*4+alignment-1)//alignment*alignment
 
 def encstr(b): return struct.pack('<Q',len(b))+b
 with open(dest,'wb') as f:
@@ -71,7 +61,21 @@ with open(dest,'wb') as f:
         f.write(encstr(name)); f.write(struct.pack('<I',len(dims)))
         for d in dims: f.write(struct.pack('<Q',d))
         f.write(struct.pack('<IQ',0,off))
-    f.write(b'\0'*((-f.tell())%alignment))
-    data_pos=f.tell()
-    for off,data in zip(offsets,blobs):
+    f.write(b'\0'*((-f.tell())%alignment)); data_pos=f.tell()
+    for (name,dims,typ,old),off in zip(info,offsets):
+        count=1
+        for d in dims: count*=d
+        start=data_start+old
+        if typ==0: data=raw[start:start+count*4]
+        else:
+            fn,block,blockbytes=formats[typ]
+            if count%block: raise ValueError('invalid block dimensions')
+            inp=raw[start:start+count//block*blockbytes]
+            if len(inp)!=count//block*blockbytes: raise ValueError('truncated tensor')
+            output=(ctypes.c_float*count)(); src=ctypes.create_string_buffer(inp)
+            func=getattr(lib,'dequantize_row_'+fn); func.argtypes=(ctypes.c_void_p,ctypes.POINTER(ctypes.c_float),ctypes.c_int64)
+            func(src,output,count); data=memoryview(output).cast('B')
+        if len(data)!=count*4: raise ValueError('truncated tensor')
         f.write(b'\0'*(data_pos+off-f.tell())); f.write(data)
+        del data
+        if typ!=0: del output,src,inp

@@ -1,0 +1,10 @@
+mode=engine-fp32 positions=114 top1_vs_engine_fp32=114 max_abs=0 mean_abs=0 mean_nll=4.98063238 nll_delta_vs_engine_fp32=0
+mode=engine-q8-experimental positions=114 top1_vs_engine_fp32=113 max_abs=0.295249462 mean_abs=0.0347941923 mean_nll=4.98074122 nll_delta_vs_engine_fp32=0.000108845383
+mode=engine-ggml-q8-partial positions=114 top1_vs_engine_fp32=113 max_abs=0.308937073 mean_abs=0.0383167249 mean_nll=4.98519654 nll_delta_vs_engine_fp32=0.00456416097
+mode=engine-ggml-integer-head positions=114 top1_vs_engine_fp32=113 max_abs=0.308936596 mean_abs=0.0383167257 mean_nll=4.98519656 nll_delta_vs_engine_fp32=0.00456417952
+mode=engine-ggml-integer-ffn positions=114 top1_vs_engine_fp32=113 max_abs=0.308936596 mean_abs=0.0383167257 mean_nll=4.98519656 nll_delta_vs_engine_fp32=0.00456417952
+mode=llama-ggml-reference positions=114 top1_vs_engine_fp32=113 max_abs=0.549772263 mean_abs=0.0535949924 mean_nll=4.97931959 nll_delta_vs_engine_fp32=-0.00131278773
+integer_ffn_vs_head_max=0
+integer_ffn_vs_original active=0 max_abs=6.67572021e-06 mean_abs=5.05365213e-07 top1=114/114
+integer_head_vs_original max_abs=6.67572021e-06 mean_abs=5.05365213e-07 top1=114/114
+partial_ggml_vs_llama max_abs=0.607481956 mean_abs=0.0515855466 top1=112/114

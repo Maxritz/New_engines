@@ -1,0 +1,4 @@
+group_size=16 layer_batches=32 stream_observations=128 avg_retained_activation_energy=0.806289 batch_union_group_fraction=0.881836
+group_size=32 layer_batches=32 stream_observations=128 avg_retained_activation_energy=0.750749 batch_union_group_fraction=0.882812
+group_size=64 layer_batches=32 stream_observations=128 avg_retained_activation_energy=0.704818 batch_union_group_fraction=0.888672
+group_size=128 layer_batches=32 stream_observations=128 avg_retained_activation_energy=0.658197 batch_union_group_fraction=0.859375

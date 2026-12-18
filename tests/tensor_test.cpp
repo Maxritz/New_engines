@@ -67,6 +67,17 @@ int main() {
             for(std::size_t first=0;first<nr;++first){auto count=nr-first;std::vector<float> slice(nt*count);a.multiply_batch_rows(x.data(),slice.data(),nt,first,count);for(int t=0;t<nt;++t)for(std::size_t r=0;r<count;++r)check(std::abs(slice[t*count+r]-out[t*nr+first+r])<0.02f);}
             for(std::size_t r=0;r<nr;++r){a.row(r,w.data());for(int t=0;t<nt;++t){double want=0;for(std::size_t j=0;j<nc;++j)want+=double(w[j])*x[t*nc+j];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.05+0.00004*std::abs(want));}}
         }}
+        // Q6_K four-token strided row partitions, including tails and padding.
+        {std::mt19937 gen(788);constexpr std::size_t cols=512,nt=4;
+         for(std::size_t rows:{1u,3u,7u,9u,17u}){
+            Bytes raw(rows*(cols/256)*210);for(std::size_t b=0;b<rows*(cols/256);++b){auto* p=raw.data()+b*210;for(int j=0;j<210;++j)p[j]=std::uint8_t(gen());p[208]=0;p[209]=0x38;}
+            engine::cpu::Matrix a(make(14,cols,rows,std::move(raw)));std::vector<float>x(nt*cols),ref(nt*rows);for(auto& v:x)v=float(int(gen()%201)-100)/31.f;a.multiply_batch(x.data(),ref.data(),nt);
+            const auto stride=rows+3;for(std::size_t first=0;first<rows;++first)for(std::size_t count=1;count<=rows-first;++count){
+                std::vector<float> out(nt*stride,-999.f);const bool supported=a.multiply_batch4_q6_rows_strided(x.data(),out.data()+1,first,count,stride);
+                for(std::size_t t=0;t<nt;++t)for(std::size_t j=0;j<stride;++j){const float value=out[t*stride+j];if(supported && j>=1 && j<1+count)check(value==ref[t*rows+first+j-1]);else check(value==-999.f);}
+            }
+         }
+        }
         // Q8 four-token strided row partitions: odd tails, nonzero starts,
         // untouched padding and signed values/scales. Scalar build returns false.
         {std::mt19937 gen(787);constexpr std::size_t cols=96,nt=4;

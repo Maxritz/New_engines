@@ -1,0 +1,5 @@
+bd5e1504ba5de52985cf718d2c825a1b53854137586a7f1314e7fadce56bcf05  google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf.part1
+34ad628aed40eea1e849e698099aa90d2264fbc50370f39f867e1086fe7e7f27  google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf.part2
+e4f40a1e4a62eb60cb8c188c06538e8f3850c074127ce060a4700f42f7836e0e  google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf.part3
+c1e29c48d07816385a6f491390ebb159bec9372b84b4c9017b32d0eb3889af6f  google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf.part4
+39f947b4fdfec124bd1c8f0fb29b89a098794e4615e01b22726fe8280aaf8e07  google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf.part5

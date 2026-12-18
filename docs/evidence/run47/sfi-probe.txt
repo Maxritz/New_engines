@@ -1,0 +1,6 @@
+context_end=256 mode=sink4-recent32 samples=60 mean_cos=0.951744 mean_rms=0.0187733 mean_retained_mass=0.570452
+context_end=256 mode=reused-top16 samples=60 mean_cos=0.961012 mean_rms=0.0169034 mean_retained_mass=0.618911
+context_end=512 mode=sink4-recent32 samples=60 mean_cos=0.931767 mean_rms=0.02167 mean_retained_mass=0.495144
+context_end=512 mode=reused-top16 samples=60 mean_cos=0.942084 mean_rms=0.0198627 mean_retained_mass=0.531729
+context_end=1024 mode=sink4-recent32 samples=60 mean_cos=0.92389 mean_rms=0.0237054 mean_retained_mass=0.482773
+context_end=1024 mode=reused-top16 samples=60 mean_cos=0.944383 mean_rms=0.0211739 mean_retained_mass=0.52256

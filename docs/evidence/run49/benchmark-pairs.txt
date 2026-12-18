@@ -1,0 +1,36 @@
+pair=1 version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.00013 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=639.591 samples_ms=639.591,
+engine_serial median_ms=1664.22 samples_ms=1664.22,
+llama_batched median_ms=447.404 samples_ms=447.404,
+pair=1 version=candidate
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000324 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=616.253 samples_ms=616.253,
+engine_serial median_ms=1668.79 samples_ms=1668.79,
+llama_batched median_ms=365.559 samples_ms=365.559,
+pair=2 version=candidate
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000156 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=531.954 samples_ms=531.954,
+engine_serial median_ms=1493.34 samples_ms=1493.34,
+llama_batched median_ms=339.258 samples_ms=339.258,
+pair=2 version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000297 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=656.012 samples_ms=656.012,
+engine_serial median_ms=1678.91 samples_ms=1678.91,
+llama_batched median_ms=460.687 samples_ms=460.687,
+pair=3 version=baseline
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000141 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=660.447 samples_ms=660.447,
+engine_serial median_ms=1602.94 samples_ms=1602.94,
+llama_batched median_ms=364.449 samples_ms=364.449,
+pair=3 version=candidate
+load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+streams=4 ticks=4 tokens=16 context_per_sequence=256 reference_context_per_sequence=256 threads=2 flash=--no-flash activation=FP32 reference_weights=original-quantized packed_head_bytes=0 pack_setup_ms=0.000151 kv=F32 rounds=1 warmup=1 checksum=244.151
+engine_batched median_ms=566.981 samples_ms=566.981,
+engine_serial median_ms=1546.7 samples_ms=1546.7,
+llama_batched median_ms=358.445 samples_ms=358.445,

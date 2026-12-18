@@ -1,0 +1,19 @@
+floor_ns=49.6035
+round=1 tracing=1 elapsed_ms=630.453 checksum=73.1508
+op=q calls=112 ms=69.2604
+op=k calls=112 ms=34.8874
+op=v calls=112 ms=34.3735
+op=attention calls=112 ms=6.02109
+op=attn_out calls=112 ms=64.5411
+op=head calls=4 ms=175.975
+op=ffn_fused calls=112 ms=236.618
+round=1 tracing=0 elapsed_ms=628.394 checksum=97.5344
+round=2 tracing=0 elapsed_ms=640.91 checksum=121.918
+round=2 tracing=1 elapsed_ms=622.28 checksum=146.302
+op=q calls=112 ms=68.2121
+op=k calls=112 ms=34.6084
+op=v calls=112 ms=33.3253
+op=attention calls=112 ms=5.44491
+op=attn_out calls=112 ms=63.576
+op=head calls=4 ms=175.245
+op=ffn_fused calls=112 ms=233.131

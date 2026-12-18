@@ -1,0 +1,1 @@
+streams=4 ticks=4 threads=2 logit_values=2430976 top1_changed=1 max_abs=0.905592 relative_rms=0.0334513 exact_ms=487.527 approx_ms=1249.75 (cold, no warmup; not a benchmark)
