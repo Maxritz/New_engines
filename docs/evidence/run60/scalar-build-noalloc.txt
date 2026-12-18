@@ -1,0 +1,8 @@
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 88%] Built target engine_llama
+[100%] Built target parallel_speculative_test
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 88%] Built target engine_llama
+[100%] Built target llama_model_test

@@ -1,0 +1,6 @@
+round=1 trials=30 k=4 accepted=74 rejections=16 bonuses=14 draft_ms=147.439 prepare_ms=9.72896 serial_ms=79.4848 parallel_cached_ms=70.4991 parallel_with_prepare_ms=80.228
+round=2 trials=30 k=4 accepted=89 rejections=14 bonuses=16 draft_ms=130.93 prepare_ms=9.33053 serial_ms=74.1632 parallel_cached_ms=65.542 parallel_with_prepare_ms=74.8725
+round=3 trials=30 k=4 accepted=72 rejections=18 bonuses=12 draft_ms=137.742 prepare_ms=9.90859 serial_ms=79.3801 parallel_cached_ms=69.4907 parallel_with_prepare_ms=79.3993
+round=4 trials=30 k=4 accepted=69 rejections=19 bonuses=11 draft_ms=132.011 prepare_ms=9.17889 serial_ms=76.8188 parallel_cached_ms=67.4086 parallel_with_prepare_ms=76.5875
+round=5 trials=30 k=4 accepted=62 rejections=18 bonuses=12 draft_ms=128.373 prepare_ms=9.3255 serial_ms=73.8633 parallel_cached_ms=64.9005 parallel_with_prepare_ms=74.226
+measured_trials=150 accepted=366 rejections=85 bonuses=65 mismatches=0 layer0_kv_and_correction_replay=PASS checksum_including_warmup=1541185

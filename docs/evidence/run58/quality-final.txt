@@ -1,0 +1,2 @@
+cdf_reconstruction_max_tv=1.59152e-08 vocab=33,257 q=uniform,near_target
+comparisons=28000 same_uniform_token_mismatches=0 approximate_rejections=14556 near_zero_fallback=PASS boundary=PASS

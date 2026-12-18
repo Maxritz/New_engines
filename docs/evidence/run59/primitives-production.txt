@@ -1,0 +1,1 @@
+philox_known_vector=PASS softmax_chunks=PASS residual_frequency=0.33218,0.66782 target_frequency=0.098025,0.301042,0.600933 acceptance_comparisons=10000 zero_residual=PASS
