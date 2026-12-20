@@ -1,0 +1,10 @@
+[ 44%] Built target engine_cpu
+[ 55%] Built target engine_gguf
+[ 88%] Built target engine_llama
+[100%] Building CXX object CMakeFiles/llama_model_test.dir/tests/llama_model_test.cpp.o
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 88%] Built target engine_llama
+[100%] Built target parallel_speculative_test

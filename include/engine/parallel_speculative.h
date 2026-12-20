@@ -34,4 +34,35 @@ SampledVerification verify_sampled_draft_parallel(LlamaModel& model,
     const std::vector<std::int32_t>& draft,const std::vector<float>& prefix_logits,
     const std::vector<PreparedProposal>& proposals,const std::vector<double>& acceptance_uniforms,
     double final_uniform,ThreadPool& pool);
+// Complete opt-in default-sequence step using the parallel verifier. Same
+// provenance, tokenizer, context, sampling and rollback requirements as
+// speculative_depth_step; the caller-owned pool has the restrictions above.
+// Proposal snapshots take ownership of the sampled distributions, avoiding a
+// second vocabulary-sized copy. The final proposed draft token is decoded only
+// if accepted, avoiding an unnecessary forward on rejection. Observer call
+// order/count therefore differs from the serial step. Not integrated into the
+// stream scheduler.
+SpeculativeStep speculative_depth_step_parallel(LlamaModel& target,LlamaModel& draft,
+    std::vector<float>& target_logits,std::vector<float>& draft_logits,
+    std::size_t max_draft,const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng,ThreadPool& pool);
+
+// Bounded multi-step generation, with a hard maximum on committed output tokens.
+// The entire call is transactional on error: positions, caller logits and RNG
+// revert to their entry state. Observer/host side effects cannot be undone.
+// A zero token budget is a no-op. The caller must choose a budget and context
+// that accommodate speculative suffixes; on stop, the stop token is committed.
+// This remains single-sequence and plain-softmax; pool and tokenizer contracts
+// are identical to speculative_depth_step_parallel.
+struct ParallelGeneration {
+    std::vector<std::int32_t> tokens;
+    std::size_t accepted = 0;
+    std::size_t steps = 0;
+    bool stopped = false;
+};
+ParallelGeneration speculative_generate_parallel(LlamaModel& target,LlamaModel& draft,
+    std::vector<float>& target_logits,std::vector<float>& draft_logits,
+    std::size_t max_tokens,std::size_t max_draft,const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng,ThreadPool& pool);
+
 }

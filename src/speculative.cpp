@@ -1,5 +1,6 @@
 #include "engine/speculative.h"
 #include "engine/sampling_primitives.h"
+#include "engine/parallel_speculative.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -125,11 +126,11 @@ SampledVerification verify_sampled_draft_batched(LlamaModel& model,const std::ve
         model.rewind(start+accepted);return {accepted,next,std::move(next_logits)};
     } catch(...){model.rewind(start);throw;}
 }
-SpeculativeStep speculative_depth_step(LlamaModel& target,LlamaModel& draft,
+static SpeculativeStep depth_step_impl(LlamaModel& target,LlamaModel& draft,
     std::vector<float>& target_logits,std::vector<float>& draft_logits,std::size_t max_draft,
-    const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng) {
+    const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng,ThreadPool* pool) {
     const auto vocab=target.vocab_size();const auto start=target.position();
-    if(&target==&draft || !vocab || vocab!=draft.vocab_size() || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()) ||
+    if(&target==&draft || &target_logits==&draft_logits || !vocab || vocab!=draft.vocab_size() || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()) ||
        start!=draft.position() || target_logits.size()!=vocab || draft_logits.size()!=vocab || max_draft==std::numeric_limits<std::size_t>::max())
         throw std::invalid_argument("invalid depth speculation state");
     for(float x:target_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite target logits");
@@ -137,14 +138,23 @@ SpeculativeStep speculative_depth_step(LlamaModel& target,LlamaModel& draft,
     for(auto t:stop_tokens)if(t<0 || std::size_t(t)>=vocab)throw std::invalid_argument("invalid stop token");
     auto is_stop=[&](std::int32_t t){return std::find(stop_tokens.begin(),stop_tokens.end(),t)!=stop_tokens.end();};
     auto gen=rng;std::uniform_real_distribution<double> uniform(0,1);auto qlog=draft_logits;
-    std::vector<std::int32_t> proposals;std::vector<std::vector<double>> probs;std::vector<double> uniforms;
+    std::vector<std::int32_t> proposals;std::vector<std::vector<double>> probs;std::vector<PreparedProposal> prepared;std::vector<double> uniforms;
+    bool deferred_last=false;
     try {
         for(std::size_t i=0;i<max_draft;++i){
             auto q=softmax_prob(qlog.data(),vocab);auto t=sample_weights(q,1,uniform(gen));
-            proposals.push_back(t);probs.push_back(std::move(q));uniforms.push_back(uniform(gen));qlog=draft.decode(t);
+            proposals.push_back(t);if(pool)prepared.emplace_back(std::move(q));else probs.push_back(std::move(q));uniforms.push_back(uniform(gen));
+            // The last proposed token is not needed to form another proposal.
+            // Decode it only if the verifier accepts it; on rejection this
+            // avoids a draft forward whose KV would immediately be discarded.
+            const bool last=i+1==max_draft || is_stop(t);
+            if(pool && last)deferred_last=true;else qlog=draft.decode(t);
             if(is_stop(t))break;
         }
-        auto checked=verify_sampled_draft_batched(target,proposals,target_logits,probs,uniforms,uniform(gen));
+        const double final_uniform=uniform(gen);
+        auto checked=pool?verify_sampled_draft_parallel(target,proposals,target_logits,prepared,uniforms,final_uniform,*pool)
+                         :verify_sampled_draft_batched(target,proposals,target_logits,probs,uniforms,final_uniform);
+        if(deferred_last && checked.accepted==proposals.size())qlog=draft.decode(proposals.back());
         draft.rewind(start+checked.accepted);
         SpeculativeStep out;out.accepted=checked.accepted;out.tokens.assign(proposals.begin(),proposals.begin()+checked.accepted);
         const bool accepted_stop=!out.tokens.empty() && is_stop(out.tokens.back());
@@ -153,6 +163,36 @@ SpeculativeStep speculative_depth_step(LlamaModel& target,LlamaModel& draft,
         else {out.tokens.push_back(checked.next_token);out.stopped=is_stop(checked.next_token);plog=target.decode(checked.next_token);qlog=draft.decode(checked.next_token);}
         target_logits.swap(plog);draft_logits.swap(qlog);rng=gen;return out;
     }catch(...){target.rewind(start);draft.rewind(start);throw;}
+}
+SpeculativeStep speculative_depth_step(LlamaModel& target,LlamaModel& draft,
+    std::vector<float>& target_logits,std::vector<float>& draft_logits,std::size_t max_draft,
+    const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng) {
+    return depth_step_impl(target,draft,target_logits,draft_logits,max_draft,stop_tokens,rng,nullptr);
+}
+SpeculativeStep speculative_depth_step_parallel(LlamaModel& target,LlamaModel& draft,
+    std::vector<float>& target_logits,std::vector<float>& draft_logits,std::size_t max_draft,
+    const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng,ThreadPool& pool) {
+    return depth_step_impl(target,draft,target_logits,draft_logits,max_draft,stop_tokens,rng,&pool);
+}
+ParallelGeneration speculative_generate_parallel(LlamaModel& target,LlamaModel& draft,
+    std::vector<float>& target_logits,std::vector<float>& draft_logits,
+    std::size_t max_tokens,std::size_t max_draft,const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng,ThreadPool& pool) {
+    ParallelGeneration out;if(!max_tokens)return out;
+    // Reject incompatible entry state before saving a shared model twice.
+    if(&target==&draft || &target_logits==&draft_logits || target.position()!=draft.position())throw std::invalid_argument("invalid parallel generation state");
+    const auto start=target.position();auto old_target=target_logits,old_draft=draft_logits;auto old_rng=rng;
+    try {
+        while(out.tokens.size()<max_tokens){
+            const auto remaining=max_tokens-out.tokens.size();
+            const auto depth=std::min(max_draft,remaining-1);
+            auto step=speculative_depth_step_parallel(target,draft,target_logits,draft_logits,depth,stop_tokens,rng,pool);
+            out.tokens.insert(out.tokens.end(),step.tokens.begin(),step.tokens.end());
+            out.accepted+=step.accepted;++out.steps;
+            if(step.stopped){out.stopped=true;break;}
+        }
+        return out;
+    }catch(...){target.rewind(start);draft.rewind(start);target_logits.swap(old_target);draft_logits.swap(old_draft);rng=old_rng;throw;}
 }
 GreedyVerification verify_greedy_draft_batched(LlamaModel& model,const std::vector<std::int32_t>& draft,const std::vector<float>& next_logits) {
     const auto vocab=model.vocab_size();

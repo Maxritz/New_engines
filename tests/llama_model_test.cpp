@@ -236,6 +236,35 @@ static void sampled_and_multisequence_test(const std::string& path) {
      try{verify_sampled_draft_parallel(parallel,draft,bad_logits,prepared,uniforms,0.37,pool);}catch(const std::invalid_argument&){bad=true;}check(bad && parallel.position()==1 && observer_calls==0);
      bad=false;try{verify_sampled_draft_parallel(parallel,draft,parallel_seed,prepared,uniforms,0.37,pool);}catch(const std::runtime_error&){bad=true;}check(bad && parallel.position()==1 && observer_calls>0);parallel.set_tensor_observer(nullptr);
     }
+    // Compare complete serial and parallel generation steps, including RNG,
+    // stop behavior, every fixture layer's KV, and transactional failure.
+    { LlamaModel ta(path,8,1024*1024),da(path,8,1024*1024),tb(path,8,1024*1024),db(path,8,1024*1024);ThreadPool pool(2);
+      std::mt19937_64 ra(918273),rb=ra;
+      for(int trial=0;trial<100;++trial){ta.reset();da.reset();tb.reset();db.reset();
+        auto pa=ta.decode(1),qa=da.decode(1),pb=tb.decode(1),qb=db.decode(1);
+        std::vector<std::int32_t> stops;if(trial%3==0)for(int i=0;i<8;++i)stops.push_back(i);
+        auto a=speculative_depth_step(ta,da,pa,qa,trial%5,stops,ra);
+        auto b=speculative_depth_step_parallel(tb,db,pb,qb,trial%5,stops,rb,pool);
+        check(a.tokens==b.tokens && a.accepted==b.accepted && a.stopped==b.stopped && pa==pb && qa==qb && ra==rb);
+        for(std::size_t layer=0;layer<2;++layer){std::vector<float> k,v,x,y;ta.copy_kv_cache(layer,k,v);tb.copy_kv_cache(layer,x,y);check(k==x && v==y);da.copy_kv_cache(layer,k,v);db.copy_kv_cache(layer,x,y);check(k==x && v==y);}
+      }
+      ta.reset();da.reset();auto pa=ta.decode(1),qa=da.decode(1);auto oldp=pa,oldq=qa;auto oldr=ra;bool failed=false;
+      try{speculative_depth_step_parallel(ta,da,pa,qa,9,{},ra,pool);}catch(const std::exception&){failed=true;}
+      check(failed && ta.position()==1 && da.position()==1 && pa==oldp && qa==oldq && ra==oldr);
+      // Multi-step token budget, stop and whole-call rollback after partial work.
+      ta.reset();da.reset();tb.reset();db.reset();pa=ta.decode(1);qa=da.decode(1);auto pb=tb.decode(1),qb=db.decode(1);ra.seed(123);rb=ra;
+      auto result=speculative_generate_parallel(ta,da,pa,qa,6,3,{},ra,pool);std::vector<std::int32_t> expected;
+      while(expected.size()<6){auto x=speculative_depth_step(tb,db,pb,qb,std::min<std::size_t>(3,5-expected.size()),{},rb);expected.insert(expected.end(),x.tokens.begin(),x.tokens.end());}
+      check(result.tokens==expected && result.tokens.size()==6 && !result.stopped && pa==pb && qa==qb && ra==rb);
+      ta.reset();da.reset();pa=ta.decode(1);qa=da.decode(1);oldp=pa;oldq=qa;oldr=ra;failed=false;
+      std::vector<std::vector<float>> keys(4),values(4);for(std::size_t layer=0;layer<2;++layer){ta.copy_kv_cache(layer,keys[layer],values[layer]);da.copy_kv_cache(layer,keys[layer+2],values[layer+2]);}
+      try{speculative_generate_parallel(ta,da,pa,qa,10,0,{},ra,pool);}catch(const std::exception&){failed=true;}
+      check(failed && ta.position()==1 && da.position()==1 && pa==oldp && qa==oldq && ra==oldr);
+      for(std::size_t layer=0;layer<2;++layer){std::vector<float> k,v;ta.copy_kv_cache(layer,k,v);check(k==keys[layer] && v==values[layer]);da.copy_kv_cache(layer,k,v);check(k==keys[layer+2] && v==values[layer+2]);}
+      failed=false;try{speculative_generate_parallel(ta,da,pa,pa,1,0,{},ra,pool);}catch(const std::invalid_argument&){failed=true;}check(failed && ta.position()==1 && da.position()==1 && ra==oldr);
+      std::vector<std::int32_t> allstops{0,1,2,3,4,5,6,7};auto stopped=speculative_generate_parallel(ta,da,pa,qa,6,3,allstops,ra,pool);check(stopped.stopped && stopped.tokens.size()==1);
+      auto zero=speculative_generate_parallel(ta,da,pa,qa,0,3,{},ra,pool);check(zero.tokens.empty() && zero.steps==0);
+    }
     q[token]=0;bad=false;try{verify_sampled_draft_batched(s,{token},seed,{q},{0.0},0.5);}catch(const std::invalid_argument&){bad=true;}check(bad && s.position()==1);
 }
 static void parallel_trace_test(const std::string& path) {
@@ -247,6 +276,21 @@ static void parallel_trace_test(const std::string& path) {
     check(trace.entries[static_cast<std::size_t>(TraceOp::FfnFused)].calls==6);
     check(trace.entries[static_cast<std::size_t>(TraceOp::Gate)].calls==0);
     traced.set_trace(nullptr);
+}
+static void moe_occupancy_trace_test(const std::string& path) {
+    using namespace engine::cpu;
+    for(int threads:{1,2,3}) {
+        LlamaModel traced(path,8,1024*1024),plain(path,8,1024*1024);traced.set_threads(threads);plain.set_threads(threads);
+        for(int i=0;i<4;++i){traced.create_sequence(i);plain.create_sequence(i);}
+        Trace tr;traced.set_trace(&tr);
+        for(int tick=0;tick<3;++tick){std::vector<SequenceToken> batch;for(int i=0;i<4;++i)batch.push_back({std::uint64_t(i),std::int32_t((tick+i)%7+1)});check(traced.decode_sequences(batch)==plain.decode_sequences(batch));}
+        // Two layers, three invocations, four tokens, four selected experts.
+        check(tr.moe_routed_slots==96);
+        std::uint64_t routed=0;for(std::size_t i=0;i<4;++i)routed+=(i+1)*tr.moe_expert_batch_histogram[i];
+        check(tr.moe_expert_batch_histogram[4]==0 && routed==tr.moe_routed_slots);
+        tr.clear();check(tr.moe_routed_slots==0);for(auto n:tr.moe_expert_batch_histogram)check(n==0);
+        traced.set_trace(nullptr);
+    }
 }
 static void q8_parallel_schedule_test(const std::string& path) {
     using namespace engine::cpu;
@@ -434,11 +478,14 @@ int main(int argc,char** argv) {
         make_model(path,8,true,2,3);continuous_test(path);
         // Parallel routed experts: compare against single-thread instances over
         // mixed batches, KV, rewinds, error rollback, and both architectures.
-        make_model(path,8,true,4,8);continuous_test(path);
+        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);
         make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);
-        {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);parallel.set_threads(3);
-         for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
+        {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);
+         for(std::size_t threads:{2u,3u,4u,7u}){parallel.set_threads(threads);
+          for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
              serial.reset();parallel.reset();auto a=serial.prefill(ids),b=parallel.prefill(ids);check(a==b);
+             for(std::size_t layer=0;layer<2;++layer){std::vector<float> ak,av,bk,bv;serial.copy_kv_cache(layer,ak,av);parallel.copy_kv_cache(layer,bk,bv);check(ak==bk && av==bv);}
+          }
          }}
         make_model(path,8,true,0);bad=false;try{engine::cpu::LlamaModel unsupported(path,8,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;

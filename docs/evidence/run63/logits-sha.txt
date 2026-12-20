@@ -1,0 +1,2 @@
+864fcdee451c48424bfbde8b60fb833b330ad8dc01f5f2d5ac3434df34f5665e  build/moe-baseline-logits.bin
+864fcdee451c48424bfbde8b60fb833b330ad8dc01f5f2d5ac3434df34f5665e  build/moe-candidate-logits.bin
