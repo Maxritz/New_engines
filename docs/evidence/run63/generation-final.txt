@@ -1,0 +1,16 @@
+round=1 mode=target_only trials=12 tokens=192 accepted=0 steps=0 total_ms=179.264 ms_per_token=0.933665 checksum=1786238
+round=1 mode=serial_spec trials=12 tokens=192 accepted=128 steps=64 total_ms=519.45 ms_per_token=2.70547 checksum=2169841
+round=1 mode=parallel_spec trials=12 tokens=192 accepted=128 steps=64 total_ms=507.01 ms_per_token=2.64068 checksum=2169841
+round=2 mode=target_only trials=12 tokens=192 accepted=0 steps=0 total_ms=175.704 ms_per_token=0.915123 checksum=1641125
+round=2 mode=serial_spec trials=12 tokens=192 accepted=131 steps=61 total_ms=513.011 ms_per_token=2.67193 checksum=1795778
+round=2 mode=parallel_spec trials=12 tokens=192 accepted=131 steps=61 total_ms=491.354 ms_per_token=2.55914 checksum=1795778
+round=3 mode=target_only trials=12 tokens=192 accepted=0 steps=0 total_ms=178.323 ms_per_token=0.928765 checksum=2184862
+round=3 mode=serial_spec trials=12 tokens=192 accepted=130 steps=62 total_ms=534.67 ms_per_token=2.78474 checksum=1834660
+round=3 mode=parallel_spec trials=12 tokens=192 accepted=130 steps=62 total_ms=523.859 ms_per_token=2.72843 checksum=1834660
+round=4 mode=target_only trials=12 tokens=192 accepted=0 steps=0 total_ms=190.817 ms_per_token=0.993838 checksum=2085213
+round=4 mode=serial_spec trials=12 tokens=192 accepted=123 steps=69 total_ms=623.043 ms_per_token=3.24502 checksum=1610783
+round=4 mode=parallel_spec trials=12 tokens=192 accepted=123 steps=69 total_ms=556.391 ms_per_token=2.89787 checksum=1610783
+round=5 mode=target_only trials=12 tokens=192 accepted=0 steps=0 total_ms=181.88 ms_per_token=0.94729 checksum=1762550
+round=5 mode=serial_spec trials=12 tokens=192 accepted=126 steps=66 total_ms=577.661 ms_per_token=3.00865 checksum=1873318
+round=5 mode=parallel_spec trials=12 tokens=192 accepted=126 steps=66 total_ms=543.362 ms_per_token=2.83001 checksum=1873318
+paired_serial_parallel_histories_logits_rng=PASS

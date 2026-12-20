@@ -1,0 +1,43 @@
+[ 11%] Building CXX object CMakeFiles/engine_gguf.dir/src/gguf.cpp.o
+[ 22%] Building CXX object CMakeFiles/engine_cpu.dir/src/thread_pool.cpp.o
+[ 22%] Building CXX object CMakeFiles/engine_cpu.dir/src/cpu.cpp.o
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/quant.cpp.o
+[ 33%] Linking CXX static library libengine_gguf.a
+[ 33%] Built target engine_gguf
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/ops.cpp.o
+/home/user/New_engines/src/ops.cpp: In lambda function:
+/home/user/New_engines/src/ops.cpp:139:13: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  139 |             if(v.empty())return false;std::less<const float*> less;
+      |             ^~
+/home/user/New_engines/src/ops.cpp:139:39: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  139 |             if(v.empty())return false;std::less<const float*> less;
+      |                                       ^~~
+[ 44%] Building CXX object CMakeFiles/engine_cpu.dir/src/loopres.cpp.o
+[ 44%] Building CXX object CMakeFiles/engine_cpu.dir/src/decoder.cpp.o
+[ 55%] Building CXX object CMakeFiles/engine_cpu.dir/src/tensor.cpp.o
+/home/user/New_engines/src/tensor.cpp: In function 'void engine::cpu::f32_gemv(const uint8_t*, const float*, float*, std::size_t, std::size_t)':
+/home/user/New_engines/src/tensor.cpp:242:9: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+  242 |         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
+      |         ^~~
+/home/user/New_engines/src/tensor.cpp:242:65: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+  242 |         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
+      |                                                                 ^~~~~~
+[ 55%] Linking CXX static library libengine_cpu.a
+[ 55%] Built target engine_cpu
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/microbatch.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/speculative.cpp.o
+[ 77%] Building CXX object CMakeFiles/engine_llama.dir/src/experimental_speculative.cpp.o
+[ 77%] Building CXX object CMakeFiles/engine_llama.dir/src/sampling_primitives.cpp.o
+[ 88%] Building CXX object CMakeFiles/engine_llama.dir/src/parallel_speculative.cpp.o
+[ 88%] Linking CXX static library libengine_llama.a
+[ 88%] Built target engine_llama
+[ 88%] Building CXX object CMakeFiles/llama_model_test.dir/tests/llama_model_test.cpp.o
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 88%] Built target engine_llama
+[100%] Building CXX object CMakeFiles/parallel_speculative_test.dir/tests/parallel_speculative_test.cpp.o
+[100%] Linking CXX executable parallel_speculative_test
+[100%] Built target parallel_speculative_test

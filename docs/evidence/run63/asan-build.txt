@@ -1,0 +1,22 @@
+-- Configuring done (0.1s)
+-- Generating done (0.3s)
+-- Build files have been written to: /home/user/New_engines/build/asan
+[ 44%] Built target engine_cpu
+[ 55%] Built target engine_gguf
+[ 55%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 55%] Building CXX object CMakeFiles/engine_llama.dir/src/speculative.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/parallel_speculative.cpp.o
+[ 66%] Linking CXX static library libengine_llama.a
+[ 88%] Built target engine_llama
+[100%] Building CXX object CMakeFiles/llama_model_test.dir/tests/llama_model_test.cpp.o
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/parallel_speculative.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/speculative.cpp.o
+[ 66%] Linking CXX static library libengine_llama.a
+[ 88%] Built target engine_llama
+[ 88%] Building CXX object CMakeFiles/parallel_speculative_test.dir/tests/parallel_speculative_test.cpp.o
+[100%] Linking CXX executable parallel_speculative_test
+[100%] Built target parallel_speculative_test

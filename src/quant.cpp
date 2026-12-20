@@ -685,19 +685,27 @@ bool gemm4_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t ro
                 }
             } else {
                 const auto* sc=p+4;const auto* qs=p+16;const float d=fp16_to_fp32_f16c(p),dm=fp16_to_fp32_f16c(p+2);
-                for(std::size_t group=0;group<8;++group) {
-                    const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
-                    const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
-                    const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
-                    const auto* packed=qs+(group/2)*32;
-                    for(int g=0;g<4;++g) {
-                        auto raw=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(packed+g*8));
-                        if(group%2)raw=_mm_srli_epi16(raw,4);
-                        raw=_mm_and_si128(raw,mask);
-                        const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
-                        const auto* v=x+b*256+group*32+g*8;
-                        s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
-                        s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                // Adjacent groups share packed bytes (low/high nibbles).
+                // Decode both from one load while retaining group/FMA order.
+                for(std::size_t pair=0;pair<4;++pair) {
+                    const auto* packed=qs+pair*32;
+                    const auto a0=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed));
+                    const auto a1=_mm_loadu_si128(reinterpret_cast<const __m128i*>(packed+16));
+                    for(std::size_t side=0;side<2;++side) {
+                        const auto group=pair*2+side;
+                        const int scale=group<4?sc[group]&63:(sc[group+4]&15)|((sc[group-4]>>6)<<4);
+                        const int minimum=group<4?sc[group+4]&63:(sc[group+4]>>4)|((sc[group]>>6)<<4);
+                        const auto vs=_mm256_set1_ps(d*scale),vm=_mm256_set1_ps(dm*minimum);
+                        auto lo=side?_mm_srli_epi16(a0,4):a0;
+                        auto hi=side?_mm_srli_epi16(a1,4):a1;
+                        lo=_mm_and_si128(lo,mask);hi=_mm_and_si128(hi,mask);
+                        for(int g=0;g<4;++g) {
+                            auto raw=g<2?lo:hi;if(g%2)raw=_mm_srli_si128(raw,8);
+                            const auto w=_mm256_sub_ps(_mm256_mul_ps(vs,_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(raw))),vm);
+                            const auto* v=x+b*256+group*32+g*8;
+                            s0=_mm256_fmadd_ps(w,_mm256_loadu_ps(v),s0); s1=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+cols),s1);
+                            s2=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+2*cols),s2); s3=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+3*cols),s3);
+                        }
                     }
                 }
             }

@@ -1,0 +1,5 @@
+864fcdee451c48424bfbde8b60fb833b330ad8dc01f5f2d5ac3434df34f5665e  build/run66-baseline-logits.bin
+864fcdee451c48424bfbde8b60fb833b330ad8dc01f5f2d5ac3434df34f5665e  build/run66-q4-logits.bin
+ 9723904 build/run66-baseline-logits.bin
+ 9723904 build/run66-q4-logits.bin
+19447808 total

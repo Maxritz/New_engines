@@ -1,0 +1,277 @@
+[  1%] Built target engine_gguf
+[  5%] Built target engine_cpu
+[  6%] Building CXX object CMakeFiles/paired_stats_test.dir/tests/paired_stats_test.cpp.o
+[  7%] Building CXX object CMakeFiles/engine_tokenizer.dir/src/tokenizer.cpp.o
+[  7%] Linking CXX executable paired_stats_test
+[  7%] Built target paired_stats_test
+[ 10%] Built target engine_llama
+[ 11%] Building CXX object CMakeFiles/gguf_inspect.dir/src/gguf_inspect.cpp.o
+[ 11%] Linking CXX static library libengine_tokenizer.a
+[ 11%] Built target engine_tokenizer
+[ 12%] Building CXX object CMakeFiles/cpu_bench.dir/bench/cpu_bench.cpp.o
+[ 12%] Linking CXX executable cpu_bench
+[ 12%] Linking CXX executable gguf_inspect
+[ 12%] Built target cpu_bench
+[ 12%] Building CXX object CMakeFiles/quant_bench.dir/bench/quant_bench.cpp.o
+[ 12%] Built target gguf_inspect
+[ 12%] Building CXX object CMakeFiles/thread_pool_test.dir/tests/thread_pool_test.cpp.o
+[ 13%] Linking CXX executable quant_bench
+[ 14%] Linking CXX executable thread_pool_test
+[ 14%] Built target quant_bench
+[ 15%] Building CXX object CMakeFiles/cpu_test.dir/tests/cpu_test.cpp.o
+[ 15%] Built target thread_pool_test
+[ 15%] Building CXX object CMakeFiles/quant_test.dir/tests/quant_test.cpp.o
+[ 15%] Linking CXX executable cpu_test
+[ 15%] Built target cpu_test
+[ 15%] Building CXX object CMakeFiles/loopres_test.dir/tests/loopres_test.cpp.o
+[ 16%] Linking CXX executable loopres_test
+[ 16%] Built target loopres_test
+[ 17%] Building CXX object CMakeFiles/ops_test.dir/tests/ops_test.cpp.o
+[ 18%] Linking CXX executable quant_test
+[ 18%] Built target quant_test
+[ 19%] Building CXX object CMakeFiles/decoder_test.dir/tests/decoder_test.cpp.o
+[ 19%] Linking CXX executable ops_test
+[ 19%] Built target ops_test
+[ 19%] Building CXX object CMakeFiles/tensor_test.dir/tests/tensor_test.cpp.o
+[ 19%] Linking CXX executable decoder_test
+[ 19%] Built target decoder_test
+[ 19%] Building CXX object CMakeFiles/tokenizer_test.dir/tests/tokenizer_test.cpp.o
+[ 20%] Linking CXX executable tokenizer_test
+[ 20%] Built target tokenizer_test
+[ 21%] Built target llama_model_test
+[ 22%] Building CXX object CMakeFiles/parallel_speculative_test.dir/tests/parallel_speculative_test.cpp.o
+[ 22%] Linking CXX executable parallel_speculative_test
+[ 22%] Built target parallel_speculative_test
+[ 22%] Building CXX object CMakeFiles/sampling_primitives_test.dir/tests/sampling_primitives_test.cpp.o
+[ 23%] Linking CXX executable tensor_test
+[ 23%] Built target tensor_test
+[ 24%] Building CXX object CMakeFiles/experimental_speculative_test.dir/tests/experimental_speculative_test.cpp.o
+[ 25%] Linking CXX executable sampling_primitives_test
+[ 25%] Built target sampling_primitives_test
+[ 25%] Building CXX object CMakeFiles/speculative_sampling_test.dir/tests/speculative_sampling_test.cpp.o
+[ 25%] Linking CXX executable experimental_speculative_test
+[ 25%] Built target experimental_speculative_test
+[ 26%] Building CXX object CMakeFiles/gguf_test.dir/tests/gguf_test.cpp.o
+[ 27%] Linking CXX executable speculative_sampling_test
+[ 27%] Built target speculative_sampling_test
+[ 28%] Building CXX object CMakeFiles/head_bench.dir/bench/head_bench.cpp.o
+[ 28%] Linking CXX executable gguf_test
+[ 28%] Built target gguf_test
+[ 29%] Building CXX object CMakeFiles/q6_head_bench.dir/bench/q6_head_bench.cpp.o
+[ 29%] Linking CXX executable head_bench
+[ 29%] Built target head_bench
+[ 29%] Building CXX object CMakeFiles/attention_bench.dir/bench/attention_bench.cpp.o
+[ 29%] Linking CXX executable q6_head_bench
+[ 29%] Built target q6_head_bench
+[ 30%] Building CXX object CMakeFiles/prefill_gemm_bench.dir/bench/prefill_gemm_bench.cpp.o
+[ 30%] Linking CXX executable attention_bench
+[ 30%] Built target attention_bench
+[ 31%] Building CXX object CMakeFiles/q8_q6_batch_ab.dir/bench/q8_q6_batch_ab.cpp.o
+[ 31%] Linking CXX executable prefill_gemm_bench
+[ 31%] Built target prefill_gemm_bench
+[ 32%] Building CXX object CMakeFiles/ffn_fusion_bench.dir/bench/ffn_fusion_bench.cpp.o
+[ 32%] Linking CXX executable q8_q6_batch_ab
+[ 32%] Built target q8_q6_batch_ab
+[ 33%] Building CXX object CMakeFiles/q8_activation_bench.dir/bench/q8_activation_bench.cpp.o
+[ 33%] Linking CXX executable ffn_fusion_bench
+[ 33%] Built target ffn_fusion_bench
+[ 34%] Building CXX object CMakeFiles/q8_activation_model_compare.dir/tests/q8_activation_model_compare.cpp.o
+[ 34%] Linking CXX executable q8_activation_bench
+[ 34%] Built target q8_activation_bench
+[ 35%] Building CXX object CMakeFiles/q8_head_bench.dir/bench/q8_head_bench.cpp.o
+[ 35%] Linking CXX executable q8_activation_model_compare
+[ 35%] Built target q8_activation_model_compare
+[ 36%] Building CXX object CMakeFiles/qkv_fusion_bench.dir/bench/qkv_fusion_bench.cpp.o
+[ 36%] Linking CXX executable q8_head_bench
+[ 36%] Built target q8_head_bench
+[ 37%] Building CXX object CMakeFiles/attention_dot_bench.dir/bench/attention_dot_bench.cpp.o
+[ 37%] Linking CXX executable qkv_fusion_bench
+[ 37%] Built target qkv_fusion_bench
+[ 37%] Building CXX object CMakeFiles/kquant_bench.dir/bench/kquant_bench.cpp.o
+[ 37%] Linking CXX executable attention_dot_bench
+[ 38%] Linking CXX executable kquant_bench
+[ 38%] Built target attention_dot_bench
+[ 39%] Building CXX object CMakeFiles/decode_ffn_bench.dir/bench/decode_ffn_bench.cpp.o
+[ 39%] Built target kquant_bench
+[ 40%] Building CXX object CMakeFiles/decode_ffn_compare.dir/tests/decode_ffn_compare.cpp.o
+[ 40%] Linking CXX executable decode_ffn_compare
+[ 40%] Built target decode_ffn_compare
+[ 41%] Building CXX object CMakeFiles/chunk_prefill_bench.dir/bench/chunk_prefill_bench.cpp.o
+[ 41%] Linking CXX executable decode_ffn_bench
+[ 41%] Built target decode_ffn_bench
+[ 42%] Building CXX object CMakeFiles/q8_tile_compare.dir/bench/q8_tile_compare.cpp.o
+[ 42%] Linking CXX executable chunk_prefill_bench
+[ 42%] Built target chunk_prefill_bench
+[ 42%] Building CXX object CMakeFiles/head_transposed_bench.dir/bench/head_transposed_bench.cpp.o
+[ 42%] Linking CXX executable q8_tile_compare
+[ 42%] Built target q8_tile_compare
+[ 43%] Building CXX object CMakeFiles/fp32_head_model_bench.dir/bench/fp32_head_model_bench.cpp.o
+[ 44%] Linking CXX executable head_transposed_bench
+[ 44%] Built target head_transposed_bench
+[ 45%] Building CXX object CMakeFiles/fp32_head_compare.dir/tests/fp32_head_compare.cpp.o
+[ 45%] Linking CXX executable fp32_head_model_bench
+[ 45%] Built target fp32_head_model_bench
+[ 46%] Building CXX object CMakeFiles/pool_dispatch_bench.dir/bench/pool_dispatch_bench.cpp.o
+[ 46%] Linking CXX executable fp32_head_compare
+[ 46%] Built target fp32_head_compare
+[ 47%] Building CXX object CMakeFiles/prefill_f16c_bench.dir/bench/prefill_f16c_bench.cpp.o
+[ 47%] Linking CXX executable pool_dispatch_bench
+[ 47%] Built target pool_dispatch_bench
+[ 48%] Building CXX object CMakeFiles/f16c_quant_test.dir/tests/f16c_quant_test.cpp.o
+[ 48%] Linking CXX executable f16c_quant_test
+[ 48%] Linking CXX executable prefill_f16c_bench
+[ 48%] Built target f16c_quant_test
+[ 48%] Building CXX object CMakeFiles/short_parallel_bench.dir/bench/short_parallel_bench.cpp.o
+[ 48%] Built target prefill_f16c_bench
+[ 49%] Building CXX object CMakeFiles/head_four_compare.dir/bench/head_four_compare.cpp.o
+[ 49%] Linking CXX executable head_four_compare
+[ 50%] Linking CXX executable short_parallel_bench
+[ 50%] Built target head_four_compare
+[ 50%] Built target short_parallel_bench
+[ 50%] Building CXX object CMakeFiles/head_four_model_compare.dir/tests/head_four_model_compare.cpp.o
+[ 51%] Building CXX object CMakeFiles/ggml_q8_model_bench.dir/bench/ggml_q8_model_bench.cpp.o
+[ 52%] Linking CXX executable head_four_model_compare
+[ 52%] Built target head_four_model_compare
+[ 53%] Building CXX object CMakeFiles/ggml_q8_hybrid_bench.dir/bench/ggml_q8_hybrid_bench.cpp.o
+[ 53%] Linking CXX executable ggml_q8_model_bench
+[ 53%] Built target ggml_q8_model_bench
+[ 53%] Building CXX object CMakeFiles/integer_head_model_bench.dir/bench/integer_head_model_bench.cpp.o
+[ 53%] Linking CXX executable ggml_q8_hybrid_bench
+[ 53%] Built target ggml_q8_hybrid_bench
+[ 53%] Building CXX object CMakeFiles/integer_head_kernel_bench.dir/bench/integer_head_kernel_bench.cpp.o
+[ 54%] Linking CXX executable integer_head_model_bench
+[ 54%] Built target integer_head_model_bench
+[ 54%] Building CXX object CMakeFiles/integer_iq4_ffn_model_bench.dir/bench/integer_iq4_ffn_model_bench.cpp.o
+[ 55%] Linking CXX executable integer_head_kernel_bench
+[ 56%] Linking CXX executable integer_iq4_ffn_model_bench
+[ 56%] Built target integer_head_kernel_bench
+[ 56%] Building CXX object CMakeFiles/integer_iq4_ffn_kernel_bench.dir/bench/integer_iq4_ffn_kernel_bench.cpp.o
+[ 56%] Built target integer_iq4_ffn_model_bench
+[ 56%] Building CXX object CMakeFiles/integer_iq4_ffn_model_compare.dir/tests/integer_iq4_ffn_model_compare.cpp.o
+[ 57%] Linking CXX executable integer_iq4_ffn_model_compare
+[ 57%] Built target integer_iq4_ffn_model_compare
+[ 58%] Building CXX object CMakeFiles/q4k_scale_cache_kernel_bench.dir/bench/q4k_scale_cache_kernel_bench.cpp.o
+[ 59%] Linking CXX executable integer_iq4_ffn_kernel_bench
+[ 59%] Built target integer_iq4_ffn_kernel_bench
+[ 60%] Building CXX object CMakeFiles/q4k_scale_cache_model_bench.dir/bench/q4k_scale_cache_model_bench.cpp.o
+[ 60%] Linking CXX executable q4k_scale_cache_kernel_bench
+[ 60%] Built target q4k_scale_cache_kernel_bench
+[ 61%] Building CXX object CMakeFiles/q4k_scale_cache_model_compare.dir/tests/q4k_scale_cache_model_compare.cpp.o
+[ 61%] Linking CXX executable q4k_scale_cache_model_bench
+[ 61%] Built target q4k_scale_cache_model_bench
+[ 61%] Building CXX object CMakeFiles/qkv_ggml_model_bench.dir/bench/qkv_ggml_model_bench.cpp.o
+[ 61%] Linking CXX executable q4k_scale_cache_model_compare
+[ 61%] Built target q4k_scale_cache_model_compare
+[ 61%] Building CXX object CMakeFiles/integer_iq4_qkv_model_bench.dir/bench/integer_iq4_qkv_model_bench.cpp.o
+[ 62%] Linking CXX executable qkv_ggml_model_bench
+[ 62%] Built target qkv_ggml_model_bench
+[ 62%] Building CXX object CMakeFiles/integer_iq4_q_kernel_bench.dir/bench/integer_iq4_q_kernel_bench.cpp.o
+[ 63%] Linking CXX executable integer_iq4_qkv_model_bench
+[ 63%] Built target integer_iq4_qkv_model_bench
+[ 63%] Building CXX object CMakeFiles/integer_iq4_qkv_model_compare.dir/tests/integer_iq4_qkv_model_compare.cpp.o
+[ 64%] Linking CXX executable integer_iq4_q_kernel_bench
+[ 64%] Built target integer_iq4_q_kernel_bench
+[ 64%] Building CXX object CMakeFiles/integer_q5_attention_kernel_bench.dir/bench/integer_q5_attention_kernel_bench.cpp.o
+[ 65%] Linking CXX executable integer_iq4_qkv_model_compare
+[ 65%] Built target integer_iq4_qkv_model_compare
+[ 65%] Building CXX object CMakeFiles/integer_q5_attention_model_bench.dir/bench/integer_q5_attention_model_bench.cpp.o
+[ 66%] Linking CXX executable integer_q5_attention_kernel_bench
+[ 66%] Built target integer_q5_attention_kernel_bench
+[ 66%] Building CXX object CMakeFiles/integer_q5_attention_model_compare.dir/tests/integer_q5_attention_model_compare.cpp.o
+[ 67%] Linking CXX executable integer_q5_attention_model_bench
+[ 67%] Built target integer_q5_attention_model_bench
+[ 68%] Building CXX object CMakeFiles/continuous_probe.dir/bench/continuous_probe.cpp.o
+[ 69%] Linking CXX executable integer_q5_attention_model_compare
+[ 69%] Built target integer_q5_attention_model_compare
+[ 69%] Building CXX object CMakeFiles/qwen_activation_compare.dir/bench/qwen_activation_compare.cpp.o
+[ 70%] Linking CXX executable qwen_activation_compare
+[ 70%] Linking CXX executable continuous_probe
+[ 70%] Built target qwen_activation_compare
+[ 70%] Built target continuous_probe
+[ 71%] Building CXX object CMakeFiles/prepared_scheduler_bench.dir/bench/prepared_scheduler_bench.cpp.o
+[ 71%] Building CXX object CMakeFiles/head_precision_probe.dir/bench/head_precision_probe.cpp.o
+[ 71%] Linking CXX executable prepared_scheduler_bench
+[ 71%] Built target prepared_scheduler_bench
+[ 71%] Building CXX object CMakeFiles/sherlock_trace.dir/bench/sherlock_trace.cpp.o
+[ 72%] Linking CXX executable head_precision_probe
+[ 72%] Built target head_precision_probe
+[ 72%] Building CXX object CMakeFiles/kv_planar_probe.dir/bench/kv_planar_probe.cpp.o
+[ 73%] Linking CXX executable sherlock_trace
+[ 73%] Built target sherlock_trace
+[ 73%] Building CXX object CMakeFiles/sfi_support_probe.dir/bench/sfi_support_probe.cpp.o
+[ 74%] Linking CXX executable kv_planar_probe
+[ 74%] Built target kv_planar_probe
+[ 75%] Building CXX object CMakeFiles/continuous_precision_bench.dir/bench/continuous_precision_bench.cpp.o
+[ 76%] Linking CXX executable sfi_support_probe
+[ 76%] Built target sfi_support_probe
+[ 77%] Building CXX object CMakeFiles/continuous_trace.dir/bench/continuous_trace.cpp.o
+[ 77%] Linking CXX executable continuous_precision_bench
+[ 77%] Built target continuous_precision_bench
+[ 78%] Building CXX object CMakeFiles/ffn_group_probe.dir/bench/ffn_group_probe.cpp.o
+[ 78%] Linking CXX executable continuous_trace
+[ 78%] Built target continuous_trace
+[ 79%] Building CXX object CMakeFiles/ffn_sparse_effect_probe.dir/bench/ffn_sparse_effect_probe.cpp.o
+[ 79%] Linking CXX executable ffn_group_probe
+[ 79%] Built target ffn_group_probe
+[ 80%] Building CXX object CMakeFiles/greedy_verifier_bench.dir/bench/greedy_verifier_bench.cpp.o
+[ 80%] Linking CXX executable ffn_sparse_effect_probe
+[ 80%] Built target ffn_sparse_effect_probe
+[ 81%] Building CXX object CMakeFiles/batched_greedy_verify_bench.dir/bench/batched_greedy_verify_bench.cpp.o
+[ 81%] Linking CXX executable batched_greedy_verify_bench
+[ 81%] Linking CXX executable greedy_verifier_bench
+[ 81%] Built target batched_greedy_verify_bench
+[ 81%] Built target greedy_verifier_bench
+[ 82%] Building CXX object CMakeFiles/flag_ablation.dir/bench/flag_ablation.cpp.o
+[ 83%] Building CXX object CMakeFiles/continuous_focus.dir/bench/continuous_focus.cpp.o
+[ 83%] Linking CXX executable continuous_focus
+[ 83%] Built target continuous_focus
+[ 83%] Building CXX object CMakeFiles/model_parallel_verifier_bench.dir/bench/model_parallel_verifier_bench.cpp.o
+[ 83%] Linking CXX executable flag_ablation
+[ 83%] Built target flag_ablation
+[ 83%] Building CXX object CMakeFiles/real_parallel_verifier_bench.dir/bench/real_parallel_verifier_bench.cpp.o
+[ 84%] Linking CXX executable model_parallel_verifier_bench
+[ 84%] Built target model_parallel_verifier_bench
+[ 85%] Building CXX object CMakeFiles/parallel_speculative_bench.dir/bench/parallel_speculative_bench.cpp.o
+[ 86%] Linking CXX executable real_parallel_verifier_bench
+[ 86%] Built target real_parallel_verifier_bench
+[ 86%] Building CXX object CMakeFiles/model_sampling_primitives_bench.dir/bench/model_sampling_primitives_bench.cpp.o
+[ 86%] Linking CXX executable parallel_speculative_bench
+[ 86%] Built target parallel_speculative_bench
+[ 86%] Building CXX object CMakeFiles/sampling_primitives_bench.dir/bench/sampling_primitives_bench.cpp.o
+[ 86%] Linking CXX executable model_sampling_primitives_bench
+[ 86%] Built target model_sampling_primitives_bench
+[ 87%] Building CXX object CMakeFiles/experimental_speculative_quality.dir/bench/experimental_speculative_quality.cpp.o
+[ 88%] Linking CXX executable sampling_primitives_bench
+[ 88%] Built target sampling_primitives_bench
+[ 89%] Building CXX object CMakeFiles/experimental_speculative_bench.dir/bench/experimental_speculative_bench.cpp.o
+[ 89%] Linking CXX executable experimental_speculative_quality
+[ 89%] Built target experimental_speculative_quality
+[ 89%] Building CXX object CMakeFiles/speculative_probability_bench.dir/bench/speculative_probability_bench.cpp.o
+[ 89%] Linking CXX executable experimental_speculative_bench
+[ 89%] Built target experimental_speculative_bench
+[ 90%] Linking CXX executable speculative_depth_bench
+[ 90%] Built target speculative_depth_bench
+[ 91%] Built target parallel_generation_bench
+[ 92%] Built target parallel_depth_real
+[ 93%] Linking CXX executable speculative_depth_real
+[ 94%] Linking CXX executable speculative_probability_bench
+[ 94%] Built target speculative_depth_real
+[ 94%] Building CXX object CMakeFiles/speculative_distinct_real.dir/tests/speculative_distinct_real.cpp.o
+[ 94%] Built target speculative_probability_bench
+[ 94%] Building CXX object CMakeFiles/speculative_stream_real.dir/tests/speculative_stream_real.cpp.o
+[ 95%] Linking CXX executable speculative_stream_real
+[ 95%] Built target speculative_stream_real
+[ 95%] Building CXX object CMakeFiles/kv_admission_bench.dir/bench/kv_admission_bench.cpp.o
+[ 96%] Linking CXX executable kv_admission_bench
+[ 96%] Built target kv_admission_bench
+[ 97%] Building CXX object CMakeFiles/continuous_packed_compare.dir/tests/continuous_packed_compare.cpp.o
+[ 98%] Linking CXX executable speculative_distinct_real
+[ 98%] Built target speculative_distinct_real
+[ 98%] Building CXX object CMakeFiles/sequence_rewind_real.dir/tests/sequence_rewind_real.cpp.o
+[ 98%] Linking CXX executable continuous_packed_compare
+[ 98%] Built target continuous_packed_compare
+[ 99%] Building CXX object CMakeFiles/batched_verifier_real.dir/tests/batched_verifier_real.cpp.o
+[100%] Linking CXX executable sequence_rewind_real
+[100%] Built target sequence_rewind_real
+[100%] Linking CXX executable batched_verifier_real
+[100%] Built target batched_verifier_real

@@ -14,7 +14,12 @@ enum class TraceOp : std::size_t { Embed, Query, Key, Value, Attention, AttnOut,
 struct TraceEntry { std::uint64_t calls=0, nanoseconds=0, weight_bytes=0; };
 struct Trace {
     std::array<TraceEntry,static_cast<std::size_t>(TraceOp::Count)> entries{};
-    void clear() { entries={}; }
+    // Number of active general-top-k experts by routed token count (1, 2,
+    // 3, 4, >=5). Collected only while tracing, before worker dispatch;
+    // specialized two-expert path is not included.
+    std::array<std::uint64_t,5> moe_expert_batch_histogram{};
+    std::uint64_t moe_routed_slots=0;
+    void clear() { entries={}; moe_expert_batch_histogram={}; moe_routed_slots=0; }
 };
 // Optional single-thread, wall-clock scope. The trace object must outlive scopes.
 class TraceScope {

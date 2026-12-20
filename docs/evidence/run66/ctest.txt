@@ -1,0 +1,41 @@
+Test project /home/user/New_engines/build/engine
+      Start  1: chat_tools_test
+ 1/18 Test  #1: chat_tools_test ..................   Passed    0.05 sec
+      Start  2: chat_loop_test
+ 2/18 Test  #2: chat_loop_test ...................   Passed    0.05 sec
+      Start  3: thread_pool_test
+ 3/18 Test  #3: thread_pool_test .................   Passed    0.23 sec
+      Start  4: cpu_test
+ 4/18 Test  #4: cpu_test .........................   Passed    0.00 sec
+      Start  5: quant_test
+ 5/18 Test  #5: quant_test .......................   Passed    0.02 sec
+      Start  6: loopres_test
+ 6/18 Test  #6: loopres_test .....................   Passed    0.00 sec
+      Start  7: ops_test
+ 7/18 Test  #7: ops_test .........................   Passed    0.01 sec
+      Start  8: decoder_test
+ 8/18 Test  #8: decoder_test .....................   Passed    0.00 sec
+      Start  9: tensor_test
+ 9/18 Test  #9: tensor_test ......................   Passed    0.01 sec
+      Start 10: tokenizer_test
+10/18 Test #10: tokenizer_test ...................   Passed    0.00 sec
+      Start 11: llama_model_test
+11/18 Test #11: llama_model_test .................   Passed    0.92 sec
+      Start 12: parallel_speculative_test
+12/18 Test #12: parallel_speculative_test ........   Passed    1.60 sec
+      Start 13: sampling_primitives_test
+13/18 Test #13: sampling_primitives_test .........   Passed    0.04 sec
+      Start 14: experimental_speculative_test
+14/18 Test #14: experimental_speculative_test ....   Passed    0.12 sec
+      Start 15: speculative_sampling_test
+15/18 Test #15: speculative_sampling_test ........   Passed    0.10 sec
+      Start 16: gguf_test
+16/18 Test #16: gguf_test ........................   Passed    0.00 sec
+      Start 17: f16c_quant_test
+17/18 Test #17: f16c_quant_test ..................   Passed    0.01 sec
+      Start 18: paired_stats_test
+18/18 Test #18: paired_stats_test ................   Passed    0.00 sec
+
+100% tests passed out of 18
+
+Total Test time (real) =   3.18 sec

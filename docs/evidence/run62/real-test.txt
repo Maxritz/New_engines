@@ -1,0 +1,1 @@
+trials=120 rejections=21 bonuses=59 stopped=40 draft_forwards_avoided=30 all_layer_kv_rng_logits=PASS post_draft_rollback=PASS

@@ -5,6 +5,7 @@
 #include "engine/tensor.h"
 #include "engine/thread_pool.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
@@ -397,6 +398,14 @@ struct LlamaModel::Impl {
             for(std::size_t k=0;k<expert_used;++k){const auto slot=t*expert_used+k;selected[slot]=ids[k];weights[slot]=scores[ids[k]]/selected_sum;}
         }
         }
+        // Diagnostic-only occupancy; this is recorded by the submitting thread
+        // before dispatch and does not change routing or worker ordering.
+        if(trace) {
+            std::vector<std::size_t> occupancy(expert_count,0);
+            for(auto e:selected)++occupancy[e];
+            trace->moe_routed_slots+=slots;
+            for(auto count:occupancy)if(count)++trace->moe_expert_batch_histogram[std::min<std::size_t>(count,5)-1];
+        }
         // Each routed slot belongs to exactly one expert, so workers write
         // disjoint output slices. Accumulation below remains in routing order.
         // Private scratch is per worker invocation; no nested pool dispatch.
@@ -428,14 +437,19 @@ struct LlamaModel::Impl {
             std::vector<std::size_t> counts(expert_count,0);
             for(auto e:selected)++counts[e];
             std::sort(order.begin(),order.end(),[&](auto a,auto b){return counts[a]>counts[b];});
-            std::vector<std::vector<std::size_t>> bins(pool->size());std::vector<std::size_t> load(pool->size(),0);
-            for(auto e:order){auto i=std::min_element(load.begin(),load.end())-load.begin();bins[i].push_back(e);load[i]+=counts[e];}
-            std::vector<std::size_t> offsets(pool->size()+1,0);order.clear();
-            for(std::size_t i=0;i<bins.size();++i){order.insert(order.end(),bins[i].begin(),bins[i].end());offsets[i+1]=order.size();}
+            // Workers pull remaining nonempty experts dynamically. Every
+            // expert writes distinct routed slots, so only assignment order
+            // changes; the final token accumulation order stays unchanged.
+            const auto active=std::count_if(order.begin(),order.end(),[&](auto e){return counts[e]!=0;});
+            std::atomic<std::size_t> next{0};
             pool->run(pool->size(),[&](std::size_t begin,std::size_t end){
                 std::vector<float> local_in(n*width),gate,up,expert_out;
                 std::vector<std::size_t> local_slots;
-                for(auto i=begin;i<end;++i)work(offsets[i],offsets[i+1],local_in,local_slots,gate,up,expert_out,compute_times[i]);
+                for(auto i=begin;i<end;++i)for(;;){
+                    const auto pos=next.fetch_add(1,std::memory_order_relaxed);
+                    if(pos>=std::size_t(active))break;
+                    work(pos,pos+1,local_in,local_slots,gate,up,expert_out,compute_times[i]);
+                }
             });
         } else {
             std::vector<float> local_in(n*width);std::vector<std::size_t> local_slots;

@@ -1,0 +1,47 @@
+[ 11%] Building CXX object CMakeFiles/engine_cpu.dir/src/thread_pool.cpp.o
+[ 22%] Building CXX object CMakeFiles/engine_gguf.dir/src/gguf.cpp.o
+[ 22%] Building CXX object CMakeFiles/engine_cpu.dir/src/cpu.cpp.o
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/quant.cpp.o
+/home/user/New_engines/src/quant.cpp: In function 'bool engine::cpu::gemm_q8_activations(uint32_t, const uint8_t*, const Q8ActivationBlock*, float*, std::size_t, std::size_t, std::size_t, bool)':
+/home/user/New_engines/src/quant.cpp:1137:83: warning: unused parameter 'cache_k' [-Wunused-parameter]
+ 1137 |                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
+      |                                                                              ~~~~~^~~~~~~
+/home/user/New_engines/src/quant.cpp: In function 'bool engine::cpu::gemv_iq4_nl_scalar(const uint8_t*, const float*, float*, std::size_t, std::size_t)':
+/home/user/New_engines/src/quant.cpp:285:56: warning: 'values' may be used uninitialized [-Wmaybe-uninitialized]
+  285 |             for(std::size_t j=0;j<32;++j) sum+=values[j]*x[b*32+j];
+      |                                                ~~~~~~~~^
+/home/user/New_engines/src/quant.cpp:284:19: note: 'values' declared here
+  284 |             float values[32]; dequant_32_block(20,a+(r*(cols/32)+b)*bytes,values);
+      |                   ^~~~~~
+[ 33%] Building CXX object CMakeFiles/engine_cpu.dir/src/ops.cpp.o
+/home/user/New_engines/src/ops.cpp: In lambda function:
+/home/user/New_engines/src/ops.cpp:139:13: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  139 |             if(v.empty())return false;std::less<const float*> less;
+      |             ^~
+/home/user/New_engines/src/ops.cpp:139:39: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  139 |             if(v.empty())return false;std::less<const float*> less;
+      |                                       ^~~
+[ 33%] Linking CXX static library libengine_gguf.a
+[ 33%] Built target engine_gguf
+[ 44%] Building CXX object CMakeFiles/engine_cpu.dir/src/loopres.cpp.o
+[ 44%] Building CXX object CMakeFiles/engine_cpu.dir/src/decoder.cpp.o
+[ 55%] Building CXX object CMakeFiles/engine_cpu.dir/src/tensor.cpp.o
+[ 55%] Linking CXX static library libengine_cpu.a
+[ 55%] Built target engine_cpu
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/llama_model.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/microbatch.cpp.o
+[ 66%] Building CXX object CMakeFiles/engine_llama.dir/src/speculative.cpp.o
+[ 77%] Building CXX object CMakeFiles/engine_llama.dir/src/experimental_speculative.cpp.o
+[ 77%] Building CXX object CMakeFiles/engine_llama.dir/src/sampling_primitives.cpp.o
+[ 88%] Building CXX object CMakeFiles/engine_llama.dir/src/parallel_speculative.cpp.o
+[ 88%] Linking CXX static library libengine_llama.a
+[ 88%] Built target engine_llama
+[ 88%] Building CXX object CMakeFiles/llama_model_test.dir/tests/llama_model_test.cpp.o
+[100%] Linking CXX executable llama_model_test
+[100%] Built target llama_model_test
+[ 11%] Built target engine_gguf
+[ 55%] Built target engine_cpu
+[ 88%] Built target engine_llama
+[100%] Building CXX object CMakeFiles/parallel_speculative_test.dir/tests/parallel_speculative_test.cpp.o
+[100%] Linking CXX executable parallel_speculative_test
+[100%] Built target parallel_speculative_test
