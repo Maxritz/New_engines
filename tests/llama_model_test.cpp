@@ -292,6 +292,24 @@ static void moe_occupancy_trace_test(const std::string& path) {
         traced.set_trace(nullptr);
     }
 }
+static void moe_scratch_test(const std::string& path) {
+    using namespace engine::cpu;
+    for(std::size_t threads:{2u,3u,4u}){
+        LlamaModel reuse(path,8,1024*1024),ref(path,8,1024*1024);reuse.set_threads(threads);ref.set_threads(threads);
+        reuse.set_moe_scratch_limit(1<<20);for(int i=0;i<4;++i){reuse.create_sequence(i);ref.create_sequence(i);}
+        for(int tick=0;tick<3;++tick){std::vector<SequenceToken> b;for(int i=0;i<4;++i)b.push_back({std::uint64_t(i),std::int32_t(1+(i+tick)%7)});check(reuse.decode_sequences(b)==ref.decode_sequences(b));
+            auto st=reuse.moe_scratch_stats();check(st.limit_bytes==(1u<<20) && st.retained_bytes>0 && st.retained_bytes<=st.limit_bytes && st.peak_bytes>=st.retained_bytes && st.peak_bytes<=st.limit_bytes);}
+        check(reuse.moe_scratch_stats().reused_calls>0);
+        for(int i=0;i<4;++i)for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;reuse.copy_sequence_kv(i,l,k,v);ref.copy_sequence_kv(i,l,rk,rv);check(k==rk && v==rv);}
+        // One-byte budget forces eviction; ephemeral execution still matches.
+        reuse.set_moe_scratch_limit(1);check(reuse.moe_scratch_stats().retained_bytes==0 && reuse.moe_scratch_stats().peak_bytes==0);
+        check(reuse.decode_sequences({{0,1},{1,2}})==ref.decode_sequences({{0,1},{1,2}}));
+        auto st=reuse.moe_scratch_stats();check(st.limit_bytes==1 && st.retained_bytes==0 && st.evictions>0);
+        reuse.set_moe_scratch_limit(1<<20);check(reuse.decode_sequences({{0,2},{1,3}})==ref.decode_sequences({{0,2},{1,3}}));
+        reuse.set_moe_scratch_limit(0);st=reuse.moe_scratch_stats();check(!st.limit_bytes && !st.retained_bytes && !st.peak_bytes && !st.reused_calls);
+        check(reuse.decode_sequences({{0,3},{1,4}})==ref.decode_sequences({{0,3},{1,4}}));
+    }
+}
 static void q8_parallel_schedule_test(const std::string& path) {
     using namespace engine::cpu;
     // The synthetic fixture has F32 weights, exercising unsupported-format
@@ -404,11 +422,71 @@ static void stream_generation_test(const std::string& path) {
     auto stops=speculative_generate_streams(target,draft,streams,{1,1,0},0,{0,1,2,3,4,5,6,7},rng);
     check(stops[0].stopped && stops[1].stopped && stops[0].tokens.size()==1 && stops[1].tokens.size()==1 && stops[2].tokens.empty());
 }
+static void fused_stream_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel fused(path,8,1024*1024),reference(path,8,1024*1024);
+    for(int i=0;i<3;++i){fused.create_sequence(i);reference.create_sequence(i);}
+    for(int i=0;i<3;++i)for(int j=0;j<=i;++j){fused.decode_sequences({{std::uint64_t(i),j+1}});reference.decode_sequences({{std::uint64_t(i),j+1}});}
+    std::vector<SequenceTokens> chunks{{0,{2,3,4}},{1,{4}},{2,{5,6}}};
+    Trace fused_trace;fused.set_trace(&fused_trace);auto actual=fused.prefill_sequences_all_logits(chunks);fused.set_trace(nullptr);
+    check(fused_trace.entries[static_cast<std::size_t>(TraceOp::Query)].calls==2);std::size_t row=0;
+    for(const auto& chunk:chunks){auto ref=reference.prefill_sequence_all_logits(chunk.sequence_id,chunk.tokens);
+        for(std::size_t j=0;j<chunk.tokens.size();++j,++row)for(std::size_t v=0;v<8;++v)check(std::abs(actual[row][v]-ref[j*8+v])<1e-5f);}
+    check(row==6);
+    for(int i=0;i<3;++i){check(fused.sequence_position(i)==reference.sequence_position(i));for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;fused.copy_sequence_kv(i,l,k,v);reference.copy_sequence_kv(i,l,rk,rv);check(k.size()==rk.size() && v.size()==rv.size());for(std::size_t j=0;j<k.size();++j)check(std::abs(k[j]-rk[j])<1e-5f && std::abs(v[j]-rv[j])<1e-5f);}}
+    auto bad=false;try{fused.prefill_sequences_all_logits({{0,{1}},{0,{2}}});}catch(const std::invalid_argument&){bad=true;}check(bad);
+    bad=false;try{fused.prefill_sequences_all_logits({{0,{1}},{1,{0,1,2,3,4,5,6,7}}});}catch(const std::out_of_range&){bad=true;}check(bad && fused.sequence_position(0)==4 && fused.sequence_position(1)==3);
+    auto observer=[](void*,const char* name,std::size_t layer,const float*,std::size_t){if(layer==1 && std::string(name)=="ffn_norm")throw std::runtime_error("injected observer failure");};
+    fused.set_tensor_observer(observer);bad=false;try{fused.prefill_sequences_all_logits({{0,{1,2}},{1,{2}}});}catch(const std::runtime_error&){bad=true;}fused.set_tensor_observer(nullptr);
+    check(bad);for(int i=0;i<3;++i){check(fused.sequence_position(i)==reference.sequence_position(i));for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;fused.copy_sequence_kv(i,l,k,v);reference.copy_sequence_kv(i,l,rk,rv);for(std::size_t j=0;j<k.size();++j)check(std::abs(k[j]-rk[j])<1e-5f && std::abs(v[j]-rv[j])<1e-5f);}}
+    // Same weights, identical prefixes: all proposals accept. Replay each
+    // resulting sequence independently and check both models' KV and logits.
+    LlamaModel target(path,8,1024*1024),draft(path,8,1024*1024),replay(path,8,1024*1024);ThreadPool pool(2);
+    for(int i=0;i<3;++i){target.create_sequence(i);draft.create_sequence(i);replay.create_sequence(i);}
+    auto p=target.decode_sequences({{0,1},{1,2},{2,3}}),q=draft.decode_sequences({{0,1},{1,2},{2,3}});replay.decode_sequences({{0,1},{1,2},{2,3}});
+    std::vector<SpeculativeStream> streams{{0,p[0],q[0]},{1,p[1],q[1]},{2,p[2],q[2]}};std::mt19937_64 rng(938);
+    auto out=speculative_stream_step_fused(target,draft,streams,2,{},rng,pool);
+    for(int i=0;i<3;++i){check(out[i].accepted==2 && out[i].tokens.size()==3);std::vector<float> last;for(auto t:out[i].tokens)last=replay.decode_sequences({{std::uint64_t(i),t}})[0];
+        for(std::size_t j=0;j<last.size();++j)check(std::abs(last[j]-streams[i].target_logits[j])<1e-5f && std::abs(last[j]-streams[i].draft_logits[j])<1e-5f);
+        for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;target.copy_sequence_kv(i,l,k,v);replay.copy_sequence_kv(i,l,rk,rv);for(std::size_t j=0;j<k.size();++j)check(std::abs(k[j]-rk[j])<1e-5f && std::abs(v[j]-rv[j])<1e-5f);}}
+    auto saved=streams;auto gen=rng;bad=false;try{speculative_generate_streams_fused(target,draft,streams,{1,5,0},2,{},rng,pool);}catch(const std::out_of_range&){bad=true;}
+    check(bad && rng==gen);for(int i=0;i<3;++i){check(target.sequence_position(i)==4 && draft.sequence_position(i)==4 && streams[i].target_logits==saved[i].target_logits && streams[i].draft_logits==saved[i].draft_logits);
+        for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;replay.copy_sequence_kv(i,l,rk,rv);
+            target.copy_sequence_kv(i,l,k,v);check(k.size()==rk.size());for(std::size_t j=0;j<k.size();++j)check(std::abs(k[j]-rk[j])<1e-5f && std::abs(v[j]-rv[j])<1e-5f);
+            draft.copy_sequence_kv(i,l,k,v);check(k.size()==rk.size());for(std::size_t j=0;j<k.size();++j)check(std::abs(k[j]-rk[j])<1e-5f && std::abs(v[j]-rv[j])<1e-5f);}}
+    for(auto& x:streams){x.target_logits.assign(8,-1000);x.target_logits[1]=1000;x.draft_logits.assign(8,-1000);x.draft_logits[0]=1000;}
+    auto rejected=speculative_stream_step_fused(target,draft,streams,2,{1},rng,pool);
+    for(int i=0;i<3;++i)check(rejected[i].accepted==0 && rejected[i].stopped && rejected[i].tokens==std::vector<std::int32_t>{1} && target.sequence_position(i)==5 && draft.sequence_position(i)==5);
+    auto zero=speculative_generate_streams_fused(target,draft,streams,{1,0,2},0,{},rng,pool);
+    check(zero[0].tokens.size()==1 && zero[1].tokens.empty() && zero[2].tokens.size()==2);
+    // Heterogeneous draft lengths: stream 0 proposes a stop immediately;
+    // stream 1 proposes a non-stop token and can continue independently.
+    for(int i=0;i<2;++i){target.reset_sequence(i);draft.reset_sequence(i);}
+    target.decode_sequences({{0,1},{1,2}});draft.decode_sequences({{0,1},{1,2}});
+    std::vector<SpeculativeStream> mixed{{0,std::vector<float>(8,-1000),std::vector<float>(8,-1000)},
+                                         {1,std::vector<float>(8,-1000),std::vector<float>(8,-1000)}};
+    mixed[0].target_logits[0]=mixed[0].draft_logits[0]=1000;
+    mixed[1].target_logits[1]=mixed[1].draft_logits[1]=1000;
+    auto mixed_result=speculative_stream_step_fused(target,draft,mixed,2,{0},rng,pool);
+    check(mixed_result[0].accepted==1 && mixed_result[0].stopped && mixed_result[0].tokens==std::vector<std::int32_t>{0});
+    check(mixed_result[1].accepted>=1 && mixed_result[1].tokens.size()>=2 && target.sequence_position(0)==2 && draft.sequence_position(0)==2);
+    int histogram[3]={};
+    for(int trial=0;trial<2000;++trial){target.reset_sequence(0);draft.reset_sequence(0);target.decode_sequences({{0,1}});draft.decode_sequences({{0,1}});
+        SpeculativeStream x{0,std::vector<float>(8,-1000),std::vector<float>(8,-1000)};
+        x.target_logits[0]=std::log(.1f);x.target_logits[1]=std::log(.3f);x.target_logits[2]=std::log(.6f);
+        x.draft_logits[0]=std::log(.6f);x.draft_logits[1]=std::log(.3f);x.draft_logits[2]=std::log(.1f);
+        std::vector<SpeculativeStream> one{x};auto r=speculative_stream_step_fused(target,draft,one,1,{0,1,2},rng,pool);
+        check(r[0].stopped && r[0].tokens.size()==1);++histogram[r[0].tokens[0]];}
+    check(std::abs(histogram[0]/2000.-.1)<.04 && std::abs(histogram[1]/2000.-.3)<.04 && std::abs(histogram[2]/2000.-.6)<.04);
+}
 int main(int argc,char** argv) {
+    if(argc==3 && std::string(argv[1])=="--make-moe-fixture"){
+        try{make_model(argv[2],256,true,4,8,true,256);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     if(argc==3 && std::string(argv[1])=="--make-sampler-fixture"){
         try{make_model(argv[2],64,false,2,2,false,32000);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
-    if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH]\n";return 2;}
+    if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH | --make-moe-fixture PATH]\n";return 2;}
     const std::string path="llama_model_fixture.tmp";
     try {
         make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
@@ -467,10 +545,10 @@ int main(int argc,char** argv) {
         bad=false;try{engine::cpu::LlamaModel limited(path,4,1);}catch(const std::runtime_error&){bad=true;}check(bad);
         bad=false;try{engine::cpu::LlamaModel longctx(path,9,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         continuous_test(path);
-        speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);
+        speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);fused_stream_test(path);
         // Qwen3 MoE: query width differs from embedding width, per-head Q/K
         // norms and NeoX rotary layout. Exercise sequence lifecycle and prefill.
-        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);
+        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);fused_stream_test(path);
         engine::cpu::LlamaModel qm(path,8,1024*1024);
         auto qp=qm.prefill({1,2,3});std::vector<float> qk,qv;qm.copy_kv_cache(0,qk,qv);
         qm.reset();qm.decode(1);qm.decode(2);auto qs=qm.decode(3);
@@ -509,8 +587,8 @@ int main(int argc,char** argv) {
         make_model(path,8,true,2,3);continuous_test(path);
         // Parallel routed experts: compare against single-thread instances over
         // mixed batches, KV, rewinds, error rollback, and both architectures.
-        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);
-        make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);
+        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);moe_scratch_test(path);
+        make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);moe_scratch_test(path);
         {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);
          for(std::size_t threads:{2u,3u,4u,7u}){parallel.set_threads(threads);
           for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){

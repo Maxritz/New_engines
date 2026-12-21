@@ -67,4 +67,24 @@ ParallelGeneration speculative_generate_parallel(LlamaModel& target,LlamaModel& 
     std::size_t max_tokens,std::size_t max_draft,const std::vector<std::int32_t>& stop_tokens,
     std::mt19937_64& rng,ThreadPool& pool);
 
+// Cross-stream stochastic step: draft proposals are produced across streams,
+// then one ragged layer-major target forward evaluates all draft depths and
+// sequences together. Accepted prefixes are committed; corrections/bonuses
+// are decoded across active streams. Requires the same proposal, tokenizer,
+// exclusive model/pool, RNG and observer contracts as the existing APIs.
+// All positions, input logits and RNG roll back on error. Batched target
+// arithmetic and random draw order may differ from other paths. Full draft
+// must fit context even when an early proposal would reject. No speedup promised.
+std::vector<SpeculativeStep> speculative_stream_step_fused(LlamaModel& target,
+    LlamaModel& draft, std::vector<SpeculativeStream>& streams,
+    std::size_t max_draft, const std::vector<std::int32_t>& stop_tokens,
+    std::mt19937_64& rng, ThreadPool& pool);
+
+// Bounded version of the fused step; same grouping, budgets and transactional
+// guarantees as speculative_generate_streams. Uses the caller-owned pool.
+std::vector<StreamGeneration> speculative_generate_streams_fused(LlamaModel& target,
+    LlamaModel& draft, std::vector<SpeculativeStream>& streams,
+    const std::vector<std::size_t>& budgets, std::size_t max_draft,
+    const std::vector<std::int32_t>& stop_tokens, std::mt19937_64& rng, ThreadPool& pool);
+
 }

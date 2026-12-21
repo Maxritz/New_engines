@@ -121,6 +121,18 @@ struct LlamaModel::Impl {
     struct Scratch {std::vector<float> x,norm,q,k,v,attn,proj,gate,up,down;std::vector<double> scores;} scratch;
     std::vector<float> rope_cache;
     std::vector<float> moe_gate,moe_up,moe_out,moe_weights,continuous_logits;
+    struct MoeWorkerScratch {std::vector<float> in,gate,up,out;std::vector<std::size_t> slots;};
+    std::vector<MoeWorkerScratch> moe_workers;
+    MoeScratchStats moe_stats;
+    void reconcile_moe_scratch() noexcept {
+        std::size_t bytes=0;const auto max=std::numeric_limits<std::size_t>::max();
+        auto add=[&](std::size_t count,std::size_t size){if(count>(max-bytes)/size)bytes=max;else bytes+=count*size;};
+        for(const auto& w:moe_workers){add(w.in.capacity(),sizeof(float));add(w.gate.capacity(),sizeof(float));
+            add(w.up.capacity(),sizeof(float));add(w.out.capacity(),sizeof(float));add(w.slots.capacity(),sizeof(std::size_t));}
+        if(bytes>moe_stats.limit_bytes){std::vector<MoeWorkerScratch>().swap(moe_workers);moe_stats.retained_bytes=0;++moe_stats.evictions;}
+        else {moe_stats.retained_bytes=bytes;moe_stats.peak_bytes=std::max(moe_stats.peak_bytes,bytes);}
+    }
+
     const float* rope_for(std::size_t begin,std::size_t count) {
         if(begin>context || count>context-begin || begin+count>std::numeric_limits<std::size_t>::max()/head_dim)
             throw std::overflow_error("RoPE cache dimensions overflow");
@@ -442,7 +454,19 @@ struct LlamaModel::Impl {
             // changes; the final token accumulation order stays unchanged.
             const auto active=std::count_if(order.begin(),order.end(),[&](auto e){return counts[e]!=0;});
             std::atomic<std::size_t> next{0};
-            pool->run(pool->size(),[&](std::size_t begin,std::size_t end){
+            if(moe_stats.limit_bytes){
+                if(moe_workers.size()!=pool->size()) {std::vector<MoeWorkerScratch>().swap(moe_workers);moe_workers.resize(pool->size());moe_stats.retained_bytes=0;}
+                if(moe_stats.retained_bytes)++moe_stats.reused_calls;
+                try {
+                    pool->run(pool->size(),[&](std::size_t begin,std::size_t end){
+                        for(auto i=begin;i<end;++i){auto& s=moe_workers[i];s.in.resize(n*width);
+                            for(;;){const auto pos=next.fetch_add(1,std::memory_order_relaxed);
+                                if(pos>=std::size_t(active))break;
+                                work(pos,pos+1,s.in,s.slots,s.gate,s.up,s.out,compute_times[i]);}}
+                    });
+                }catch(...){reconcile_moe_scratch();throw;}
+                reconcile_moe_scratch();
+            } else pool->run(pool->size(),[&](std::size_t begin,std::size_t end){
                 std::vector<float> local_in(n*width),gate,up,expert_out;
                 std::vector<std::size_t> local_slots;
                 for(auto i=begin;i<end;++i)for(;;){
@@ -592,13 +616,16 @@ struct LlamaModel::Impl {
         if(!n)throw std::invalid_argument("empty continuous batch");
         if(n>std::numeric_limits<std::size_t>::max()/std::max({width,hidden,q_width,kv_width,vocab}))
             throw std::overflow_error("continuous batch dimensions overflow");
-        std::vector<Sequence*> seq;seq.reserve(n);std::unordered_set<std::uint64_t> seen;
-        std::size_t maxpos=0;
+        std::vector<Sequence*> seq;seq.reserve(n);std::vector<std::size_t> rowpos;rowpos.reserve(n);
+        std::vector<Sequence*> unique;std::vector<std::size_t> counts;
+        std::unordered_set<std::uint64_t> seen;std::size_t maxpos=0;
         for(const auto& item:batch) {
-            if(!seen.insert(item.sequence_id).second)throw std::invalid_argument("duplicate sequence in batch");
             auto it=sequences.find(item.sequence_id);if(it==sequences.end())throw std::out_of_range("unknown sequence");
-            if(item.token<0 || std::size_t(item.token)>=vocab || it->second.position>=context)throw std::out_of_range("token or sequence context out of range");
-            seq.push_back(&it->second);maxpos=std::max(maxpos,it->second.position);
+            if(seen.insert(item.sequence_id).second){unique.push_back(&it->second);counts.push_back(0);}
+            else if(unique.back()!=&it->second)throw std::invalid_argument("noncontiguous sequence in batch");
+            auto& count=counts.back();
+            if(item.token<0 || std::size_t(item.token)>=vocab || count>=context-it->second.position)throw std::out_of_range("token or sequence context out of range");
+            auto position=it->second.position+count++;seq.push_back(&it->second);rowpos.push_back(position);maxpos=std::max(maxpos,position);
         }
         if(maxpos>std::numeric_limits<std::size_t>::max()-1-head_dim)throw std::overflow_error("attention scratch overflow");
         auto& [x,norm,q,k,v,attn,proj,gate,up,down,scores]=scratch;
@@ -624,14 +651,14 @@ struct LlamaModel::Impl {
                 {TraceScope scope(trace,TraceOp::Value,l.v.byte_size()*n);project_batch(l.v,norm.data(),v.data(),n,&packed);}
                 {TraceScope scope(trace,TraceOp::Attention);
                  for(std::size_t t=0;t<n;++t) {
-                    const auto* a=angles+seq[t]->position*head_dim;
+                    const auto* a=angles+rowpos[t]*head_dim;
                     prepare_qk(l,q.data()+t*q_width,k.data()+t*kv_width,a);
                     auto& cache=seq[t]->caches[li];
-                    if(cache.size()!=seq[t]->position || !cache.append(k.data()+t*kv_width,v.data()+t*kv_width))throw std::runtime_error("sequence KV append failed");
+                    if(cache.size()!=rowpos[t] || !cache.append(k.data()+t*kv_width,v.data()+t*kv_width))throw std::runtime_error("sequence KV append failed");
                     for(std::size_t h=0;h<heads;++h) {
                         const auto kh=h/(heads/kv_heads);
                         if(!attention_strided(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
-                            attn.data()+t*q_width+h*head_dim,scores.data(),seq[t]->position+1,head_dim,kv_width))throw std::runtime_error("invalid sequence attention");
+                            attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,head_dim,kv_width))throw std::runtime_error("invalid sequence attention");
                     }
                  }}
                 observe("Qcur",li,q.data(),n*q_width);observe("Kcur",li,k.data(),n*kv_width);observe("Vcur",li,v.data(),n*kv_width);
@@ -693,10 +720,10 @@ struct LlamaModel::Impl {
                 if(!direct_head)std::memcpy(result[t].data(),source,vocab*sizeof(float));
             }
         } catch(...) {
-            for(auto* state:seq)for(auto& cache:state->caches)if(cache.size()>state->position)cache.rewind(state->position);
+            for(auto* state:unique)for(auto& cache:state->caches)if(cache.size()>state->position)cache.rewind(state->position);
             throw;
         }
-        for(auto* state:seq)++state->position;
+        for(std::size_t i=0;i<unique.size();++i)unique[i]->position+=counts[i];
         return result;
     }
     std::vector<float> step(std::int32_t token,bool want_logits=true) {
@@ -846,7 +873,18 @@ void LlamaModel::copy_sequence_kv(std::uint64_t id,std::size_t layer,std::vector
     if(!count){keys.clear();values.clear();return;}
     keys.assign(c.keys(),c.keys()+count);values.assign(c.values(),c.values()+count);
 }
-std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {return impl_->continuous_decode(batch);}
+std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {
+    std::unordered_set<std::uint64_t> ids;for(const auto& x:batch)if(!ids.insert(x.sequence_id).second)throw std::invalid_argument("duplicate sequence in batch");
+    return impl_->continuous_decode(batch);
+}
+std::vector<std::vector<float>> LlamaModel::prefill_sequences_all_logits(const std::vector<SequenceTokens>& batch) {
+    if(batch.empty())throw std::invalid_argument("empty sequence batch");
+    std::unordered_set<std::uint64_t> ids;std::vector<SequenceToken> flat;
+    for(const auto& x:batch){if(x.tokens.empty() || !ids.insert(x.sequence_id).second)throw std::invalid_argument("empty or duplicate sequence chunk");
+        if(x.tokens.size()>flat.max_size()-flat.size())throw std::overflow_error("sequence batch too large");
+        for(auto token:x.tokens)flat.push_back({x.sequence_id,token});}
+    return impl_->continuous_decode(flat);
+}
 void LlamaModel::set_tensor_observer(TensorObserver observer,void* user) { impl_->observer=observer;impl_->observer_user=user; }
 void LlamaModel::set_observe_all_prefill_tokens(bool enabled) { impl_->observe_all_prefill=enabled; }
 void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::vector<float>& values) const {
@@ -858,6 +896,10 @@ void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::v
     keys.assign(cache.keys(),cache.keys()+count); values.assign(cache.values(),cache.values()+count);
 }
 void LlamaModel::set_trace(Trace* trace) { impl_->trace=trace; if(impl_->pool) impl_->pool->set_trace(trace); }
+void LlamaModel::set_moe_scratch_limit(std::size_t bytes) {
+    std::vector<Impl::MoeWorkerScratch>().swap(impl_->moe_workers);impl_->moe_stats={};impl_->moe_stats.limit_bytes=bytes;
+}
+MoeScratchStats LlamaModel::moe_scratch_stats() const {return impl_->moe_stats;}
 void LlamaModel::set_threads(std::size_t threads) { if(!threads || threads>64)throw std::invalid_argument("invalid thread count");
     if(threads==1)impl_->pool.reset();else { impl_->pool=std::make_unique<ThreadPool>(threads); impl_->pool->set_trace(impl_->trace); } }
 std::size_t LlamaModel::threads() const { return impl_->pool?impl_->pool->size():1; }

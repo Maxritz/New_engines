@@ -1,0 +1,2 @@
+49c8c0504a45a824036d286c47edab25b207fd2468422fee8a5d6439afc25adb  build/moe74-scratch.bin
+49c8c0504a45a824036d286c47edab25b207fd2468422fee8a5d6439afc25adb  build/moe74-normal.bin

@@ -379,3 +379,6 @@ add_executable(head_precision_probe bench/head_precision_probe.cpp)
 target_link_libraries(head_precision_probe PRIVATE engine_llama)
 add_executable(stream_generation_bench bench/stream_generation_bench.cpp)
 target_link_libraries(stream_generation_bench PRIVATE engine_llama)
+# Offline profiling only; never changes live model dispatch.
+add_executable(q4_dispatch_tuner bench/q4_dispatch_tuner.cpp)
+target_link_libraries(q4_dispatch_tuner PRIVATE engine_cpu)

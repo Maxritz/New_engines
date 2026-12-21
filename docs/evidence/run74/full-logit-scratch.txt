@@ -1,0 +1,8 @@
+round=1 elapsed_ms=0.270947 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.218051 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.19589 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.222392 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.227204 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.193038 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.195931 logits_fnv64=15790868604589912122
+scratch_retained=832 scratch_peak=832 scratch_reuse_calls=63 scratch_evictions=0

@@ -23,6 +23,10 @@ using TensorObserver = void (*)(void* user, const char* name, std::size_t layer,
                                 const float* data, std::size_t count);
 // One token for an existing independent sequence; results follow input order.
 struct SequenceToken { std::uint64_t sequence_id; std::int32_t token; };
+// Limits and counters cover retained per-worker general MoE vector capacity,
+// not allocator overhead, routing vectors, KV, or transient allocations.
+struct MoeScratchStats { std::size_t limit_bytes=0, retained_bytes=0, peak_bytes=0; std::uint64_t reused_calls=0, evictions=0; };
+struct SequenceTokens { std::uint64_t sequence_id; std::vector<std::int32_t> tokens; };
 class LlamaModel {
 public:
     // context <= model training context. max_weight_bytes limits GGUF tensor
@@ -71,6 +75,11 @@ public:
     // On error, the target sequence's committed position is unchanged.
     std::vector<float> prefill_sequence_all_logits(std::uint64_t sequence_id,
                                                     const std::vector<std::int32_t>& tokens);
+    // One layer-major forward for a ragged batch of independent causal chunks.
+    // Nonempty chunks and distinct IDs required. Output is grouped in input
+    // order, then token order. All KV positions rewind on any failure; observer
+    // side effects cannot be rolled back. Batched arithmetic may round differently.
+    std::vector<std::vector<float>> prefill_sequences_all_logits(const std::vector<SequenceTokens>& batch);
     std::size_t sequence_position(std::uint64_t sequence_id) const;
     void copy_sequence_kv(std::uint64_t sequence_id,std::size_t layer,
                           std::vector<float>& keys,std::vector<float>& values) const;
@@ -87,6 +96,11 @@ public:
     // Copy committed, token-major KV state for a layer; diagnostics, not thread-safe.
     void copy_kv_cache(std::size_t layer, std::vector<float>& keys, std::vector<float>& values) const;
     // Persistent CPU workers including calling thread, 1..64. Model is not thread-safe.
+    // Opt-in retained worker scratch for general MoE; 0 disables and releases.
+    // The limit bounds bytes retained between calls, not transient peak memory.
+    // Changing the limit clears scratch and resets counters. Model is non-reentrant.
+    void set_moe_scratch_limit(std::size_t bytes);
+    MoeScratchStats moe_scratch_stats() const;
     void set_threads(std::size_t threads);
     std::size_t threads() const;
     // Opt-in eight-token tiled gate/up scheduling and SiLU during prefill.
