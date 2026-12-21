@@ -304,7 +304,11 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
 #ifdef ENGINE_TENSOR_X86
     if(type()==0 && cols_>=32 && can_f32_avx()){f32_gemv(p,input,output,count,cols_);return;}
 #endif
-    if(f16c && (type()==20 || type()==12 || type()==6 || type()==7)) {
+    // Q5 projection scales are converted for every block. On F16C CPUs use
+    // the existing FP32-activation kernel with hardware half conversion;
+    // unsupported CPUs retain the ordinary AVX2/scalar dispatch below.
+    if((f16c || ((type()==6 || type()==7) && cpu_features().f16c)) &&
+       (type()==20 || type()==12 || type()==6 || type()==7)) {
         if(!gemv_fp32_f16c(type(),p,input,output,count,cols_))throw std::runtime_error("invalid f16c GEMV");
         return;
     }
@@ -520,7 +524,9 @@ void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t co
         if(audit)audit->n8+=8;
 #endif
         auto fn=data_.descriptor.type==20?gemm8_iq4_nl:data_.descriptor.type==12?gemm8_q4_k:data_.descriptor.type==6?gemm8_q5_0:gemm8_q5_1;
-        if(!(f16c ? gemm8_fp32_f16c(type(),weights,input+t*cols_,output+t*row_count,row_count,cols_) : fn(weights,input+t*cols_,output+t*row_count,row_count,cols_))) throw std::runtime_error("invalid quantized GEMM8");
+        // Match the existing four-token dispatch: use hardware half-scale
+        // conversion when available, otherwise retain AVX2/scalar fallback.
+        if(!((f16c || cpu_features().f16c) ? gemm8_fp32_f16c(type(),weights,input+t*cols_,output+t*row_count,row_count,cols_) : fn(weights,input+t*cols_,output+t*row_count,row_count,cols_))) throw std::runtime_error("invalid quantized GEMM8");
     }
     if(data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==6 || data_.descriptor.type==7) for(;t+3<count;t+=4) {
 #ifdef ENGINE_BATCH_AUDIT

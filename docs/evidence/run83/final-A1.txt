@@ -1,0 +1,10 @@
+threads=2 context=256 weight_limit_mib=512 reference_context=256 reference_batch=256 reference_ubatch=256 model_train_context=256 KV=f32 reference_flash=disabled integer_q5_attention=0 integer_iq4_qkv=0 q4k_cache=0 integer_iq4_ffn=0 integer_head=0 head_four=0 packed_head=0 decode_ffn_parallel=0 fused_qkv=0 ggml_q8=0 q8_activations=0 fused_ffn=0 prefill_attention=strided prefix=128 decode=32 rounds=8 warmup=2 checksum=-94.0896
+engine=new phase=prefill tokens=128 median_ms=216.441 tok_s=591.384 samples_ms=214.083,211.085,215.228,251.357,221.368,245.415,208.263,217.655,
+engine=llama.cpp phase=prefill tokens=128 median_ms=30.904 tok_s=4141.86 samples_ms=31.7669,31.2293,32.78,30.5788,35.1463,28.6243,28.4166,27.72,
+paired phase=prefill_engine_minus_llama n=8 baseline_ms=30.904 candidate_ms=216.441 median_candidate_minus_baseline_ms=184.335 paired_mad_ms=4.48379 iid_bootstrap95_ms=181.081,205.356 baseline_first_median_ms=203.363 candidate_first_median_ms=182.382 order_balanced_delta_ms=192.873 candidate_faster=0/8 differences_ms=182.317,179.856,182.448,220.778,186.222,216.791,179.846,189.935,
+engine=new phase=decode tokens=32 median_ms=228.206 tok_s=140.224 samples_ms=227.503,213.67,233.994,224.591,227.154,229.653,228.908,250.369,
+engine=llama.cpp phase=decode tokens=32 median_ms=39.8543 tok_s=802.925 samples_ms=39.6547,42.5543,42.2188,39.3797,40.0539,36.9206,35.1953,40.59,
+paired phase=decode_engine_minus_llama n=8 baseline_ms=39.8543 candidate_ms=228.206 median_candidate_minus_baseline_ms=189.812 paired_mad_ms=3.41064 iid_bootstrap95_ms=185.211,193.713 baseline_first_median_ms=188.972 candidate_first_median_ms=189.812 order_balanced_delta_ms=189.392 candidate_faster=0/8 differences_ms=187.849,171.115,191.775,185.211,187.1,192.732,193.713,209.779,
+engine=new phase=decode_per_token count=256 median_ms=7.091 p95_ms=8.59951
+engine=llama.cpp phase=decode_per_token count=256 median_ms=1.16069 p95_ms=1.77277
+correctness=observational forced_positions=33 logits=1056000 max_abs=0.63539 rms=0.144282 relative_rms=0.0393358 argmax_mismatches=2

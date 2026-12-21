@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "engine/tensor.h"
+#include "engine/quant.h"
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -58,6 +59,20 @@ int main() {
             for(std::size_t first=0;first<nr;++first){const auto count=nr-first;std::vector<float> slice(nt*count);a.multiply_batch_rows(x.data(),slice.data(),nt,first,count);for(std::size_t t=0;t<nt;++t)for(std::size_t r=0;r<count;++r)check(std::abs(slice[t*count+r]-out[t*nr+first+r])<0.002f);}
             for(std::size_t t=0;t<nt;++t)for(std::size_t r=0;r<nr;++r){double want=0;for(std::size_t c=0;c<nc;++c)want+=double(w[r*nc+c])*x[t*nc+c];check(std::isfinite(out[t*nr+r]) && std::abs(out[t*nr+r]-want)<0.002+0.00002*std::abs(want));}
           }
+        }
+        // Automatic F16C dispatch must match the software-scale FP32 kernels,
+        // including half zero/subnormal/normal scales and nonzero row slices.
+        {std::mt19937 gen(837);const std::uint16_t halves[]={0x0000,0x8000,0x0001,0x03ff,0x0400,0x3800,0xbc00};
+         for(std::uint32_t type:{6u,7u,12u,20u}){
+          const std::size_t rows=9,block=type==12?256:32,cols=block*3,bytes=type==12?144:type==6?22:type==7?24:18;
+          Bytes raw(rows*3*bytes);for(auto& v:raw)v=std::uint8_t(gen());
+          for(std::size_t b=0;b<rows*3;++b){auto* p=raw.data()+b*bytes;auto h=halves[b%7];p[0]=h&255;p[1]=h>>8;if(type==7||type==12){h=halves[(b+3)%7];p[2]=h&255;p[3]=h>>8;}}
+          engine::cpu::Matrix m(make(type,cols,rows,raw));std::vector<float>x(8*cols),got(8*rows),ref(8*rows);for(auto&v:x)v=float(int(gen()%201)-100)/37.f;
+          m.multiply_batch(x.data(),got.data(),8);
+          auto fn=type==6?engine::cpu::gemm8_q5_0:type==7?engine::cpu::gemm8_q5_1:type==12?engine::cpu::gemm8_q4_k:engine::cpu::gemm8_iq4_nl;
+          check(fn(raw.data(),x.data(),ref.data(),rows,cols));for(std::size_t j=0;j<got.size();++j)check(got[j]==ref[j]);
+          m.multiply_rows(x.data(),got.data(),2,5);auto gemv=type==6?engine::cpu::gemv_q5_0:type==7?engine::cpu::gemv_q5_1:type==12?engine::cpu::gemv_q4_k:engine::cpu::gemv_iq4_nl;check(gemv(raw.data()+2*3*bytes,x.data(),ref.data(),5,cols));for(int j=0;j<5;++j)check(got[j]==ref[j]);
+         }
         }
         // Q8_0/Q6_K batch paths including token/row tails, against independent
         // double accumulation over separately decoded weights.

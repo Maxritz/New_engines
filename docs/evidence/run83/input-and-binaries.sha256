@@ -1,0 +1,3 @@
+58e4a0c44851897f4007f9c9018822348f7d74851790fa0ea1370ed82c36e003  build/models/tinyllama-15M-stories-Q3_K_M.gguf
+727ea1945bb4433b788ed8b830ce5546db4076885cb08cb4038f17ca75a89739  build/run82/llama_compare_before
+07daf16e87ac50541f8b7f3e2c0196096751da6fa4ef602ccf50747213f4bbd6  build/run82/llama_compare

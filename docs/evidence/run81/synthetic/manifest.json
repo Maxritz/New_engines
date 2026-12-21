@@ -1,0 +1,154 @@
+{
+  "reference_source": "/home/user/New_engines/build/llama-ref",
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "model_path": "/home/user/New_engines/build/run81/reference.gguf",
+  "model_sha256_before": "036e6389de4fae831db4a77ef9c35a521f5a6512eafcc9629b3e17792070ee8b",
+  "model_bytes": 13248,
+  "machine": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "processor": "",
+  "lscpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           46 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  2\nOn-line CPU(s) list:                     0,1\nVendor ID:                               GenuineIntel\nModel name:                              Intel(R) Xeon(R) Processor @ 2.60GHz\nCPU family:                              6\nModel:                                   106\nThread(s) per core:                      2\nCore(s) per socket:                      1\nSocket(s):                               1\nStepping:                                6\nBogoMIPS:                                5200.02\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault invpcid_single ssbd ibrs ibpb stibp ibrs_enhanced fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves arat avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm md_clear arch_capabilities\nHypervisor vendor:                       KVM\nVirtualization type:                     full\nL1d cache:                               48 KiB (1 instance)\nL1i cache:                               32 KiB (1 instance)\nL2 cache:                                1.3 MiB (1 instance)\nL3 cache:                                54 MiB (1 instance)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0,1\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Mitigation; Aligned branch/return thunks\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Not affected\nVulnerability Spec rstack overflow:      Not affected\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS SW sequence; BHI SW loop, KVM SW loop\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Not affected",
+  "engine_build_cache": [
+    "CMAKE_BUILD_TYPE:STRING=Release",
+    "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/c++",
+    "CMAKE_CXX_FLAGS:STRING=",
+    "CMAKE_CXX_FLAGS_RELEASE:STRING=-O3 -DNDEBUG",
+    "ENGINE_FORCE_SCALAR:BOOL=OFF",
+    "GGML_REF_LIBDIR:PATH=/home/user/New_engines/build/llama-ref-build/bin",
+    "LLAMA_REF_SOURCE:PATH=/home/user/New_engines/build/llama-ref"
+  ],
+  "linked_libraries": "linux-vdso.so.1 (0x00007ffeda954000)\n\tlibllama.so.1 => /home/user/New_engines/build/llama-ref-build/bin/libllama.so.1 (0x00007f7c47a00000)\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007f7c47600000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f7c47fc5000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f7c47fa5000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f7c4781e000)\n\tlibggml.so.1 => /home/user/New_engines/build/llama-ref-build/bin/libggml.so.1 (0x00007f7c47f97000)\n\tlibggml-base.so.1 => /home/user/New_engines/build/llama-ref-build/bin/libggml-base.so.1 (0x00007f7c4752d000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007f7c4811a000)\n\tlibggml-cpu.so.1 => /home/user/New_engines/build/llama-ref-build/bin/libggml-cpu.so.1 (0x00007f7c47353000)",
+  "cpu_affinity": [
+    0,
+    1
+  ],
+  "reference_note": "Source revision checked; caller must verify linked binaries were built from it.",
+  "measurement_note": "Paired excludes load, tokenization and sampling. Long and continuous use their own fixed settings. Isolated load/init, process peak RSS and prefill+argmax measured separately; OS cache is uncontrolled and service TTFT is not measured.",
+  "executables": {
+    "isolated_engine_1": {
+      "path": "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "sha256": "571d9070a703f239a7eab06df9fb1ead72e06763e274363550c20f975cb7a93c"
+    },
+    "isolated_llama_1": {
+      "path": "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "sha256": "571d9070a703f239a7eab06df9fb1ead72e06763e274363550c20f975cb7a93c"
+    },
+    "isolated_llama_2": {
+      "path": "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "sha256": "571d9070a703f239a7eab06df9fb1ead72e06763e274363550c20f975cb7a93c"
+    },
+    "isolated_engine_2": {
+      "path": "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "sha256": "571d9070a703f239a7eab06df9fb1ead72e06763e274363550c20f975cb7a93c"
+    },
+    "paired": {
+      "path": "/home/user/New_engines/build/run81/llama_compare",
+      "sha256": "727ea1945bb4433b788ed8b830ce5546db4076885cb08cb4038f17ca75a89739"
+    },
+    "long_context": {
+      "path": "/home/user/New_engines/build/run81/long_context_llama_bench",
+      "sha256": "8aa9aacd4ce3adfeb025d2ebef30347dabba18a2e362c36a31f404d992394ad0"
+    },
+    "continuous": {
+      "path": "/home/user/New_engines/build/run81/continuous_llama_bench",
+      "sha256": "0554e65259f633c8edcdfbf31ea6d26b3c976d4e04f9bdc584bb075aa2507339"
+    }
+  },
+  "commands": {
+    "isolated_engine_1": [
+      "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "engine",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "256",
+      "128",
+      "2",
+      "512"
+    ],
+    "isolated_llama_1": [
+      "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "llama",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "256",
+      "128",
+      "2",
+      "512"
+    ],
+    "isolated_llama_2": [
+      "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "llama",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "256",
+      "128",
+      "2",
+      "512"
+    ],
+    "isolated_engine_2": [
+      "/home/user/New_engines/build/run81/cpu_isolated_baseline",
+      "engine",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "256",
+      "128",
+      "2",
+      "512"
+    ],
+    "paired": [
+      "/home/user/New_engines/build/run81/llama_compare",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "--no-flash",
+      "--strict-context",
+      "--context",
+      "256",
+      "--prefill",
+      "128",
+      "--decode",
+      "32",
+      "--threads",
+      "2",
+      "--rounds",
+      "6",
+      "--max-weight-mib",
+      "512"
+    ],
+    "long_context": [
+      "/home/user/New_engines/build/run81/long_context_llama_bench",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "256",
+      "128"
+    ],
+    "continuous": [
+      "/home/user/New_engines/build/run81/continuous_llama_bench",
+      "/home/user/New_engines/build/run81/reference.gguf",
+      "--no-flash"
+    ]
+  },
+  "results": {
+    "isolated_engine_1": {
+      "exit_code": 0,
+      "wall_seconds": 0.01505353700008527
+    },
+    "isolated_llama_1": {
+      "exit_code": 0,
+      "wall_seconds": 0.014813488999948277
+    },
+    "isolated_llama_2": {
+      "exit_code": 0,
+      "wall_seconds": 0.013385731999960626
+    },
+    "isolated_engine_2": {
+      "exit_code": 0,
+      "wall_seconds": 0.01331536899999719
+    },
+    "paired": {
+      "exit_code": 0,
+      "wall_seconds": 0.08556208200002402
+    },
+    "long_context": {
+      "exit_code": 0,
+      "wall_seconds": 0.019709434999981568
+    },
+    "continuous": {
+      "exit_code": 0,
+      "wall_seconds": 0.1296608610000476
+    }
+  },
+  "model_sha256_after": "036e6389de4fae831db4a77ef9c35a521f5a6512eafcc9629b3e17792070ee8b"
+}

@@ -1,0 +1,1 @@
+mode=llama context=256 prefix=128 threads=2 vocab=32000 load_and_init_ms=42.6972 prefill_argmax_ms=34.8813 first_token=583 process_peak_rss_kib=38372 model_load_page_cache=uncontrolled ttft_excludes_tokenization_and_io=true
