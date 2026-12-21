@@ -50,6 +50,25 @@ GreedyVerification verify_greedy_draft_batched(LlamaModel& model,
 // Same prefix-logit, context, EOS, non-reentrancy and rounding caveats as above.
 std::vector<GreedyVerification> verify_greedy_drafts_batched_depth(LlamaModel& model,
     const std::vector<GreedyDraft>& drafts);
+// A bounded proposal tree: parent is tree_root for a root child, otherwise an
+// earlier node index. Siblings must have distinct token IDs.
+inline constexpr std::size_t tree_root = static_cast<std::size_t>(-1);
+struct GreedyTreeNode { std::size_t parent; std::int32_t token; };
+struct GreedyTreeVerification {
+    std::vector<std::size_t> accepted_nodes; // committed path, node indices
+    std::int32_t next_token;                 // correction/bonus, uncommitted
+    std::vector<float> next_logits;
+};
+// Follow matching children using serial target decode, committing only the
+// greedy path. This accepts arbitrary tree proposals but is NOT parallel tree
+// attention, EAGLE, stochastic verification or a throughput optimization.
+// All paths must fit context; maximum 4096 nodes. Logits must correspond to
+// the model's current default sequence. No EOS/stop handling: caller must trim
+// its tree appropriately. On error position is rewound; observer side effects
+// cannot be rolled back. Model is not reentrant.
+GreedyTreeVerification verify_greedy_tree_serial(LlamaModel& model,
+    const std::vector<GreedyTreeNode>& nodes,const std::vector<float>& next_logits);
+
 // A single speculative rejection-sampling decision on normalized target p and
 // draft q. `token` must actually have been sampled from q. accept_u and
 // replacement_u must be independent uniform values in [0,1), also independent

@@ -1070,5 +1070,6 @@ void LlamaModel::set_prefill_attention(PrefillAttention mode) {
 }
 void LlamaModel::reset() { for(auto& l:impl_->layers) l.cache.reset(); impl_->pos=0; }
 std::size_t LlamaModel::position() const { return impl_->pos; }
+std::size_t LlamaModel::context_size() const { return impl_->context; }
 std::size_t LlamaModel::vocab_size() const { return impl_->vocab; }
 }

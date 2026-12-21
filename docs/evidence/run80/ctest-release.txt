@@ -1,0 +1,45 @@
+Test project /home/user/New_engines/build/run79
+      Start  1: chat_tools_test
+ 1/20 Test  #1: chat_tools_test ..................   Passed    0.06 sec
+      Start  2: chat_loop_test
+ 2/20 Test  #2: chat_loop_test ...................   Passed    0.05 sec
+      Start  3: thread_pool_test
+ 3/20 Test  #3: thread_pool_test .................   Passed    0.24 sec
+      Start  4: cpu_test
+ 4/20 Test  #4: cpu_test .........................   Passed    0.00 sec
+      Start  5: quant_test
+ 5/20 Test  #5: quant_test .......................   Passed    0.03 sec
+      Start  6: loopres_test
+ 6/20 Test  #6: loopres_test .....................   Passed    0.00 sec
+      Start  7: ops_test
+ 7/20 Test  #7: ops_test .........................   Passed    0.01 sec
+      Start  8: decoder_test
+ 8/20 Test  #8: decoder_test .....................   Passed    0.00 sec
+      Start  9: tensor_test
+ 9/20 Test  #9: tensor_test ......................   Passed    0.02 sec
+      Start 10: tokenizer_test
+10/20 Test #10: tokenizer_test ...................   Passed    0.00 sec
+      Start 11: llama_model_test
+11/20 Test #11: llama_model_test .................   Passed    1.75 sec
+      Start 12: prompt_lookup_test
+12/20 Test #12: prompt_lookup_test ...............   Passed    0.00 sec
+      Start 13: parallel_speculative_test
+13/20 Test #13: parallel_speculative_test ........   Passed    1.04 sec
+      Start 14: sampling_primitives_test
+14/20 Test #14: sampling_primitives_test .........   Passed    0.04 sec
+      Start 15: experimental_speculative_test
+15/20 Test #15: experimental_speculative_test ....   Passed    0.12 sec
+      Start 16: speculative_sampling_test
+16/20 Test #16: speculative_sampling_test ........   Passed    0.11 sec
+      Start 17: expert_file_cache_test
+17/20 Test #17: expert_file_cache_test ...........   Passed    0.00 sec
+      Start 18: gguf_test
+18/20 Test #18: gguf_test ........................   Passed    0.01 sec
+      Start 19: f16c_quant_test
+19/20 Test #19: f16c_quant_test ..................   Passed    0.07 sec
+      Start 20: paired_stats_test
+20/20 Test #20: paired_stats_test ................   Passed    0.00 sec
+
+100% tests passed out of 20
+
+Total Test time (real) =   3.57 sec

@@ -37,6 +37,41 @@ std::vector<float> draft_token_with_hints(LlamaModel& target,LlamaModel& draft,s
     DraftLookaheadScope scope(draft,target);return draft.decode(token);
 }
 }
+GreedyTreeVerification verify_greedy_tree_serial(LlamaModel& model,
+    const std::vector<GreedyTreeNode>& nodes,const std::vector<float>& next_logits) {
+    const auto vocab=model.vocab_size(), start=model.position();
+    if (!vocab || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()) || next_logits.size()!=vocab || nodes.size()>4096 || start>model.context_size())
+        throw std::invalid_argument("invalid greedy tree state");
+    for(float v:next_logits)if(!std::isfinite(v))throw std::invalid_argument("non-finite greedy tree logits");
+    std::vector<std::vector<std::pair<std::int32_t,std::size_t>>> children(nodes.size()+1);
+    std::vector<std::size_t> depths(nodes.size());
+    for(std::size_t i=0;i<nodes.size();++i){
+        const auto& n=nodes[i];
+        if(n.parent!=tree_root && n.parent>=i)throw std::invalid_argument("invalid greedy tree parent");
+        if(n.token<0 || std::size_t(n.token)>=vocab)throw std::out_of_range("greedy tree token out of range");
+        depths[i]=n.parent==tree_root?1:depths[n.parent]+1;
+        if(depths[i]>model.context_size()-start)throw std::invalid_argument("greedy tree exceeds context");
+        children[n.parent==tree_root?0:n.parent+1].emplace_back(n.token,i);
+    }
+    for(auto& siblings:children){
+        std::sort(siblings.begin(),siblings.end());
+        for(std::size_t i=1;i<siblings.size();++i)if(siblings[i-1].first==siblings[i].first)throw std::invalid_argument("duplicate greedy tree sibling");
+    }
+    GreedyTreeVerification out;out.next_logits=next_logits;
+    std::size_t parent=0;
+    try {
+        for(;;){
+            out.next_token=static_cast<std::int32_t>(std::max_element(out.next_logits.begin(),out.next_logits.end())-out.next_logits.begin());
+            const auto& siblings=children[parent];
+            auto it=std::lower_bound(siblings.begin(),siblings.end(),std::make_pair(out.next_token,std::size_t(0)));
+            if(it==siblings.end() || it->first!=out.next_token)break;
+            const auto index=it->second;
+            out.next_logits=model.decode(nodes[index].token);
+            out.accepted_nodes.push_back(index);parent=index+1;
+        }
+    } catch(...) {model.rewind(start);throw;}
+    return out;
+}
 static std::int32_t greedy(const std::vector<float>& logits) {
     return static_cast<std::int32_t>(std::max_element(logits.begin(),logits.end())-logits.begin());
 }

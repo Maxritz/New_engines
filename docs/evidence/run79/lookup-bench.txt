@@ -1,0 +1,72 @@
+=== target ===
+round=1 mode=target ms=0.633463 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=2 mode=target ms=0.602722 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=3 mode=target ms=0.58297 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=4 mode=target ms=0.572134 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=5 mode=target ms=0.572123 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=6 mode=target ms=0.57767 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=7 mode=target ms=0.556605 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=8 mode=target ms=0.566905 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+=== serial ===
+round=1 mode=serial ms=0.692396 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=2 mode=serial ms=0.664236 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=3 mode=serial ms=0.575835 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=4 mode=serial ms=0.615047 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=5 mode=serial ms=0.596947 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=6 mode=serial ms=0.598303 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=7 mode=serial ms=0.586258 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=8 mode=serial ms=0.599204 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+=== batch ===
+round=1 mode=batch ms=1.49049 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=2 mode=batch ms=3.246 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=3 mode=batch ms=2.82708 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=4 mode=batch ms=2.90454 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=5 mode=batch ms=2.90424 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=6 mode=batch ms=3.10598 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=7 mode=batch ms=2.99824 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=8 mode=batch ms=3.69436 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+=== adaptive ===
+round=1 mode=adaptive ms=2.64951 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=13 accepted=13 steps=19 verifier_calls=13
+round=2 mode=adaptive ms=3.03445 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=14 accepted=14 steps=18 verifier_calls=14
+round=3 mode=adaptive ms=3.33438 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=4 mode=adaptive ms=2.71294 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=5 mode=adaptive ms=3.57678 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=6 mode=adaptive ms=4.46156 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=14 accepted=14 steps=19 verifier_calls=14
+round=7 mode=adaptive ms=4.43367 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=8 mode=adaptive ms=4.11892 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+=== adaptive ===
+round=1 mode=adaptive ms=2.47419 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=2 mode=adaptive ms=2.45443 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=3 mode=adaptive ms=2.55309 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=13 accepted=13 steps=19 verifier_calls=13
+round=4 mode=adaptive ms=2.40248 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=5 mode=adaptive ms=2.61786 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=13 accepted=13 steps=20 verifier_calls=13
+round=6 mode=adaptive ms=4.0146 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=14 accepted=14 steps=18 verifier_calls=14
+round=7 mode=adaptive ms=4.08381 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=15 accepted=15 steps=18 verifier_calls=15
+round=8 mode=adaptive ms=4.05386 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=14 accepted=14 steps=19 verifier_calls=14
+=== batch ===
+round=1 mode=batch ms=2.82979 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=2 mode=batch ms=2.73685 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=3 mode=batch ms=3.99593 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=4 mode=batch ms=3.74765 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=5 mode=batch ms=5.0831 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=6 mode=batch ms=5.08072 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=7 mode=batch ms=4.88391 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+round=8 mode=batch ms=4.72285 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=16
+=== serial ===
+round=1 mode=serial ms=2.39925 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=2 mode=serial ms=3.51891 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=3 mode=serial ms=2.37119 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=4 mode=serial ms=2.33667 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=5 mode=serial ms=2.9421 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=6 mode=serial ms=2.86191 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=7 mode=serial ms=3.83756 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+round=8 mode=serial ms=5.71235 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=23 accepted=15 steps=18 verifier_calls=0
+=== target ===
+round=1 mode=target ms=2.53437 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=2 mode=target ms=2.39143 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=3 mode=target ms=2.30092 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=4 mode=target ms=3.31217 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=5 mode=target ms=2.33944 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=6 mode=target ms=2.87594 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=7 mode=target ms=3.93868 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0
+round=8 mode=target ms=4.03427 tokens=32 token_fnv=12803378778949180325 final_logits_fnv=18113497990562832461 proposed=0 accepted=0 steps=0 verifier_calls=0

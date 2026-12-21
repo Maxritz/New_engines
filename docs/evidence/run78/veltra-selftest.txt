@@ -1,0 +1,105 @@
+kernel selftest: 574 checks, 0 failures; best ISA = avx512-vbmi
+screen2lvl selftest: 7 checks, 0 failures (s1_max_diff=3.05e-05, h2_diff=0.00e+00)
+qk selftest (Q2_K/Q3_K/Q4_K, scalar+avx2): OK
+deltanet selftest: 319 checks, 0 failures
+iq selftest (IQ2_XS/IQ3_XXS/IQ4_XS, scalar+avx2): 224 checks, 0 failures (max_abs_diff=4.683e-02, rmse=1.323e-02 vs double ref)
+search verifier selftest: 19 checks, 0 failures
+ok   setup: cpu list 0-3,8,10-11
+ok   setup: cpu list: empty and garbage
+ok   setup: cache size strings
+ok   setup: zen2-like: 12 cores / 24 threads, not hybrid
+ok   setup: zen2-like: L3 4 x 16 MiB = 64 MiB, one NUMA node
+ok   setup: zen2-like: pin order spreads over the L3 instances, no SMT siblings
+ok   setup: zen2-like: affinity mask limits the CPUs
+ok   setup: hybrid: 8 P + 8 E cores
+ok   setup: hybrid: P-core list has no SMT siblings and no E-cores
+ok   setup: hybrid: source and L3 size
+ok   setup: cpu_capacity: the 4 big cores are P
+ok   setup: max frequency grouping finds 4 fast + 4 slow cores
+ok   setup: 4.5 vs 4.7 GHz boost spread is not a hybrid CPU
+ok   setup: no topology files: every CPU counts as a core
+ok   setup: no sysfs at all: reader says no
+ok   setup: two packages: 2 NUMA nodes, 2 L3 instances, 2 cores
+ok   setup: topology_from_cores: efficiency classes
+ok   setup: detect_topology() on this machine is consistent (1 P-cores, 2 logical, source: physical cores (SMT siblings left out))
+ok   setup: candidate thread counts 12/12/24
+ok   setup: candidate thread counts: de-duplicated, ascending, capped
+ok   setup: buffer size: max(256 MiB, 4 x L3), at most 1 GiB and 1/8 of the free RAM
+ok   setup: pick_threads: saturating curve -> 6 (30.5 >= 95% of 31.5)
+ok   setup: pick_threads: still rising -> the largest count
+ok   setup: pick_threads: flat curve -> the smallest count
+ok   setup: pick_threads: nothing measured -> 0
+ok   setup: pick_threads: order of the samples does not matter
+ok   setup: measure_gbs works (14.988249 GB/s on 2 threads, 8 MiB)
+ok   setup: sweep returns one sample per count
+ok   setup: tuning: 6 decode threads, prefill up to 12, pinned, cache capped at 2 GiB
+ok   setup: tuning: records the measurement
+ok   setup: tuning: never more threads than performance cores
+ok   setup: tuning: no measurement and no CPU list -> all P-cores, unpinned
+ok   setup: tuning: prompt cache floor 256 MiB
+ok   setup: tuning: prompt cache is 10% of the free RAM, in steps of 64 MiB
+ok   setup: cache fit: unknown RAM / unlimited profile unchanged
+ok   setup: cache fit: half of what is left after the model and 1 GiB for the OS
+ok   setup: cache fit: no room -> 32 MiB floor, never 0 (= unlimited)
+ok   setup: config: own output parses
+ok   setup: config: fingerprint round trip, whitespace collapsed
+ok   setup: config: tuning round trip
+ok   setup: config: choices round trip (backslashes, quotes)
+ok   setup: config: nothing about a Hugging Face token is stored
+ok   setup: config: unknown keys ignored, bad values fall back to the defaults
+ok   setup: config: broken JSON is reported as corrupt
+ok   setup: config: missing file is reported as missing
+ok   setup: config: save + load
+ok   setup: config: overwrite replaces the file
+ok   setup: config: no temporary file is left behind
+ok   setup: config: a failed write reports the error and creates nothing
+ok   setup: config: a truncated file on disk is corrupt, not missing
+ok   setup: fingerprint: 15.6 and 16 GiB share a bucket, 16 and 32 do not
+ok   setup: fingerprint: same machine
+ok   setup: fingerprint: other CPU, other core count or other RAM size is another machine
+ok   setup: launch: config fills mode, threads, model, folder, address, prompt cache
+ok   setup: launch: prefill workers and the pin list
+ok   setup: launch: without a config file no mode flag is added (the server keeps its own defaults)
+ok   setup: launch: a pin list of the user's own gets no extra prefill workers
+ok   setup: launch: --threads on the command line wins (pins exactly those threads)
+ok   setup: launch: more threads than performance cores -> no pinning, with a note
+ok   setup: launch: explicit mode / model / port / cache flags are not overridden
+ok   setup: launch: --pareto-max on the command line suppresses the config mode
+ok   setup: launch: variables the user set are not overridden
+ok   setup: launch: tuning of another machine is not applied, the choices are
+ok   setup: launch: mode exact -> --apex-exact
+ok   setup: launch: the window picks its own address
+ok   setup: launch: run opens the browser
+ok   setup: launch: ui window -> no browser
+ok   setup: launch: not enough pinnable CPUs for 12 threads -> no pinning
+ok   setup: launch: CPUs above the pinnable limit are skipped
+ok   setup: launch: --no-pin
+ok   setup: model family from the file facts
+ok   setup: defaults: Qwen3.6 gets --mtp 1 --mtp-k 6 --adaptive-draft
+ok   setup: defaults: Qwen3.6 runs ADAPT_NGRAM=0 and no outlier residual
+ok   setup: defaults: a user --mtp 0 switches the model defaults off
+ok   setup: defaults: a user --mtp-k is never overridden
+ok   setup: defaults: a user --adaptive-draft 0 is never overridden
+ok   setup: defaults: --apex-turbo keeps its own mtp-k
+ok   setup: defaults: --apex-exact on Qwen3.6 means native top-8 routing and no --adaptive-draft (5% slower there)
+ok   setup: defaults: an explicit --adaptive-draft is kept in exact mode
+ok   setup: defaults: an explicit --moe-k wins over the exact-mode default
+ok   setup: defaults: --apex keeps its own expert count
+ok   setup: defaults: Qwen4 gets --mtp 1 --mtp-k 1 --adaptive-draft
+ok   setup: defaults: Qwen4 runs OUTL=5, ADAPT_NGRAM=1 and the Qwen4 verify-cost table
+ok   setup: defaults: --apex-exact on Qwen4 does not add --moe-k (the top-8 default is a Qwen3.6 measurement)
+ok   setup: defaults: Qwen4 with --mtp 0 keeps only the outlier residual
+ok   setup: defaults: an architecture this release does not know gets none
+ok   setup: defaults: nothing added for other families or an unreadable model
+ok   setup: launch: model defaults apply without a config.json
+ok   setup: launch: an mtp setting of the config beats the model default
+ok   setup: fit: unknown sizes give no verdict
+ok   setup: fit: model as big as the free RAM will page
+ok   setup: fit: less than 3 GiB to spare is tight
+ok   setup: fit: enough room says nothing
+ok   setup: fit: the paging warning explains the consequence
+ok   setup: convert: model_type picks the converter, anything else is unsupported
+ok   setup: prompt cache: within the limits nothing is dropped
+ok   setup: prompt cache: entry count only (no budget) drops the least recently used
+ok   setup: prompt cache: byte budget drops the oldest until it fits
+ok   setup: prompt cache: an entry bigger than the whole budget is not kept
