@@ -1,0 +1,676 @@
+=== baseline ===
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=1 us_per_call=13.8226
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=2 us_per_call=13.6413
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=3 us_per_call=13.828
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=4 us_per_call=13.6347
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=5 us_per_call=13.8342
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=6 us_per_call=13.7889
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=hot checksum=140.137
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=13.8449
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=14.1109
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=14.2614
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=13.8671
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=14.0426
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=13.8277
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=rotate checksum=110.094
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=1 us_per_call=16.8549
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=2 us_per_call=16.2662
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=3 us_per_call=16.2281
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=4 us_per_call=16.2516
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=5 us_per_call=16.0182
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=6 us_per_call=16.2209
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=16.3718
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=16.8087
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=16.4413
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=16.3523
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=16.5404
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=16.2253
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=1 us_per_call=29.9752
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=2 us_per_call=29.8482
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=3 us_per_call=29.9084
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=4 us_per_call=29.8662
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=5 us_per_call=30.2383
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=6 us_per_call=29.8746
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=40.5038
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=30.4805
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=31.0111
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=30.3773
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=30.5487
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=30.5691
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=1 us_per_call=19.2706
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=2 us_per_call=19.4944
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=3 us_per_call=19.4413
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.4221
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=5 us_per_call=19.5145
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=6 us_per_call=19.3698
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.7784
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.8681
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=19.7599
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=20.138
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.9096
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.9394
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=rotate checksum=136.432
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=1 us_per_call=13.4318
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=2 us_per_call=13.5782
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=3 us_per_call=14.9399
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=4 us_per_call=14.4599
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=5 us_per_call=13.8545
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=6 us_per_call=13.6421
+matrix=blk.0.ffn_up_exps.weight count=1 mode=hot checksum=-20.563
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=14.1887
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=14.548
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=14.2631
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=15.7471
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=13.9824
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=13.9393
+matrix=blk.0.ffn_up_exps.weight count=1 mode=rotate checksum=61.0209
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=1 us_per_call=16.1373
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=2 us_per_call=16.1235
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=3 us_per_call=16.5214
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=4 us_per_call=20.1126
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=5 us_per_call=16.7954
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=6 us_per_call=16.4075
+matrix=blk.0.ffn_up_exps.weight count=2 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=18.4431
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=21.8178
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=18.7429
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=21.1516
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=29.0607
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=17.8336
+matrix=blk.0.ffn_up_exps.weight count=2 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=1 us_per_call=31.8061
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=2 us_per_call=32.8949
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=3 us_per_call=33.5873
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=4 us_per_call=33.0482
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=5 us_per_call=32.6253
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=6 us_per_call=32.0738
+matrix=blk.0.ffn_up_exps.weight count=3 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=31.3971
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=30.8678
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=31.6416
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=31.398
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=30.7453
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=31.1473
+matrix=blk.0.ffn_up_exps.weight count=3 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=1 us_per_call=19.9686
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=2 us_per_call=19.103
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=3 us_per_call=19.6995
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.6699
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=5 us_per_call=20.185
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=6 us_per_call=19.2859
+matrix=blk.0.ffn_up_exps.weight count=4 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=23.7413
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.6104
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=19.4554
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=19.803
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=20.3168
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=20.1697
+matrix=blk.0.ffn_up_exps.weight count=4 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=1 us_per_call=13.647
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=2 us_per_call=12.6532
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=3 us_per_call=12.853
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=4 us_per_call=12.6449
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=5 us_per_call=13.72
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=6 us_per_call=13.76
+matrix=blk.0.ffn_down_exps.weight count=1 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=1 us_per_call=13.1155
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=2 us_per_call=13.8546
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=3 us_per_call=13.831
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=4 us_per_call=13.8089
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=5 us_per_call=13.3423
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=6 us_per_call=13.1025
+matrix=blk.0.ffn_down_exps.weight count=1 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=1 us_per_call=26.425
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=2 us_per_call=25.483
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=3 us_per_call=26.2168
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=4 us_per_call=26.1276
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=5 us_per_call=27.0664
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=6 us_per_call=26.4324
+matrix=blk.0.ffn_down_exps.weight count=2 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=1 us_per_call=26.9163
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=2 us_per_call=26.517
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=3 us_per_call=26.867
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=4 us_per_call=27.9594
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=5 us_per_call=26.919
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=6 us_per_call=26.9501
+matrix=blk.0.ffn_down_exps.weight count=2 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=1 us_per_call=38.9759
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=2 us_per_call=39.8177
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=3 us_per_call=39.1876
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=4 us_per_call=38.498
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=5 us_per_call=38.4613
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=6 us_per_call=38.6561
+matrix=blk.0.ffn_down_exps.weight count=3 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=1 us_per_call=39.7058
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=2 us_per_call=39.9916
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=3 us_per_call=40.117
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=4 us_per_call=40.128
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=5 us_per_call=41.3959
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=6 us_per_call=41.0141
+matrix=blk.0.ffn_down_exps.weight count=3 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=1 us_per_call=31.8084
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=2 us_per_call=31.7489
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=3 us_per_call=31.652
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=4 us_per_call=31.6049
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=5 us_per_call=31.4988
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=6 us_per_call=31.795
+matrix=blk.0.ffn_down_exps.weight count=4 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=1 us_per_call=32.3022
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=2 us_per_call=32.3645
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=3 us_per_call=32.1334
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=4 us_per_call=32.0223
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=5 us_per_call=32.2876
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=6 us_per_call=32.3527
+matrix=blk.0.ffn_down_exps.weight count=4 mode=rotate checksum=-223.961
+=== candidate ===
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=1 us_per_call=12.3217
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=2 us_per_call=12.4988
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=3 us_per_call=12.1214
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=4 us_per_call=12.3183
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=5 us_per_call=12.0483
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=6 us_per_call=12.3206
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=hot checksum=140.137
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=12.6215
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=12.3333
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=12.5116
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=12.2997
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=12.613
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=12.3072
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=rotate checksum=110.094
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=1 us_per_call=14.6226
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=2 us_per_call=14.9908
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=3 us_per_call=14.636
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=4 us_per_call=14.7455
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=5 us_per_call=14.9656
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=6 us_per_call=14.6435
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=14.8135
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=15.0216
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=15.2053
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=14.8361
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=17.1121
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=15.2821
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=1 us_per_call=27.3824
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=2 us_per_call=27.8083
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=3 us_per_call=27.0063
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=4 us_per_call=26.9326
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=5 us_per_call=27.7827
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=6 us_per_call=27.5178
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=28.0823
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=28.524
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=28.2872
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=27.5555
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=28.5279
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=27.6656
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=1 us_per_call=19.7997
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=2 us_per_call=19.0116
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=3 us_per_call=18.817
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.3404
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=5 us_per_call=18.9726
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=6 us_per_call=18.8166
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.4292
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.5515
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=19.1332
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=19.7211
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.562
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.2875
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=rotate checksum=136.432
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=1 us_per_call=12.2147
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=2 us_per_call=13.0391
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=3 us_per_call=12.1526
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=4 us_per_call=13.0215
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=5 us_per_call=12.4073
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=6 us_per_call=12.5468
+matrix=blk.0.ffn_up_exps.weight count=1 mode=hot checksum=-20.563
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=12.8091
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=12.5152
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=12.4858
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=13.3188
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=12.7299
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=12.8602
+matrix=blk.0.ffn_up_exps.weight count=1 mode=rotate checksum=61.0209
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=1 us_per_call=14.8236
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=2 us_per_call=14.6484
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=3 us_per_call=15.3819
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=4 us_per_call=14.8605
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=5 us_per_call=14.8487
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=6 us_per_call=14.9912
+matrix=blk.0.ffn_up_exps.weight count=2 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=15.7239
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=14.8119
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=15.1928
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=15.1101
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=15.7055
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=15.2874
+matrix=blk.0.ffn_up_exps.weight count=2 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=1 us_per_call=28.9917
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=2 us_per_call=37.2761
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=3 us_per_call=34.967
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=4 us_per_call=27.9734
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=5 us_per_call=27.7746
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=6 us_per_call=27.7108
+matrix=blk.0.ffn_up_exps.weight count=3 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=27.8607
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=27.9763
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=27.6723
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=27.7046
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=27.8644
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=27.7534
+matrix=blk.0.ffn_up_exps.weight count=3 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=1 us_per_call=19.5769
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=2 us_per_call=19.5574
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=3 us_per_call=19.3637
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.4548
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=5 us_per_call=19.5861
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=6 us_per_call=19.7517
+matrix=blk.0.ffn_up_exps.weight count=4 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.7378
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=20.0224
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=20.0093
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=20.109
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=20.4011
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.8819
+matrix=blk.0.ffn_up_exps.weight count=4 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=1 us_per_call=13.0573
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=2 us_per_call=12.7122
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=3 us_per_call=12.857
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=4 us_per_call=12.7377
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=5 us_per_call=13.1005
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=6 us_per_call=12.718
+matrix=blk.0.ffn_down_exps.weight count=1 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=1 us_per_call=13.032
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=2 us_per_call=13.1346
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=3 us_per_call=12.8834
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=4 us_per_call=13.1765
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=5 us_per_call=12.9034
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=6 us_per_call=13.0897
+matrix=blk.0.ffn_down_exps.weight count=1 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=1 us_per_call=25.539
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=2 us_per_call=25.6231
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=3 us_per_call=25.8968
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=4 us_per_call=25.632
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=5 us_per_call=25.5573
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=6 us_per_call=25.5541
+matrix=blk.0.ffn_down_exps.weight count=2 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=1 us_per_call=26.345
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=2 us_per_call=26.1657
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=3 us_per_call=26.0257
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=4 us_per_call=26.0891
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=5 us_per_call=26.1189
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=6 us_per_call=26.1937
+matrix=blk.0.ffn_down_exps.weight count=2 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=1 us_per_call=38.5183
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=2 us_per_call=38.3271
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=3 us_per_call=38.3809
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=4 us_per_call=38.2284
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=5 us_per_call=38.491
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=6 us_per_call=38.2852
+matrix=blk.0.ffn_down_exps.weight count=3 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=1 us_per_call=39.0531
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=2 us_per_call=39.0444
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=3 us_per_call=39.1153
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=4 us_per_call=38.8269
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=5 us_per_call=39.0608
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=6 us_per_call=38.8617
+matrix=blk.0.ffn_down_exps.weight count=3 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=1 us_per_call=31.4873
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=2 us_per_call=31.4199
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=3 us_per_call=31.4157
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=4 us_per_call=31.6513
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=5 us_per_call=31.5075
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=6 us_per_call=31.4198
+matrix=blk.0.ffn_down_exps.weight count=4 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=1 us_per_call=32.0771
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=2 us_per_call=31.9393
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=3 us_per_call=31.8071
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=4 us_per_call=32.1595
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=5 us_per_call=31.803
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=6 us_per_call=32.1619
+matrix=blk.0.ffn_down_exps.weight count=4 mode=rotate checksum=-223.961
+=== candidate ===
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=1 us_per_call=12.3527
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=2 us_per_call=12.5175
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=3 us_per_call=12.4896
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=4 us_per_call=12.6646
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=5 us_per_call=12.3656
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=6 us_per_call=12.5047
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=hot checksum=140.137
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=12.6935
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=12.489
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=12.9172
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=12.4988
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=12.693
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=12.5106
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=rotate checksum=110.094
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=1 us_per_call=14.9653
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=2 us_per_call=14.9118
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=3 us_per_call=14.9887
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=4 us_per_call=15.2543
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=5 us_per_call=15.1405
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=6 us_per_call=15.0285
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=15.2452
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=15.1116
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=15.1849
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=15.3838
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=14.9714
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=15.3461
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=1 us_per_call=27.4464
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=2 us_per_call=27.4016
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=3 us_per_call=27.3422
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=4 us_per_call=27.335
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=5 us_per_call=27.4017
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=6 us_per_call=27.5837
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=27.7298
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=27.8096
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=27.8159
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=27.9434
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=27.6248
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=27.8062
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=1 us_per_call=19.5819
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=2 us_per_call=19.4134
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=3 us_per_call=19.2651
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.5957
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=5 us_per_call=19.5017
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=6 us_per_call=19.8033
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.7293
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.9276
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=19.9653
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=20.044
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.7923
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.834
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=rotate checksum=136.432
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=1 us_per_call=12.4302
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=2 us_per_call=12.1468
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=3 us_per_call=12.3701
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=4 us_per_call=12.138
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=5 us_per_call=12.3136
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=6 us_per_call=12.0566
+matrix=blk.0.ffn_up_exps.weight count=1 mode=hot checksum=-20.563
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=12.3106
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=12.5617
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=12.2803
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=12.4835
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=12.2813
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=12.5763
+matrix=blk.0.ffn_up_exps.weight count=1 mode=rotate checksum=61.0209
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=1 us_per_call=14.8268
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=2 us_per_call=14.8581
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=3 us_per_call=14.6282
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=4 us_per_call=14.7802
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=5 us_per_call=14.8306
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=6 us_per_call=14.7849
+matrix=blk.0.ffn_up_exps.weight count=2 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=14.7576
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=14.9981
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=14.913
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=14.9476
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=20.3074
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=16.2373
+matrix=blk.0.ffn_up_exps.weight count=2 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=1 us_per_call=27.0137
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=2 us_per_call=26.9602
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=3 us_per_call=26.9285
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=4 us_per_call=27.0023
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=5 us_per_call=26.9248
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=6 us_per_call=26.9207
+matrix=blk.0.ffn_up_exps.weight count=3 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=27.2263
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=27.6925
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=27.4765
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=27.485
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=27.3063
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=27.2097
+matrix=blk.0.ffn_up_exps.weight count=3 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=1 us_per_call=23.0271
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=2 us_per_call=20.0812
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=3 us_per_call=21.0619
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=4 us_per_call=19.76
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=5 us_per_call=18.8283
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=6 us_per_call=18.8207
+matrix=blk.0.ffn_up_exps.weight count=4 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.1402
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.1727
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=18.9381
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=19.1813
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.2362
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.0218
+matrix=blk.0.ffn_up_exps.weight count=4 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=1 us_per_call=13.1049
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=2 us_per_call=13.8497
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=3 us_per_call=13.1747
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=4 us_per_call=12.7952
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=5 us_per_call=12.9072
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=6 us_per_call=12.6888
+matrix=blk.0.ffn_down_exps.weight count=1 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=1 us_per_call=12.9632
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=2 us_per_call=13.3154
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=3 us_per_call=12.8705
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=4 us_per_call=13.2976
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=5 us_per_call=12.875
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=6 us_per_call=13.1096
+matrix=blk.0.ffn_down_exps.weight count=1 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=1 us_per_call=25.5419
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=2 us_per_call=25.637
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=3 us_per_call=25.532
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=4 us_per_call=25.579
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=5 us_per_call=25.6956
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=6 us_per_call=25.541
+matrix=blk.0.ffn_down_exps.weight count=2 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=1 us_per_call=26.0485
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=2 us_per_call=26.0025
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=3 us_per_call=25.977
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=4 us_per_call=26.0786
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=5 us_per_call=25.9263
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=6 us_per_call=25.9356
+matrix=blk.0.ffn_down_exps.weight count=2 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=1 us_per_call=38.3572
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=2 us_per_call=38.2113
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=3 us_per_call=39.0558
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=4 us_per_call=38.3743
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=5 us_per_call=38.3561
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=6 us_per_call=38.253
+matrix=blk.0.ffn_down_exps.weight count=3 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=1 us_per_call=38.7985
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=2 us_per_call=38.9377
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=3 us_per_call=39.0803
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=4 us_per_call=38.913
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=5 us_per_call=38.9945
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=6 us_per_call=38.8394
+matrix=blk.0.ffn_down_exps.weight count=3 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=1 us_per_call=31.5595
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=2 us_per_call=31.4195
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=3 us_per_call=31.6203
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=4 us_per_call=31.6414
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=5 us_per_call=31.4179
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=6 us_per_call=31.5066
+matrix=blk.0.ffn_down_exps.weight count=4 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=1 us_per_call=32.162
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=2 us_per_call=32.009
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=3 us_per_call=31.9562
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=4 us_per_call=31.9216
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=5 us_per_call=32.0509
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=6 us_per_call=31.8325
+matrix=blk.0.ffn_down_exps.weight count=4 mode=rotate checksum=-223.961
+=== baseline ===
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=1 us_per_call=13.5617
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=2 us_per_call=13.3998
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=3 us_per_call=13.5906
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=4 us_per_call=13.4156
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=5 us_per_call=13.5863
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=hot round=6 us_per_call=13.4838
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=hot checksum=140.137
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=13.5942
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=13.8258
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=14.0064
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=13.6066
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=13.816
+matrix=blk.0.ffn_gate_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=13.704
+matrix=blk.0.ffn_gate_exps.weight count=1 mode=rotate checksum=110.094
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=1 us_per_call=16.1007
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=2 us_per_call=15.9244
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=3 us_per_call=15.9615
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=4 us_per_call=15.8872
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=5 us_per_call=16.0615
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=hot round=6 us_per_call=15.9485
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=16.3139
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=16.7147
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=16.2522
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=16.4432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=16.3639
+matrix=blk.0.ffn_gate_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=16.0734
+matrix=blk.0.ffn_gate_exps.weight count=2 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=1 us_per_call=29.4892
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=2 us_per_call=29.4424
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=3 us_per_call=29.3493
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=4 us_per_call=29.4914
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=5 us_per_call=29.4972
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=hot round=6 us_per_call=29.7227
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=29.9583
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=29.9385
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=30.0702
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=30.2176
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=29.8277
+matrix=blk.0.ffn_gate_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=30.0107
+matrix=blk.0.ffn_gate_exps.weight count=3 mode=rotate checksum=136.432
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=1 us_per_call=18.7137
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=2 us_per_call=18.4858
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=3 us_per_call=18.6235
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=4 us_per_call=18.6127
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=5 us_per_call=18.4476
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=hot round=6 us_per_call=18.5936
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=hot checksum=126.26
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=18.9329
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=19.1021
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=18.7035
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=18.9229
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.0583
+matrix=blk.0.ffn_gate_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=19.0736
+matrix=blk.0.ffn_gate_exps.weight count=4 mode=rotate checksum=136.432
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=1 us_per_call=13.5216
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=2 us_per_call=13.6641
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=3 us_per_call=13.477
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=4 us_per_call=13.6447
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=5 us_per_call=13.7246
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=hot round=6 us_per_call=13.7159
+matrix=blk.0.ffn_up_exps.weight count=1 mode=hot checksum=-20.563
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=1 us_per_call=13.6105
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=2 us_per_call=13.8042
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=3 us_per_call=13.5853
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=4 us_per_call=13.9035
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=5 us_per_call=13.5892
+matrix=blk.0.ffn_up_exps.weight type=12 count=1 mode=rotate round=6 us_per_call=13.7617
+matrix=blk.0.ffn_up_exps.weight count=1 mode=rotate checksum=61.0209
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=1 us_per_call=15.8553
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=2 us_per_call=16.0614
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=3 us_per_call=16.0729
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=4 us_per_call=15.9086
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=5 us_per_call=15.9746
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=hot round=6 us_per_call=15.9112
+matrix=blk.0.ffn_up_exps.weight count=2 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=1 us_per_call=16.3208
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=2 us_per_call=16.1659
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=3 us_per_call=16.5268
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=4 us_per_call=20.6073
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=5 us_per_call=20.5741
+matrix=blk.0.ffn_up_exps.weight type=12 count=2 mode=rotate round=6 us_per_call=16.5448
+matrix=blk.0.ffn_up_exps.weight count=2 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=1 us_per_call=30.1987
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=2 us_per_call=29.6303
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=3 us_per_call=29.3979
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=4 us_per_call=29.479
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=5 us_per_call=29.6483
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=hot round=6 us_per_call=29.4079
+matrix=blk.0.ffn_up_exps.weight count=3 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=1 us_per_call=30.1077
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=2 us_per_call=31.414
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=3 us_per_call=30.3874
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=4 us_per_call=30.0056
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=5 us_per_call=29.8148
+matrix=blk.0.ffn_up_exps.weight type=12 count=3 mode=rotate round=6 us_per_call=30.009
+matrix=blk.0.ffn_up_exps.weight count=3 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=1 us_per_call=18.6624
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=2 us_per_call=18.5273
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=3 us_per_call=18.7445
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=4 us_per_call=18.9079
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=5 us_per_call=18.7222
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=hot round=6 us_per_call=18.5211
+matrix=blk.0.ffn_up_exps.weight count=4 mode=hot checksum=-35.6102
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=1 us_per_call=19.0619
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=2 us_per_call=18.977
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=3 us_per_call=19.0533
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=4 us_per_call=18.7763
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=5 us_per_call=19.1424
+matrix=blk.0.ffn_up_exps.weight type=12 count=4 mode=rotate round=6 us_per_call=18.9749
+matrix=blk.0.ffn_up_exps.weight count=4 mode=rotate checksum=31.5568
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=1 us_per_call=12.9767
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=2 us_per_call=13.2505
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=3 us_per_call=12.9695
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=4 us_per_call=13.1933
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=5 us_per_call=12.969
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=hot round=6 us_per_call=13.1649
+matrix=blk.0.ffn_down_exps.weight count=1 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=1 us_per_call=13.3003
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=2 us_per_call=13.4106
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=3 us_per_call=13.166
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=4 us_per_call=13.5027
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=5 us_per_call=13.1578
+matrix=blk.0.ffn_down_exps.weight type=8 count=1 mode=rotate round=6 us_per_call=13.5229
+matrix=blk.0.ffn_down_exps.weight count=1 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=1 us_per_call=26.1584
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=2 us_per_call=26.2734
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=3 us_per_call=26.0853
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=4 us_per_call=26.1896
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=5 us_per_call=26.0938
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=hot round=6 us_per_call=26.256
+matrix=blk.0.ffn_down_exps.weight count=2 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=1 us_per_call=26.6307
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=2 us_per_call=26.7237
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=3 us_per_call=26.5763
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=4 us_per_call=26.5897
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=5 us_per_call=26.6675
+matrix=blk.0.ffn_down_exps.weight type=8 count=2 mode=rotate round=6 us_per_call=26.73
+matrix=blk.0.ffn_down_exps.weight count=2 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=1 us_per_call=39.2029
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=2 us_per_call=39.1594
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=3 us_per_call=39.3538
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=4 us_per_call=39.0494
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=5 us_per_call=39.2744
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=hot round=6 us_per_call=39.3743
+matrix=blk.0.ffn_down_exps.weight count=3 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=1 us_per_call=40.9321
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=2 us_per_call=40.4262
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=3 us_per_call=39.9353
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=4 us_per_call=39.7998
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=5 us_per_call=39.8897
+matrix=blk.0.ffn_down_exps.weight type=8 count=3 mode=rotate round=6 us_per_call=41.319
+matrix=blk.0.ffn_down_exps.weight count=3 mode=rotate checksum=-223.961
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=1 us_per_call=31.6531
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=2 us_per_call=34.0992
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=3 us_per_call=34.5188
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=4 us_per_call=33.813
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=5 us_per_call=31.4154
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=hot round=6 us_per_call=31.3202
+matrix=blk.0.ffn_down_exps.weight count=4 mode=hot checksum=-347.967
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=1 us_per_call=32.0217
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=2 us_per_call=31.817
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=3 us_per_call=31.7607
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=4 us_per_call=31.9791
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=5 us_per_call=31.731
+matrix=blk.0.ffn_down_exps.weight type=8 count=4 mode=rotate round=6 us_per_call=31.979
+matrix=blk.0.ffn_down_exps.weight count=4 mode=rotate checksum=-223.961

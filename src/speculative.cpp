@@ -106,6 +106,52 @@ std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,LlamaMod
         throw;
     }
 }
+std::vector<StreamGeneration> speculative_generate_streams(LlamaModel& target,LlamaModel& draft,
+    std::vector<SpeculativeStream>& streams,const std::vector<std::size_t>& budgets,
+    std::size_t max_draft,const std::vector<std::int32_t>& stop_tokens,std::mt19937_64& rng) {
+    if(&target==&draft || streams.empty() || streams.size()!=budgets.size() ||
+       max_draft==std::numeric_limits<std::size_t>::max())throw std::invalid_argument("invalid stream generation arguments");
+    const auto vocab=target.vocab_size();
+    if(!vocab || vocab!=draft.vocab_size() || vocab-1>std::size_t(std::numeric_limits<std::int32_t>::max()))
+        throw std::invalid_argument("incompatible vocabularies");
+    for(auto t:stop_tokens)if(t<0 || std::size_t(t)>=vocab)throw std::invalid_argument("invalid stop token");
+    std::unordered_set<std::uint64_t> ids;std::vector<std::size_t> starts;starts.reserve(streams.size());
+    for(const auto& stream:streams){
+        if(!ids.insert(stream.sequence_id).second)throw std::invalid_argument("duplicate stream");
+        auto a=target.sequence_position(stream.sequence_id),b=draft.sequence_position(stream.sequence_id);
+        if(a!=b)throw std::invalid_argument("stream lengths differ");starts.push_back(a);
+        if(stream.target_logits.size()!=vocab || stream.draft_logits.size()!=vocab)throw std::invalid_argument("invalid stream logits");
+        for(float x:stream.target_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite target logits");
+        for(float x:stream.draft_logits)if(!std::isfinite(x))throw std::invalid_argument("non-finite draft logits");
+    }
+    auto local=streams;auto gen=rng;std::vector<StreamGeneration> out(streams.size());
+    try {
+        for(;;){
+            std::vector<bool> grouped(streams.size(),false);bool any=false;
+            for(std::size_t i=0;i<local.size();++i){
+                if(grouped[i] || out[i].stopped || out[i].tokens.size()==budgets[i])continue;
+                any=true;const auto depth=std::min(max_draft,budgets[i]-out[i].tokens.size()-1);
+                std::vector<std::size_t> indices;std::vector<SpeculativeStream> group;
+                for(std::size_t j=i;j<local.size();++j){
+                    if(grouped[j] || out[j].stopped || out[j].tokens.size()==budgets[j])continue;
+                    if(std::min(max_draft,budgets[j]-out[j].tokens.size()-1)!=depth)continue;
+                    grouped[j]=true;indices.push_back(j);group.push_back(local[j]);
+                }
+                auto steps=speculative_stream_step(target,draft,group,depth,stop_tokens,gen);
+                for(std::size_t j=0;j<indices.size();++j){const auto index=indices[j];auto& result=out[index];
+                    result.tokens.insert(result.tokens.end(),steps[j].tokens.begin(),steps[j].tokens.end());
+                    result.accepted+=steps[j].accepted;++result.steps;result.stopped=steps[j].stopped;
+                    local[index]=std::move(group[j]);
+                }
+            }
+            if(!any)break;
+        }
+        streams.swap(local);rng=gen;return out;
+    } catch(...){
+        for(std::size_t i=0;i<streams.size();++i){target.rewind_sequence(streams[i].sequence_id,starts[i]);draft.rewind_sequence(streams[i].sequence_id,starts[i]);}
+        throw;
+    }
+}
 SampledVerification verify_sampled_draft_batched(LlamaModel& model,const std::vector<std::int32_t>& draft,const std::vector<float>& logits,
     const std::vector<std::vector<double>>& proposals,const std::vector<double>& uniforms,double final_uniform){
     const auto vocab=model.vocab_size();if(!vocab || logits.size()!=vocab || proposals.size()!=draft.size() || uniforms.size()!=draft.size())throw std::invalid_argument("invalid sampled draft shape");

@@ -1,0 +1,11 @@
+Test project /home/user/New_engines/build/asan
+    Start 11: llama_model_test
+1/3 Test #11: llama_model_test .................   Passed   14.10 sec
+    Start 12: parallel_speculative_test
+2/3 Test #12: parallel_speculative_test ........   Passed    1.79 sec
+    Start 17: f16c_quant_test
+3/3 Test #17: f16c_quant_test ..................   Passed    0.15 sec
+
+100% tests passed out of 3
+
+Total Test time (real) =  16.04 sec

@@ -1,5 +1,6 @@
 #include "engine/parallel_speculative.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -37,14 +38,33 @@ ParallelSampledDecision parallel_sampled_decisions(const std::vector<float>& pre
  const auto vocab=prefix.size(),k=draft.size();
  validate(vocab,draft,proposals,uniforms,final_uniform);
  if(all.size()!=k*vocab)throw std::invalid_argument("invalid parallel verifier logits shape");
- std::vector<unsigned char> accepted(k,0);std::vector<float> maxima(k);std::vector<double> sums(k);
+ // 0 = rejected, 1 = accepted, 2 = invalid target row. Workers own
+ // separate byte elements; the submitter reads them only after pool.run.
+ std::vector<unsigned char> status(k,0);std::vector<float> maxima(k);std::vector<double> sums(k);
+ // Publish the earliest rejected or invalid row. Later rows cannot change the
+ // serial decision; lower-index rows must still finish to determine the first.
+ std::atomic<std::size_t> stop{k};
+ auto publish_stop=[&](std::size_t i){auto current=stop.load(std::memory_order_relaxed);
+  while(i<current && !stop.compare_exchange_weak(current,i,std::memory_order_relaxed)){};};
  if(k)pool.run(k,[&](std::size_t begin,std::size_t end){for(std::size_t i=begin;i<end;++i){
-  const float* row=i?all.data()+(i-1)*vocab:prefix.data();auto maximum=finite_max_logits(row,vocab);double sum=0;
-  for(std::size_t j=0;j<vocab;++j)sum+=std::exp(double(row[j])-double(maximum));
+  if(i>=stop.load(std::memory_order_relaxed))break;
+  const float* row=i?all.data()+(i-1)*vocab:prefix.data();float maximum;
+  try { maximum=finite_max_logits(row,vocab); }
+  catch(const std::invalid_argument&) {status[i]=2;publish_stop(i);break;}
+  double sum=0;for(std::size_t j=0;j<vocab;++j)sum+=std::exp(double(row[j])-double(maximum));
   const auto token=draft[i];const double proposed=std::exp(double(row[token])-double(maximum));maxima[i]=maximum;sums[i]=sum;
-  accepted[i]=uniforms[i]*(proposals[i].weights()[token]/proposals[i].total())*sum<proposed;
+  status[i]=uniforms[i]*(proposals[i].weights()[token]/proposals[i].total())*sum<proposed?1:0;
+  if(!status[i]){publish_stop(i);break;}
  }});
- std::size_t first=0;while(first<k && accepted[first])++first;
+ // Examine invalid rows and rejections in draft order; invalid unused suffix
+ // rows must not mask a preceding rejection. Vocab and pointers were already
+ // validated, so finite_max_logits can only reject non-finite values here.
+ std::size_t first=0;
+ while(first<k) {
+  if(status[first]==2)throw std::invalid_argument("non-finite logits");
+  if(status[first]==0)break;
+  ++first;
+ }
  if(first<k){const float* row=first?all.data()+(first-1)*vocab:prefix.data();
   return {first,sample_residual(row,vocab,maxima[first],sums[first],proposals[first],final_uniform)};
  }

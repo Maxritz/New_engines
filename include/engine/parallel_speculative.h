@@ -10,9 +10,11 @@ namespace engine::cpu {
 // law used to draw draft[i]. Uniforms must be mutually independent and
 // independent of draft sampling. `final_uniform` is used for the first rejected
 // residual or (if all accepted) target bonus. Acceptance rows, including unused
-// suffix decisions, are evaluated in parallel; only the first rejection is returned.
-// Invalid/non-finite speculative suffixes may therefore throw even if a serial
-// verifier would have rejected earlier. Rejection uses two inverse-CDF passes
+// suffix decisions, may be evaluated in parallel; workers stop when they can
+// no longer affect the earliest rejection or invalid row. Only the first rejection
+// is returned. Non-finite acceptance rows are reported in draft order; an invalid row after
+// an earlier rejection is ignored. Shape, token, proposal and uniform validation
+// still covers the entire draft up front. Rejection uses two inverse-CDF passes
 // with no vocabulary-sized residual allocation; FP rounding still applies.
 // No model state is modified here.
 // ThreadPool is caller-owned, single-submitter and must not be nested or used

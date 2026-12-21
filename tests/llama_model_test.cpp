@@ -373,6 +373,37 @@ static void scheduled_sampling_test(const std::string& path) {
     }
     check(std::abs(histogram[0]/2000.0-0.1)<0.04 && std::abs(histogram[1]/2000.0-0.3)<0.04 && std::abs(histogram[2]/2000.0-0.6)<0.04);
 }
+static void stream_generation_test(const std::string& path) {
+    using namespace engine::cpu;
+    LlamaModel target(path,8,1024*1024),draft(path,8,1024*1024),rt(path,8,1024*1024),rd(path,8,1024*1024);
+    for(int i=0;i<3;++i){target.create_sequence(i);draft.create_sequence(i);rt.create_sequence(i);rd.create_sequence(i);}
+    std::vector<SequenceToken> initial{{0,1},{1,2},{2,3}};
+    auto a=target.decode_sequences(initial),b=draft.decode_sequences(initial);
+    auto ra=rt.decode_sequences(initial),rb=rd.decode_sequences(initial);
+    std::vector<SpeculativeStream> streams,reference;
+    for(int i=0;i<3;++i){streams.push_back({std::uint64_t(i),a[i],b[i]});reference.push_back({std::uint64_t(i),ra[i],rb[i]});}
+    std::mt19937_64 rng(921),ref_rng=rng;
+    auto result=speculative_generate_streams(target,draft,streams,{5,3,0},2,{},rng);
+    std::vector<SpeculativeStream> group{reference[0],reference[1]};
+    auto first=speculative_stream_step(rt,rd,group,2,{},ref_rng);
+    reference[0]=group[0];reference[1]=group[1];group={reference[0]};
+    auto second=speculative_stream_step(rt,rd,group,1,{},ref_rng);reference[0]=group[0];
+    auto combined=first[0].tokens;combined.insert(combined.end(),second[0].tokens.begin(),second[0].tokens.end());
+    check(result[0].tokens==combined && result[1].tokens==first[1].tokens && result[2].tokens.empty());
+    check(result[0].accepted==first[0].accepted+second[0].accepted && result[0].steps==2 && result[1].steps==1 && result[2].steps==0 && rng==ref_rng);
+    for(int i=0;i<3;++i){check(streams[i].target_logits==reference[i].target_logits && streams[i].draft_logits==reference[i].draft_logits);
+        check(target.sequence_position(i)==rt.sequence_position(i) && draft.sequence_position(i)==rd.sequence_position(i));
+        for(int layer=0;layer<2;++layer){std::vector<float> k,v,rk,rv;target.copy_sequence_kv(i,layer,k,v);rt.copy_sequence_kv(i,layer,rk,rv);check(k==rk && v==rv);draft.copy_sequence_kv(i,layer,k,v);rd.copy_sequence_kv(i,layer,rk,rv);check(k==rk && v==rv);}}
+    auto saved=streams;auto saved_rng=rng;std::vector<std::size_t> positions;for(int i=0;i<3;++i)positions.push_back(target.sequence_position(i));
+    // Stream 0 completes a depth-zero group before stream 1 eventually runs
+    // out of context; both models and all streams must return to entry state.
+    bool bad=false;try{speculative_generate_streams(target,draft,streams,{1,5,0},2,{},rng);}catch(const std::out_of_range&){bad=true;}
+    check(bad && rng==saved_rng);for(int i=0;i<3;++i){check(target.sequence_position(i)==positions[i] && draft.sequence_position(i)==positions[i]);check(streams[i].target_logits==saved[i].target_logits && streams[i].draft_logits==saved[i].draft_logits);
+        for(int layer=0;layer<2;++layer){std::vector<float> k,v,rk,rv;target.copy_sequence_kv(i,layer,k,v);rt.copy_sequence_kv(i,layer,rk,rv);check(k==rk && v==rv);draft.copy_sequence_kv(i,layer,k,v);rd.copy_sequence_kv(i,layer,rk,rv);check(k==rk && v==rv);}}
+    bad=false;try{speculative_generate_streams(target,draft,streams,{1},2,{},rng);}catch(const std::invalid_argument&){bad=true;}check(bad && rng==saved_rng);
+    auto stops=speculative_generate_streams(target,draft,streams,{1,1,0},0,{0,1,2,3,4,5,6,7},rng);
+    check(stops[0].stopped && stops[1].stopped && stops[0].tokens.size()==1 && stops[1].tokens.size()==1 && stops[2].tokens.empty());
+}
 int main(int argc,char** argv) {
     if(argc==3 && std::string(argv[1])=="--make-sampler-fixture"){
         try{make_model(argv[2],64,false,2,2,false,32000);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
@@ -436,10 +467,10 @@ int main(int argc,char** argv) {
         bad=false;try{engine::cpu::LlamaModel limited(path,4,1);}catch(const std::runtime_error&){bad=true;}check(bad);
         bad=false;try{engine::cpu::LlamaModel longctx(path,9,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         continuous_test(path);
-        speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);
+        speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);
         // Qwen3 MoE: query width differs from embedding width, per-head Q/K
         // norms and NeoX rotary layout. Exercise sequence lifecycle and prefill.
-        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);
+        make_model(path,8,true,2,3,true);continuous_test(path);speculative_test(path);batched_verifier_test(path);sampled_and_multisequence_test(path);scheduled_sampling_test(path);stream_generation_test(path);
         engine::cpu::LlamaModel qm(path,8,1024*1024);
         auto qp=qm.prefill({1,2,3});std::vector<float> qk,qv;qm.copy_kv_cache(0,qk,qv);
         qm.reset();qm.decode(1);qm.decode(2);auto qs=qm.decode(3);
