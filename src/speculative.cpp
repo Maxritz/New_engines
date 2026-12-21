@@ -9,6 +9,34 @@
 #include <utility>
 
 namespace engine::cpu {
+namespace {
+// Temporarily multiplex the draft route observer, preserving the caller's
+// observer and exception behavior. Hints are advisory and never change the
+// target router; mismatched MoE topology safely disables this optimization.
+struct DraftLookaheadScope {
+    LlamaModel& draft;LlamaModel& target;MoeRouteObserver original;void* user;bool active;
+    DraftLookaheadScope(LlamaModel& d,LlamaModel& t):draft(d),target(t),original(d.moe_route_observer()),user(d.moe_route_observer_user()),
+        active(t.draft_expert_lookahead_enabled() && d.moe_expert_count() && d.moe_expert_count()==t.moe_expert_count() && d.moe_layer_count()==t.moe_layer_count()) {
+        if(active)draft.set_moe_route_observer(observe,this);
+    }
+    ~DraftLookaheadScope(){if(active)draft.set_moe_route_observer(original,user);}
+    static void observe(void* p,std::size_t layer,const std::size_t* ids,std::size_t n,std::size_t used){
+        auto& self=*static_cast<DraftLookaheadScope*>(p);
+        if(self.original)self.original(self.user,layer,ids,n,used);
+        try{std::vector<std::size_t> selected;selected.reserve(std::min<std::size_t>(64,n*used));
+            for(std::size_t i=0;i<n*used && selected.size()<64;++i)
+                if(std::find(selected.begin(),selected.end(),ids[i])==selected.end())selected.push_back(ids[i]);
+            self.target.prefetch_moe_experts(layer,selected);
+        }catch(const std::exception&){/* Hint failures must not alter sampling. */}
+    }
+};
+std::vector<std::vector<float>> draft_sequences_with_hints(LlamaModel& target,LlamaModel& draft,const std::vector<SequenceToken>& batch){
+    DraftLookaheadScope scope(draft,target);return draft.decode_sequences(batch);
+}
+std::vector<float> draft_token_with_hints(LlamaModel& target,LlamaModel& draft,std::int32_t token){
+    DraftLookaheadScope scope(draft,target);return draft.decode(token);
+}
+}
 static std::int32_t greedy(const std::vector<float>& logits) {
     return static_cast<std::int32_t>(std::max_element(logits.begin(),logits.end())-logits.begin());
 }
@@ -97,7 +125,7 @@ std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,LlamaMod
                 batch.push_back({local[i].sequence_id,token});index.push_back(i);
             }
             if(batch.empty())break;
-            auto t=target.decode_sequences(batch);auto d=draft.decode_sequences(batch);
+            auto t=target.decode_sequences(batch);auto d=draft_sequences_with_hints(target,draft,batch);
             for(std::size_t j=0;j<index.size();++j){local[index[j]].target_logits=std::move(t[j]);local[index[j]].draft_logits=std::move(d[j]);}
         }
         streams.swap(local);rng=gen;return out;
@@ -135,7 +163,7 @@ std::vector<SpeculativeStep> speculative_stream_step_fused(LlamaModel& target,Ll
                 work[i].stopped=is_stop(token);batch.push_back({local[i].sequence_id,token});indices.push_back(i);
             }
             if(batch.empty())break;
-            auto logits=draft.decode_sequences(batch);
+            auto logits=draft_sequences_with_hints(target,draft,batch);
             for(std::size_t j=0;j<indices.size();++j){auto i=indices[j];local[i].draft_logits=std::move(logits[j]);work[i].draft_after.push_back(local[i].draft_logits);}
         }
         std::vector<SequenceTokens> chunks;for(std::size_t i=0;i<local.size();++i)if(!work[i].tokens.empty())chunks.push_back({local[i].sequence_id,work[i].tokens});
@@ -259,7 +287,7 @@ static SpeculativeStep depth_step_impl(LlamaModel& target,LlamaModel& draft,
             // Decode it only if the verifier accepts it; on rejection this
             // avoids a draft forward whose KV would immediately be discarded.
             const bool last=i+1==max_draft || is_stop(t);
-            if(pool && last)deferred_last=true;else qlog=draft.decode(t);
+            if(pool && last)deferred_last=true;else qlog=draft_token_with_hints(target,draft,t);
             if(is_stop(t))break;
         }
         const double final_uniform=uniform(gen);

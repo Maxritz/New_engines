@@ -1,0 +1,3 @@
+2afe06e9fd2b1b4fa133661ab2e31a335375f238310ea72f1392d428430a531c  build/run75/route-fixture.gguf
+route_events=8 unique_expert_ranges=156 fnv64=10400540954658676958 hits=0 misses=156 file_bytes=19968 resident=0 peak_resident=0 evictions=0
+route_events=8 unique_expert_ranges=156 fnv64=10400540954658676958 hits=108 misses=48 file_bytes=6144 resident=6144 peak_resident=6144 evictions=0

@@ -13,6 +13,7 @@
 #define ENGINE_LLAMA_X86 1
 #endif
 #include <limits>
+#include <future>
 #include <numeric>
 #include <stdexcept>
 #include <string>
@@ -89,10 +90,15 @@ struct LlamaModel::Impl {
     float epsilon,rope_base;
     Trace* trace=nullptr;
     TensorObserver observer=nullptr; void* observer_user=nullptr; bool observe_all_prefill=false;
+    MoeRouteObserver route_observer=nullptr; void* route_observer_user=nullptr;
     void observe(const char* name,std::size_t layer,const float* data,std::size_t count) const {
         if(observer)observer(observer_user,name,layer,data,count);
     }
     std::unique_ptr<ThreadPool> pool;
+    std::shared_ptr<ExpertFileCache> expert_cache;
+    bool prefetch_next_layer=false,expert_decode_phase=true;
+    std::size_t expert_split_hidden=0,expert_cache_budget=0;bool draft_lookahead=false;
+    void set_expert_phase(ExpertCachePhase phase){if(expert_cache){expert_cache->set_phase(phase);expert_decode_phase=phase==ExpertCachePhase::Decode;}}
     bool fused_ffn=false;
     bool short_prefill_parallel=false;
     bool fused_qkv=false;
@@ -104,6 +110,8 @@ struct LlamaModel::Impl {
     std::unique_ptr<Matrix> embedding,output;
     std::vector<float> output_norm;
     std::vector<Layer> layers;
+    // Declared after layers: future destruction waits before layers are destroyed.
+    std::future<void> expert_prefetch_job;
     struct Sequence {
         std::size_t position=0;
         std::vector<KVCache> caches;
@@ -140,8 +148,10 @@ struct LlamaModel::Impl {
         if(end>old){rope_cache.resize(end*head_dim);for(std::size_t p=old;p<end;++p)prepare_rope(rope_cache.data()+p*head_dim,head_dim,p,rope_base);}
         return rope_cache.data()+begin*head_dim;
     }
-    Impl(const std::string& path,std::size_t ctx,std::uint64_t limit) {
+    Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,const CpuExpertOffload* offload=nullptr) {
         const auto m=gguf::inspect(path);
+        for(const auto& t:m.tensors)if(!t.byte_size)throw std::runtime_error("cannot safely load file with unknown tensor extents");
+        if(offload){expert_cache=std::make_shared<ExpertFileCache>(path,offload->cache_bytes);prefetch_next_layer=offload->prefetch_next_layer;expert_cache_budget=offload->cache_bytes;expert_split_hidden=offload->split_hidden;draft_lookahead=offload->draft_lookahead;}
         const auto* arch=find_meta(m,"general.architecture");
         if(!arch || arch->type!=8 || (arch->value!="llama" && arch->value!="qwen3moe")) throw std::runtime_error("unsupported architecture");
         qwen3moe=arch->value=="qwen3moe"; const std::string a=arch->value+".";
@@ -201,6 +211,12 @@ struct LlamaModel::Impl {
         auto matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) { return Matrix(read(name,{cols,rows})); };
         auto expert_matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) {
             if(rows>std::numeric_limits<std::size_t>::max()/expert_count) throw std::overflow_error("expert dimensions overflow");
+            if(expert_cache){
+                const auto& desc=tensor(m,name);
+                if(desc.dimensions!=std::vector<std::uint64_t>{cols,rows,expert_count} || !desc.byte_size || desc.byte_size>std::numeric_limits<std::size_t>::max())throw std::runtime_error("invalid expert tensor shape/type: "+name);
+                used.insert(name);gguf::TensorData data{desc,{}};data.descriptor.dimensions={cols,rows*expert_count};
+                return Matrix(std::move(data),expert_cache,m.data_offset+desc.offset);
+            }
             auto data=read(name,{cols,rows,expert_count}); data.descriptor.dimensions={cols,rows*expert_count};
             return Matrix(std::move(data));
         };
@@ -223,6 +239,8 @@ struct LlamaModel::Impl {
             auto up=expert_count?expert_matrix(prefix+"ffn_up_exps.weight",width,hidden):matrix(prefix+"ffn_up.weight",width,hidden);
             auto down=expert_count?expert_matrix(prefix+"ffn_down_exps.weight",hidden,width):matrix(prefix+"ffn_down.weight",hidden,width);
             layers.emplace_back(std::move(a),std::move(f),std::move(q),std::move(k),std::move(v),std::move(o),std::move(gate),std::move(up),std::move(down),kv_width,context);
+            if(expert_split_hidden && (!expert_count || expert_split_hidden>=hidden || expert_split_hidden%layers.back().down.column_block()))
+                throw std::invalid_argument("expert split must be within hidden width and quantization aligned");
             if(qwen3moe){layers.back().qnorm=norm(prefix+"attn_q_norm.weight",head_dim);layers.back().knorm=norm(prefix+"attn_k_norm.weight",head_dim);}
             if(expert_count) layers.back().router=std::make_unique<Matrix>(matrix(prefix+"ffn_gate_inp.weight",width,expert_count));
         }
@@ -363,8 +381,67 @@ struct LlamaModel::Impl {
     // Softmax/top-k routing with independent expert weights and FP32 activations.
     // The general path groups tokens by selected expert for batched projection,
     // then combines outputs in per-token routing order.
-    void project_moe(Layer& l,const float* input,float* output,std::size_t n) {
-        if(expert_count!=2 || expert_used!=2) {project_moe_topk(l,input,output,n);return;}
+    void hint_expert(Layer& l,std::size_t e) {
+        if(!expert_split_hidden){l.gate.prefetch_rows(e*hidden,hidden);l.up.prefetch_rows(e*hidden,hidden);l.down.prefetch_rows(e*width,width);return;}
+        const auto top=expert_split_hidden,bottom=hidden-top;
+        l.gate.prefetch_rows(e*hidden,top,true);l.up.prefetch_rows(e*hidden,top,true);
+        l.down.prefetch_column_rows(e*width,width,0,top,true);
+        l.gate.prefetch_rows(e*hidden+top,bottom);l.up.prefetch_rows(e*hidden+top,bottom);
+        l.down.prefetch_column_rows(e*width,width,top,bottom);
+    }
+    // Split along the expert intermediate dimension. Each down projection
+    // accumulates only its own quantization-aligned input columns; adding the
+    // two FP32 partials can round differently from the unsplit dot product.
+    void project_split_expert(Layer& l,const float* input,float* out,std::size_t n,std::size_t e) {
+        const auto top=expert_split_hidden, bottom=hidden-top;
+        if(n>std::numeric_limits<std::size_t>::max()/hidden || n>std::numeric_limits<std::size_t>::max()/width)
+            throw std::overflow_error("split expert scratch overflow");
+        std::future<void> bottom_hint;
+        if(expert_decode_phase && expert_cache && expert_cache_budget)try{
+            bottom_hint=std::async(std::launch::async,[&l,e,top,bottom,this]{
+                try{l.gate.prefetch_rows(e*hidden+top,bottom);l.up.prefetch_rows(e*hidden+top,bottom);}catch(...){}
+            });
+        }catch(const std::system_error&){}
+        std::vector<float> a(n*top),b(n*top),partial(n*width);
+        l.gate.multiply_batch_rows(input,a.data(),n,e*hidden,top,BatchConversion::Default,true);
+        l.up.multiply_batch_rows(input,b.data(),n,e*hidden,top,BatchConversion::Default,true);
+        silu_multiply(a.data(),b.data(),a.data(),n*top);
+        l.down.multiply_batch_column_rows(a.data(),out,n,e*width,width,0,top,true);
+        if(bottom_hint.valid())bottom_hint.get();
+        a.resize(n*bottom);b.resize(n*bottom);
+        l.gate.multiply_batch_rows(input,a.data(),n,e*hidden+top,bottom);
+        l.up.multiply_batch_rows(input,b.data(),n,e*hidden+top,bottom);
+        silu_multiply(a.data(),b.data(),a.data(),n*bottom);
+        l.down.multiply_batch_column_rows(a.data(),partial.data(),n,e*width,width,top,bottom);
+        for(std::size_t i=0;i<n*width;++i)out[i]+=partial[i];
+    }
+    void project_moe(Layer& l,const float* input,float* output,std::size_t n,std::size_t layer) {
+        // An optional predictor uses this normalized input with the next
+        // router. Only one background hint job may be active; exact demand
+        // reads always take precedence for correctness. Cache methods serialize.
+        bool hint_available=true;
+        if(expert_prefetch_job.valid()) {
+            hint_available=expert_prefetch_job.wait_for(std::chrono::seconds(0))==std::future_status::ready;
+            if(hint_available)expert_prefetch_job.get();
+        }
+        if(prefetch_next_layer && expert_cache && expert_decode_phase && layer+1<layers.size() && hint_available) {
+            auto& next=layers[layer+1];std::vector<float> logits(expert_count);
+            std::vector<std::size_t> ids(expert_count),predicted;std::vector<bool> hinted(expert_count,false);
+            for(std::size_t t=0;t<n;++t){next.router->multiply(input+t*width,logits.data());
+                if(!finite_logits(logits.data(),logits.size()))continue;
+                std::iota(ids.begin(),ids.end(),0);
+                std::partial_sort(ids.begin(),ids.begin()+expert_used,ids.end(),[&](auto a,auto b){return logits[a]>logits[b];});
+                for(std::size_t k=0;k<expert_used;++k){const auto e=ids[k];if(!hinted[e]){hinted[e]=true;predicted.push_back(e);}}
+            }
+            if(!predicted.empty())try{
+                auto* target=&next;
+                expert_prefetch_job=std::async(std::launch::async,[this,target,predicted=std::move(predicted)]{
+                    try{for(auto e:predicted)hint_expert(*target,e);}
+                    catch(...){/* advisory failure: actual reads still determine success */}
+                });
+            }catch(const std::system_error&){/* inability to start hint does not change inference */}
+        }
+        if(expert_count!=2 || expert_used!=2) {project_moe_topk(l,input,output,n,layer);return;}
         auto& gate=moe_gate; auto& up=moe_up; auto& expert_out=moe_out; auto& weights=moe_weights;
         gate.resize(n*hidden); up.resize(n*hidden); expert_out.resize(n*width); weights.resize(n*2);
         for(std::size_t t=0;t<n;++t) {
@@ -376,20 +453,26 @@ struct LlamaModel::Impl {
             const float selected_sum=std::max(w0+w1,6.103515625e-5f);
             weights[2*t]=w0/selected_sum; weights[2*t+1]=w1/selected_sum;
         }
+        if(route_observer){
+            if(n>std::numeric_limits<std::size_t>::max()/2)throw std::overflow_error("MoE route observer size overflow");
+            std::vector<std::size_t> routes(n*2);for(std::size_t t=0;t<n;++t){routes[2*t]=0;routes[2*t+1]=1;}
+            route_observer(route_observer_user,layer,routes.data(),n,2);
+        }
         // Both experts are selected for every token, so each expert can reuse
         // the existing multi-token GEMM without padding or approximating routes.
         for(std::size_t e=0;e<2;++e) {
-            l.gate.multiply_batch_rows(input,gate.data(),n,e*hidden,hidden);
+            if(expert_split_hidden)project_split_expert(l,input,expert_out.data(),n,e);
+            else {l.gate.multiply_batch_rows(input,gate.data(),n,e*hidden,hidden);
             l.up.multiply_batch_rows(input,up.data(),n,e*hidden,hidden);
             silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);
-            l.down.multiply_batch_rows(gate.data(),expert_out.data(),n,e*width,width);
+            l.down.multiply_batch_rows(gate.data(),expert_out.data(),n,e*width,width);}
             for(std::size_t t=0;t<n;++t) for(std::size_t i=0;i<width;++i) {
                 const float v=weights[2*t+e]*expert_out[t*width+i];
                 if(e==0)output[t*width+i]=v;else output[t*width+i]+=v;
             }
         }
     }
-    void project_moe_topk(Layer& l,const float* input,float* output,std::size_t n) {
+    void project_moe_topk(Layer& l,const float* input,float* output,std::size_t n,std::size_t layer) {
         const auto max=std::numeric_limits<std::size_t>::max();
         if(n>max/expert_count || n>max/expert_used || n*expert_used>max/width)
             throw std::overflow_error("MoE routing scratch overflow");
@@ -410,6 +493,7 @@ struct LlamaModel::Impl {
             for(std::size_t k=0;k<expert_used;++k){const auto slot=t*expert_used+k;selected[slot]=ids[k];weights[slot]=scores[ids[k]]/selected_sum;}
         }
         }
+        if(route_observer)route_observer(route_observer_user,layer,selected.data(),n,expert_used);
         // Diagnostic-only occupancy; this is recorded by the submitting thread
         // before dispatch and does not change routing or worker ordering.
         if(trace) {
@@ -434,10 +518,11 @@ struct LlamaModel::Impl {
                 }
                 const auto count=local_slots.size();if(!count)continue;
                 gate.resize(count*hidden);up.resize(count*hidden);expert_out.resize(count*width);
-                timed([&]{l.gate.multiply_batch_rows(local_in.data(),gate.data(),count,e*hidden,hidden);});
+                if(expert_split_hidden)timed([&]{project_split_expert(l,local_in.data(),expert_out.data(),count,e);});
+                else {timed([&]{l.gate.multiply_batch_rows(local_in.data(),gate.data(),count,e*hidden,hidden);});
                 timed([&]{l.up.multiply_batch_rows(local_in.data(),up.data(),count,e*hidden,hidden);});
                 silu_multiply(gate.data(),up.data(),gate.data(),count*hidden);
-                timed([&]{l.down.multiply_batch_rows(gate.data(),expert_out.data(),count,e*width,width);});
+                timed([&]{l.down.multiply_batch_rows(gate.data(),expert_out.data(),count,e*width,width);});}
                 for(std::size_t j=0;j<count;++j)for(std::size_t i=0;i<width;++i)
                     routed[local_slots[j]*width+i]=weights[local_slots[j]]*expert_out[j*width+i];
             }
@@ -573,7 +658,7 @@ struct LlamaModel::Impl {
                 observe_prefill("ffn_norm",li,norm.data(),width,n);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
-                    project_moe(l,norm.data(),down.data(),n);
+                    project_moe(l,norm.data(),down.data(),n,li);
                     observe_prefill("ffn_moe_out",li,down.data(),width,n);
                 } else {
                 auto ffn_q8=pack_if(pack_need(l.gate) | pack_need(l.up),norm.data(),n,width);
@@ -671,7 +756,7 @@ struct LlamaModel::Impl {
                 observe("ffn_norm",li,norm.data(),n*width);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
-                    project_moe(l,norm.data(),down.data(),n);observe("ffn_moe_out",li,down.data(),n*width);
+                    project_moe(l,norm.data(),down.data(),n,li);observe("ffn_moe_out",li,down.data(),n*width);
                 } else {
                     auto fp=pack_if(pack_need(l.gate)|pack_need(l.up),norm.data(),n,width);
                     // One four-token tile otherwise leaves the second worker idle.
@@ -764,7 +849,7 @@ struct LlamaModel::Impl {
                 observe("ffn_norm",li,norm.data(),width);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
-                    project_moe(l,norm.data(),down.data(),1);
+                    project_moe(l,norm.data(),down.data(),1,li);
                     observe("ffn_moe_out",li,down.data(),width);
                 } else {
                 auto ffn_q8=pack_if(pack_need(l.gate) | pack_need(l.up),norm.data(),1,width);
@@ -810,20 +895,33 @@ struct LlamaModel::Impl {
     }
 };
 LlamaModel::LlamaModel(const std::string& path,std::size_t context,std::uint64_t limit):impl_(std::make_unique<Impl>(path,context,limit)) {}
+LlamaModel::LlamaModel(const std::string& path,std::size_t context,std::uint64_t limit,CpuExpertOffload offload):impl_(std::make_unique<Impl>(path,context,limit,&offload)) {}
+ExpertFileCacheStats LlamaModel::expert_cache_stats() const {return impl_->expert_cache?impl_->expert_cache->stats():ExpertFileCacheStats{};}
+void LlamaModel::wait_expert_prefetch() {if(impl_->expert_prefetch_job.valid())impl_->expert_prefetch_job.get();}
+void LlamaModel::prefetch_moe_experts(std::size_t layer,const std::vector<std::size_t>& ids) {
+    if(!impl_->expert_cache || !impl_->expert_count)throw std::logic_error("CPU expert offload is not enabled");
+    if(layer>=impl_->layers.size())throw std::out_of_range("invalid expert layer");
+    for(auto e:ids)if(e>=impl_->expert_count)throw std::out_of_range("invalid expert id");
+    impl_->set_expert_phase(ExpertCachePhase::Decode);auto& l=impl_->layers[layer];
+    for(auto e:ids)impl_->hint_expert(l,e);
+}
+
 LlamaModel::~LlamaModel()=default;
 LlamaModel::LlamaModel(LlamaModel&&) noexcept=default;
 LlamaModel& LlamaModel::operator=(LlamaModel&&) noexcept=default;
-std::vector<float> LlamaModel::decode(std::int32_t token) { return impl_->step(token); }
+std::vector<float> LlamaModel::decode(std::int32_t token) { impl_->set_expert_phase(ExpertCachePhase::Decode);return impl_->step(token); }
 std::vector<float> LlamaModel::prefill(const std::vector<std::int32_t>& tokens) { return prefill(tokens,true); }
 std::vector<float> LlamaModel::prefill(const std::vector<std::int32_t>& tokens,bool want_logits) {
     if(tokens.empty() || tokens.size()>impl_->context-impl_->pos) throw std::invalid_argument("invalid prefill length");
     for(auto token:tokens) if(token<0 || std::size_t(token)>=impl_->vocab) throw std::out_of_range("token out of range");
+    impl_->set_expert_phase(ExpertCachePhase::Streaming);
     if(tokens.size()==1) return impl_->step(tokens[0],want_logits);
     return impl_->prefill_batch(tokens,want_logits);
 }
 std::vector<float> LlamaModel::prefill_all_logits(const std::vector<std::int32_t>& tokens) {
     if(tokens.empty() || tokens.size()>impl_->context-impl_->pos)throw std::invalid_argument("invalid prefill length");
     for(auto token:tokens)if(token<0 || std::size_t(token)>=impl_->vocab)throw std::out_of_range("token out of range");
+    impl_->set_expert_phase(ExpertCachePhase::Streaming);
     if(tokens.size()==1)return impl_->step(tokens[0]);
     return impl_->prefill_batch(tokens,true,true);
 }
@@ -875,6 +973,7 @@ void LlamaModel::copy_sequence_kv(std::uint64_t id,std::size_t layer,std::vector
 }
 std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {
     std::unordered_set<std::uint64_t> ids;for(const auto& x:batch)if(!ids.insert(x.sequence_id).second)throw std::invalid_argument("duplicate sequence in batch");
+    impl_->set_expert_phase(ExpertCachePhase::Decode);
     return impl_->continuous_decode(batch);
 }
 std::vector<std::vector<float>> LlamaModel::prefill_sequences_all_logits(const std::vector<SequenceTokens>& batch) {
@@ -883,8 +982,15 @@ std::vector<std::vector<float>> LlamaModel::prefill_sequences_all_logits(const s
     for(const auto& x:batch){if(x.tokens.empty() || !ids.insert(x.sequence_id).second)throw std::invalid_argument("empty or duplicate sequence chunk");
         if(x.tokens.size()>flat.max_size()-flat.size())throw std::overflow_error("sequence batch too large");
         for(auto token:x.tokens)flat.push_back({x.sequence_id,token});}
+    impl_->set_expert_phase(ExpertCachePhase::Streaming);
     return impl_->continuous_decode(flat);
 }
+void LlamaModel::set_moe_route_observer(MoeRouteObserver observer,void* user) {impl_->route_observer=observer;impl_->route_observer_user=user;}
+MoeRouteObserver LlamaModel::moe_route_observer() const {return impl_->route_observer;}
+void* LlamaModel::moe_route_observer_user() const {return impl_->route_observer_user;}
+std::size_t LlamaModel::moe_expert_count() const {return impl_->expert_count;}
+std::size_t LlamaModel::moe_layer_count() const {return impl_->expert_count?impl_->layers.size():0;}
+bool LlamaModel::draft_expert_lookahead_enabled() const {return impl_->expert_cache && impl_->draft_lookahead;}
 void LlamaModel::set_tensor_observer(TensorObserver observer,void* user) { impl_->observer=observer;impl_->observer_user=user; }
 void LlamaModel::set_observe_all_prefill_tokens(bool enabled) { impl_->observe_all_prefill=enabled; }
 void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::vector<float>& values) const {

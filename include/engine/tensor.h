@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/gguf.h"
+#include "engine/expert_file_cache.h"
 #include "engine/quant.h"
 #include <cstddef>
 #include <memory>
@@ -20,10 +21,22 @@ enum class BatchConversion { Default, F16C };
 class Matrix {
 public:
     explicit Matrix(gguf::TensorData data);
+    // File-backed matrix: bytes must be empty; absolute_offset addresses the
+    // validated immutable GGUF payload. Batch-row calls load exact row slices.
+    Matrix(gguf::TensorData data, std::shared_ptr<ExpertFileCache> cache, std::uint64_t absolute_offset);
     std::size_t rows() const { return rows_; }
     std::size_t cols() const { return cols_; }
-    std::size_t byte_size() const { return data_.bytes.size(); }
+    std::size_t byte_size() const { return static_cast<std::size_t>(data_.descriptor.byte_size); }
     std::uint32_t type() const { return data_.descriptor.type; }
+    // Synchronous advisory prefetch for file-backed row slices.
+    bool prefetch_rows(std::size_t first,std::size_t count,bool priority=false) const;
+    // Quantization-block-aligned column slice of selected rows. Inputs are
+    // packed [batch, column_count]; output is [batch, row_count].
+    std::size_t column_block() const;
+    void prefetch_column_rows(std::size_t first_row,std::size_t row_count,
+                              std::size_t first_column,std::size_t column_count,bool priority=false) const;
+    void multiply_batch_column_rows(const float* input,float* output,std::size_t batch,
+        std::size_t first_row,std::size_t row_count,std::size_t first_column,std::size_t column_count,bool priority=false) const;
     // Optional duplicate eight-row packed Q8_0 storage for FP32 GEMV.
     // Returns false on unsupported format/CPU. Allocation failure throws.
     bool prepare_q8_fp32_rows8();
@@ -42,7 +55,7 @@ public:
     // Batch-major contiguous vectors; input/output must not overlap.
     void multiply_batch(const float* input, float* output, std::size_t count, BatchConversion conversion=BatchConversion::Default) const;
     // Same layout, but only [first_row, first_row+row_count) per input.
-    void multiply_batch_rows(const float* input, float* output, std::size_t count, std::size_t first_row, std::size_t row_count, BatchConversion conversion=BatchConversion::Default) const;
+    void multiply_batch_rows(const float* input, float* output, std::size_t count, std::size_t first_row, std::size_t row_count, BatchConversion conversion=BatchConversion::Default, bool priority=false) const;
     // Four FP32 inputs, Q8_0 rows [first,first+count), writing each
     // token at output+t*stride. Returns false without writing when unsupported.
     bool multiply_batch4_q8_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const;
@@ -68,6 +81,8 @@ private:
     struct Rows8Block { std::uint16_t scale[8]; std::int8_t weights[32][8]; };
     struct IntegerRows8Block { std::uint16_t scale[8]; std::int8_t weights[8][8][4]; };
     gguf::TensorData data_;
+    std::shared_ptr<ExpertFileCache> file_cache_;
+    std::uint64_t file_offset_=0;
     std::shared_ptr<const std::vector<Rows8Block>> rows8_;
     std::vector<IntegerRows8Block> q8_rows8_;
     bool q4k_scale_cache_=false;

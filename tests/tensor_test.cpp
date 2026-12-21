@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "engine/tensor.h"
 #include <cmath>
 #include <cstring>
@@ -224,6 +225,30 @@ int main() {
             if(ok1){check(c.prepare_q8_fp32_rows8());a.multiply(xx,aa);b.multiply(xx,bb);c.multiply(xx,cc);for(int k=0;k<9;++k){check(aa[k]==bb[k]);check(cc[k]==ccref[k]);}check(aa[0]!=cc[0]);
                 a.clear_q8_fp32_rows8();b.multiply(xx,bb);for(int k=0;k<9;++k)check(aa[k]==bb[k]);}
         }
+        // File-backed expert row slices preserve byte-level projection results
+        // for every supported quantized type, offsets, batch tiles and cache hits.
+        {std::mt19937 gen(731);for(int type:{2,6,7,8,11,12,13,14,20}){
+            const std::size_t block=(type>=11 && type<=14)?256:32;
+            const std::size_t bs=type==2 || type==20?18:type==6?22:type==7?24:type==8?34:type==11?110:type==12?144:type==13?176:210;
+            const std::size_t cols=block*2,rows=5;Bytes raw(rows*2*bs);for(auto& b:raw)b=std::uint8_t(gen());
+            for(std::size_t b=0;b<rows*2;++b){auto* q=raw.data()+b*bs;
+                if(type==11){q[108]=0;q[109]=0x38;}else if(type==14){q[208]=0;q[209]=0x38;}
+                else {q[0]=0;q[1]=0x38;if(type==7 || type==12 || type==13){q[2]=0;q[3]=0x38;}}}
+            {std::ofstream f(path,std::ios::binary|std::ios::trunc);Bytes prefix(13,9);f.write(reinterpret_cast<const char*>(prefix.data()),prefix.size());f.write(reinterpret_cast<const char*>(raw.data()),raw.size());check(bool(f));}
+            auto td=make(type,cols,rows,raw);engine::cpu::Matrix resident(td);auto cache=std::make_shared<engine::cpu::ExpertFileCache>(path,1<<20);td.bytes.clear();engine::cpu::Matrix disk(std::move(td),cache,13);
+            for(std::size_t nt:{1u,2u,4u,8u}){std::vector<float> x(nt*cols),a(nt*3),b(nt*3);for(auto& v:x)v=float(int(gen()%201)-100)/99.f;
+                resident.multiply_batch_rows(x.data(),a.data(),nt,1,3);disk.multiply_batch_rows(x.data(),b.data(),nt,1,3);check(a==b);}
+            check(cache->stats().hits>=3 && cache->stats().resident_bytes<=1u<<20);
+            // Quantization-block aligned vertical split of the input dimension.
+            {std::vector<float>x(4*cols),left(4*block),right(4*block),full(4*3),a(4*3),b(4*3);
+             for(auto& v:x)v=float(int(gen()%201)-100)/99.f;
+             for(std::size_t t=0;t<4;++t){std::copy_n(x.data()+t*cols,block,left.data()+t*block);std::copy_n(x.data()+t*cols+block,block,right.data()+t*block);}
+             resident.multiply_batch_rows(x.data(),full.data(),4,1,3);
+             disk.prefetch_column_rows(1,3,0,block);disk.multiply_batch_column_rows(left.data(),a.data(),4,1,3,0,block);
+             disk.multiply_batch_column_rows(right.data(),b.data(),4,1,3,block,block);
+             for(std::size_t j=0;j<full.size();++j)check(std::isfinite(a[j]+b[j]) && std::abs((a[j]+b[j])-full[j])<0.01f+0.0002f*std::abs(full[j]));
+             bool badalign=false;try{disk.multiply_batch_column_rows(left.data(),a.data(),4,1,3,1,block);}catch(const std::out_of_range&){badalign=true;}check(badalign);}
+        }}
         bad=false; try { engine::cpu::Matrix invalid(make(8,31,1,Bytes(34))); } catch(const std::invalid_argument&) { bad=true; } check(bad);
         bad=false; try { engine::cpu::Matrix invalid(make(15,256,1,Bytes(292))); } catch(const std::invalid_argument&) { bad=true; } check(bad);
         std::remove(path); std::cout << "tensor binding tests passed\n"; return 0;
