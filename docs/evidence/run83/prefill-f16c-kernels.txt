@@ -1,0 +1,8 @@
+tensor=blk.0.ffn_gate.weight type=20 mode=baseline rows=768 cols=288 tokens=32 median_ms=3.17604 samples_ms=3.16058,3.26246,3.20607,3.36085,3.17604,3.24181,3.15494,3.1653,3.13744, max_abs=0 checksum=0.0085062
+tensor=blk.0.ffn_gate.weight type=20 mode=f16c rows=768 cols=288 tokens=32 median_ms=0.242459 samples_ms=0.242314,0.252346,0.261169,0.261582,0.241675,0.241555,0.242481,0.242459,0.234213, max_abs=0 checksum=0.0085062
+tensor=blk.0.ffn_down.weight type=12 mode=baseline rows=288 cols=768 tokens=32 median_ms=1.03354 samples_ms=1.10705,1.13632,1.07733,1.07795,0.976045,1.03354,1.02038,1.0165,0.970242, max_abs=0 checksum=0.0572237
+tensor=blk.0.ffn_down.weight type=12 mode=f16c rows=288 cols=768 tokens=32 median_ms=0.252876 samples_ms=0.2905,0.269665,0.252876,0.256223,0.23636,0.242104,0.244594,0.251606,0.258712, max_abs=0 checksum=0.0572237
+tensor=blk.0.attn_v.weight type=7 mode=baseline rows=288 cols=288 tokens=32 median_ms=2.27984 samples_ms=2.27984,2.19062,2.21097,2.46067,2.29253,2.25076,2.21917,2.30503,2.3266, max_abs=0 checksum=0.303577
+tensor=blk.0.attn_v.weight type=7 mode=f16c rows=288 cols=288 tokens=32 median_ms=0.101752 samples_ms=0.114336,0.101752,0.0955717,0.101244,0.10062,0.097766,0.102372,0.105139,0.105002, max_abs=0 checksum=0.303577
+tensor=blk.0.attn_output.weight type=6 mode=baseline rows=288 cols=288 tokens=32 median_ms=1.19179 samples_ms=1.43469,1.31318,1.17744,1.18674,1.21755,1.17913,1.18177,1.1938,1.19179, max_abs=0 checksum=0.504094
+tensor=blk.0.attn_output.weight type=6 mode=f16c rows=288 cols=288 tokens=32 median_ms=0.0989493 samples_ms=0.141625,0.131092,0.0989493,0.0976068,0.0974425,0.0964332,0.0972178,0.102254,0.0990763, max_abs=0 checksum=0.504094

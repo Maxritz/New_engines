@@ -24,7 +24,7 @@ static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);pu
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
 struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8) {
+static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8,bool reference_fixture=false) {
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
@@ -40,9 +40,16 @@ static void make_model(const std::string& path,std::uint32_t context=8,bool moe=
         if(moe){add(p+"ffn_gate_inp.weight",{4,experts});add(p+"ffn_gate_exps.weight",{4,8,experts});add(p+"ffn_up_exps.weight",{4,8,experts});add(p+"ffn_down_exps.weight",{8,4,experts});}
         else {add(p+"ffn_gate.weight",{4,8}); add(p+"ffn_up.weight",{4,8}); add(p+"ffn_down.weight",{8,4});}
     }
-    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,qwen?15:moe?12:10,8);
+    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,(qwen?15:moe?12:10)+(reference_fixture?4:0),8);
     const std::string arch=qwen?"qwen3moe":"llama", a=arch+".";
     str(b,"general.architecture");put(b,8,4);str(b,arch);
+    if(reference_fixture){
+        str(b,"tokenizer.ggml.model");put(b,8,4);str(b,"llama");
+        str(b,"tokenizer.ggml.tokens");put(b,9,4);put(b,8,4);put(b,vocab,8);
+        for(std::size_t i=0;i<vocab;++i)str(b,i==0?"<unk>":i==1?"<s>":i==2?"</s>":"token"+std::to_string(i));
+        str(b,"tokenizer.ggml.scores");put(b,9,4);put(b,6,4);put(b,vocab,8);for(std::size_t i=0;i<vocab;++i)put(b,0,4);
+        str(b,"tokenizer.ggml.token_type");put(b,9,4);put(b,5,4);put(b,vocab,8);for(std::size_t i=0;i<vocab;++i)put(b,i==0?2:i<3?3:1,4);
+    }
     u32meta(b,a+"embedding_length",4);u32meta(b,a+"feed_forward_length",8);u32meta(b,a+"attention.head_count",2);
     u32meta(b,a+"attention.head_count_kv",1);u32meta(b,a+"block_count",2);u32meta(b,a+"context_length",context);
     u32meta(b,a+"rope.dimension_count",qwen?4:2);f32meta(b,a+"attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,a+"rope.freq_base",10000.f);
@@ -633,13 +640,16 @@ static void fused_stream_test(const std::string& path) {
     check(std::abs(histogram[0]/2000.-.1)<.04 && std::abs(histogram[1]/2000.-.3)<.04 && std::abs(histogram[2]/2000.-.6)<.04);
 }
 int main(int argc,char** argv) {
+    if(argc==3 && std::string(argv[1])=="--make-reference-fixture"){
+        try{make_model(argv[2],256,false,2,2,false,256,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     if(argc==3 && std::string(argv[1])=="--make-moe-fixture"){
         try{make_model(argv[2],256,true,4,8,true,256);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
     if(argc==3 && std::string(argv[1])=="--make-sampler-fixture"){
         try{make_model(argv[2],64,false,2,2,false,32000);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
-    if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH | --make-moe-fixture PATH]\n";return 2;}
+    if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH | --make-moe-fixture PATH | --make-reference-fixture PATH]\n";return 2;}
     const std::string path="llama_model_fixture.tmp";
     try {
         make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);

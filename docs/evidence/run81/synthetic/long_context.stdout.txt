@@ -1,0 +1,1 @@
+context=256 chunk=128 threads=2 KV=F32 flash=off reference=same_file chunk_outputs=each_chunk logits=256 engine_ms=3.33534 llama_ms=3.15712 max_abs=5.96046e-08 relative_rms=4.11688e-08 engine_top1=18 llama_top1=18
