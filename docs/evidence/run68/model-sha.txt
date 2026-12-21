@@ -1,0 +1,1 @@
+build/models/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf: OK

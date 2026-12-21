@@ -1,0 +1,44 @@
+=== process 1 ===
+round=1 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.68681 accepted=0 steps=0 checksum=1350965
+round=1 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=36.6645 accepted=78 steps=82 checksum=1411022
+round=2 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.05545 accepted=0 steps=0 checksum=1192926
+round=2 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=26.504 accepted=77 steps=83 checksum=1389896
+round=3 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.13571 accepted=0 steps=0 checksum=1433567
+round=3 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=31.1316 accepted=78 steps=82 checksum=1412543
+round=4 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.40502 accepted=0 steps=0 checksum=1367274
+round=4 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=32.2765 accepted=76 steps=84 checksum=1601296
+round=5 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=9.17298 accepted=0 steps=0 checksum=1461338
+round=5 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=35.2402 accepted=74 steps=86 checksum=1327546
+=== process 2 ===
+round=1 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.02355 accepted=0 steps=0 checksum=1350965
+round=1 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=35.912 accepted=78 steps=82 checksum=1411022
+round=2 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.9628 accepted=0 steps=0 checksum=1192926
+round=2 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=27.4234 accepted=77 steps=83 checksum=1389896
+round=3 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.3498 accepted=0 steps=0 checksum=1433567
+round=3 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=31.2069 accepted=78 steps=82 checksum=1412543
+round=4 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.80951 accepted=0 steps=0 checksum=1367274
+round=4 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=32.7711 accepted=76 steps=84 checksum=1601296
+round=5 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=7.85368 accepted=0 steps=0 checksum=1461338
+round=5 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=35.8708 accepted=74 steps=86 checksum=1327546
+=== process 3 ===
+round=1 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=7.94204 accepted=0 steps=0 checksum=1350965
+round=1 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=36.0749 accepted=78 steps=82 checksum=1411022
+round=2 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.07827 accepted=0 steps=0 checksum=1192926
+round=2 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=26.8984 accepted=77 steps=83 checksum=1389896
+round=3 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.34638 accepted=0 steps=0 checksum=1433567
+round=3 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=31.0957 accepted=78 steps=82 checksum=1412543
+round=4 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=7.85503 accepted=0 steps=0 checksum=1367274
+round=4 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=30.4283 accepted=76 steps=84 checksum=1601296
+round=5 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.95102 accepted=0 steps=0 checksum=1461338
+round=5 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=38.7519 accepted=74 steps=86 checksum=1327546
+=== process 4 ===
+round=1 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.51258 accepted=0 steps=0 checksum=1350965
+round=1 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=36.0738 accepted=78 steps=82 checksum=1411022
+round=2 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.91858 accepted=0 steps=0 checksum=1192926
+round=2 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=31.0519 accepted=77 steps=83 checksum=1389896
+round=3 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=9.86379 accepted=0 steps=0 checksum=1433567
+round=3 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=32.7939 accepted=78 steps=82 checksum=1412543
+round=4 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=8.72068 accepted=0 steps=0 checksum=1367274
+round=4 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=31.705 accepted=76 steps=84 checksum=1601296
+round=5 mode=target_only streams=4 ticks=4 trials=10 ms_per_workload=10.0002 accepted=0 steps=0 checksum=1461338
+round=5 mode=stream_spec streams=4 ticks=4 trials=10 ms_per_workload=38.5882 accepted=74 steps=86 checksum=1327546

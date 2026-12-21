@@ -24,7 +24,23 @@ int main(){using namespace engine::cpu;std::mt19937 rng(13624);
   for(std::size_t i=0;i<a.size();++i)if(a[i]!=b[i]){std::cerr<<"gemm mismatch type="<<type<<" cols="<<cols<<'\n';return 1;}
   if(!gemv(weights,x.data(),a.data(),rows,cols)||!gemv_fp32_f16c(type,weights,x.data(),b.data(),rows,cols))return 1;
   for(std::size_t i=0;i<rows;++i)if(a[i]!=b[i]){std::cerr<<"gemv mismatch type="<<type<<" cols="<<cols<<'\n';return 1;}
-  if(type==12){for(std::size_t n:{1u,2u,3u,4u,7u,8u}){auto q=pack_ggml_q8_activations(x.data(),n,cols,true);if(!gemm_q8_activations(type,weights,q.data(),a.data(),rows,cols,n,false)||!gemm_q8_activations(type,weights,q.data(),b.data(),rows,cols,n,true))return 1;for(std::size_t i=0;i<n*rows;++i)if(a[i]!=b[i])return 1;}}
+  if(type==12){
+   // Compare two-token GEMV against independent single-token calls and
+   // independently dequantized weights with FP64 accumulation.
+   std::vector<float> pair(2*rows),single(2*rows),decoded(256);
+   if(!gemv2_q4_k(weights,x.data(),pair.data(),rows,cols))return 1;
+   for(std::size_t t=0;t<2;++t)if(!gemv_q4_k(weights,x.data()+t*cols,single.data()+t*rows,rows,cols))return 1;
+   for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<2;++t){
+    double reference=0;for(std::size_t block_index=0;block_index<blocks;++block_index){
+     if(!dequant_k_block(12,weights+(r*blocks+block_index)*144,decoded.data()))return 1;
+     for(std::size_t j=0;j<256;++j)reference+=double(decoded[j])*x[t*cols+block_index*256+j];
+    }
+    const float got=pair[t*rows+r];
+    if(got!=single[t*rows+r] || !std::isfinite(got) || std::abs(double(got)-reference)>0.002+0.0001*std::abs(reference)){
+     std::cerr<<"q4 GEMV reference mismatch rows="<<rows<<" cols="<<cols<<'\n';return 1;
+    }
+   }
+   for(std::size_t n:{1u,2u,3u,4u,7u,8u}){auto q=pack_ggml_q8_activations(x.data(),n,cols,true);if(!gemm_q8_activations(type,weights,q.data(),a.data(),rows,cols,n,false)||!gemm_q8_activations(type,weights,q.data(),b.data(),rows,cols,n,true))return 1;for(std::size_t i=0;i<n*rows;++i)if(a[i]!=b[i])return 1;}}
 
  }
  // Q4_K four-way nibble reuse must match the independent eight-way path

@@ -103,6 +103,27 @@ std::vector<SpeculativeStep> speculative_stream_step(LlamaModel& target,
     std::size_t max_draft, const std::vector<std::int32_t>& stop_tokens,
     std::mt19937_64& rng);
 
+// Bounded multi-step cross-stream generation. budgets[i] limits committed
+// tokens for streams[i]; zero-budget streams remain unchanged. Each round
+// groups active streams by min(max_draft, remaining-1), in order of the first
+// stream in each group, and calls speculative_stream_step for each group.
+// Thus decoding is fused across streams at each depth, not across draft depth.
+// RNG ordering is defined by this grouping, not by independent serial streams.
+// Results correspond to input order; stop tokens are committed. All sequence
+// positions, stream logits, and RNG roll back on failure, except external
+// observer side effects. Same tokenizer, plain-softmax, context and exclusive
+// model-use requirements as speculative_stream_step. No speedup is implied.
+struct StreamGeneration {
+    std::vector<std::int32_t> tokens;
+    std::size_t accepted = 0;
+    std::size_t steps = 0;
+    bool stopped = false;
+};
+std::vector<StreamGeneration> speculative_generate_streams(LlamaModel& target,
+    LlamaModel& draft, std::vector<SpeculativeStream>& streams,
+    const std::vector<std::size_t>& budgets, std::size_t max_draft,
+    const std::vector<std::int32_t>& stop_tokens, std::mt19937_64& rng);
+
 // A default-sequence, depth-batched end-to-end speculative step. The caller
 // supplies next logits for matching, already-prefilled prefixes and compatible
 // token semantics. Both models and the RNG advance only on success. Plain
