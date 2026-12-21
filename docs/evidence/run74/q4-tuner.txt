@@ -1,0 +1,5 @@
+cpu=avx2-fma avx2=1 fma=1 f16c=1 threads=1 type=Q4_K batch=8
+rows=32 cols=256 samples=12 candidate_compatible=1 bitwise_gate=1 default_us=13.3593 f16c_us=3.64789 selected=f16c sink=36521.5
+rows=32 cols=1024 samples=12 candidate_compatible=1 bitwise_gate=1 default_us=51.7959 f16c_us=10.9764 selected=f16c sink=-1151.09
+rows=96 cols=256 samples=12 candidate_compatible=1 bitwise_gate=1 default_us=37.7395 f16c_us=10.14 selected=f16c sink=23869.2
+rows=96 cols=1024 samples=12 candidate_compatible=1 bitwise_gate=1 default_us=139.483 f16c_us=31.2986 selected=f16c sink=-16616.3

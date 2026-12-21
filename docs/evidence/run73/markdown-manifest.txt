@@ -1,0 +1,119 @@
+Bonsai-demo fa3c2cc983d04e77cac7b9edeed0df7144c4ed39
+5713318496ab77419e5c0519e5a12d08e046488c0730a734f1d9662d18aea979    3450 .github/CI.md | # CI Workflows
+7af6d55f1554e65aead6a4e90f24a061f1fa56a7f875e62e4292a3e925932746    5032 .github/github-runners.md | # GitHub Actions Runner Reference
+d0bafc291967a84284698542b7cbdcd9bb9a83cab5e0c1e09cb3040b01309a7b   13241 AGENT-DEMO.md | # Agentic demo: Bonsai 2 builds a skateboard game
+561ce0057d21273114f26b6da5fb65b28ec04120a8d279fb178a851616cc78c4   20905 AGENTS.md | # Agent guide — tuning the Bonsai demo
+9e4e175e40fce63688bfeb2c2b4d7f5b9827a3e2bb7cbdf5ccbbb56882dc01a0    3327 API-SMOKE.md | # Local API smoke checks
+0f4024599b4d004c31e8630556a0ae5ddaf5e8f256f1b47812151f99f2798465    7378 BACKEND-SUPPORT.md | # Backend and model format support
+903afc7c2698731118950282a76415abdd2ad9f1828e57c9c70231c893cc0bb2   14021 Bonsai1_README.md | # Bonsai 1: binary and ternary models
+fd667a6eca8095eb595c088b7f4c4e1496d5eacc25c85ef6be4b2979f336fbd3    6342 FAQ.md | # FAQ and troubleshooting
+2ef17762560f347a5bee8d5d2614d4f7047eac65443b5700aabd193adee74a07    2095 KV-CACHE.md | # 4-bit KV cache (experimental)
+feb42e073998e398b37bb28dad7c2e537187941ed7db76b4cb96cb2acdffac6d    5420 MODEL-FORMATS.md | # Ternary model formats and the prism-v7 migration
+9936f515cf13c1f4a976c62936e63fbfaa802f7e53944517e3cd31213838d3b8    4200 OPENWEBUI.md | # Open WebUI: the full agentic demo
+5229e093b643f06c82eaf6ff913a5b5040d5760a47cc1022a21c33ecf2b090cc    4258 PROMPT-CACHE.md | # Prompt reuse and context checkpoints
+b9c53be2417c6893702c5617eded203de3e691f9ad737ccd1797dab7322ad839   28964 README.md | # Bonsai Demo
+24211cf5ac739df4e6acfb79d36730d63b7a18a33dec8f4058f9784069938d6a    4640 SMALL-MODELS.md | # Bonsai 2 small models
+6509724964d9d18c5c7313da35cb66a88662c03be8404dcbfb728c8a798d5e98    8652 SPECULATIVE.md | # Speculative decoding
+b4a31d3c7cae646ac9518052d39fef05fe965ade46c51023cb6ef43ded184120   11346 TOOLS.md | # Tool calling & MCP
+35b4ba88461edbf30b89b79bfe56182f263f40bff9d660261d311ffad608dcb7    2809 VISION.md | # Vision (image input)
+528866b957d30773f01ce94ca0280c30531fcdc1f679eff67d3479de19d325d3   15014 community-benchmarks/README.md | # Community Benchmarks
+d7486d6e201d690babeeb496098b09a992bc9dc40a53b1615a98abbaa4b0b4d3    3797 community-benchmarks/bonsai/README.md | # Bonsai (1-bit) Community Benchmarks
+640dc5c839662ecd465d7f57ccf7c47599996b7b4f1b60093c92086c9d4f8898    3434 community-benchmarks/bonsai/TEMPLATE-llama-cpp.md | # [Hardware Name] — [Backend]
+4dc0aa31eaab58157ee17d6139f57f078d75df383bcf7b85c65d2f89b6280eb2    2065 community-benchmarks/bonsai/TEMPLATE-mlx.md | # [Hardware Name] — MLX
+301342ed6181012d4f228f7ef8e42466fca4a70375e602248d0cb15e84beca74    7421 community-benchmarks/bonsai/cpu-i3-7100-linux-proxmox.md | # Intel i3-7100 — CPU
+5bdf86fa41f572dc99c79ec80cf6836adc47d02ffb09221bb7abd298236179b3    3071 community-benchmarks/bonsai/cuda-gb10-27b-linux.md | # NVIDIA DGX Spark (GB10) — CUDA — Bonsai-27B
+2510521578560fdcab23df8ca27d40223b315afa1f97440136e781a4fc8f9f2a    3368 community-benchmarks/bonsai/cuda-gb10-linux.md | # NVIDIA DGX Spark (GB10) — CUDA
+698c70547da1ebd461947329108ec726c324ed7290049683c794d97847cda0bf    5653 community-benchmarks/bonsai/cuda-gtx1080ti-linux.md | # NVIDIA GeForce GTX 1080 Ti — CUDA
+2edf63706c3385f0becd601db3437b419dfe01140a030e7e33454e47fafc0e99    3517 community-benchmarks/bonsai/cuda-l40s-27b-linux.md | # NVIDIA L40S — CUDA — Bonsai-27B (1-bit)
+0eb5b4ca9e4d509acdcdaa3a2e739dd8e78688d7d9d8c856cdde981e97aaddcf     923 community-benchmarks/bonsai/cuda-rtx2060-12gb-linux.md | # NVIDIA GeForce RTX 2060 12 GB — CUDA — Bonsai-27B (1-bit)
+989c639bec4f2613d3ab7343b33d7692bc7144edb1499f14c41a2368ffba36f5    5976 community-benchmarks/bonsai/cuda-rtx2060-linux.md | # RTX 2060 SUPER 8 GB — CUDA (Ubuntu / WSL)
+0bfec83ddbd762fe00fe03f6ca11f5eb134119a05f759ffa2e734dc309884a0c    5985 community-benchmarks/bonsai/cuda-rtx2060super-8gb-windows.md | # NVIDIA RTX 2060 SUPER 8 GB — CUDA
+c1e897e5d6c2fd12ca871e1777a90bcb881f063f39256defcf699439d4744f90    3572 community-benchmarks/bonsai/cuda-rtx3080-linux.md | # NVIDIA GeForce RTX 3080 — CUDA
+e363be5a35f0772ac42d560437fd64eba5f3d112e90aa6b09cf7b5c1f2363bab    6329 community-benchmarks/bonsai/cuda-rtx3090-linux.md | # RTX 3090 — CUDA
+7beb112764c804502f01c7984756bd07fc9f99ef05143dd111cc440fb3790181   12625 community-benchmarks/bonsai/cuda-rtxa2000-debian.md | # Laptop RTX A2000 — CUDA / CPU
+41f84f9c386f7b49d5201633eec78d5f73482750567ac7dd68aa1ff5a42f3fe8    1024 community-benchmarks/bonsai/cuda-titanv-12gb-linux.md | # NVIDIA TITAN V 12 GB — CUDA — Bonsai-27B (1-bit)
+2c54a41ed10c75a4b7133d04d3e732397586e43e26af7fa2b424f1dc583a0fe2    3061 community-benchmarks/bonsai/metal-m4-pro-48gb-macos.md | # Apple M4 Pro 48 GB — Metal
+0e5b7fda2a6c0be8c9a2810c82b3943c3b5794c600c7c4382247cb0aecf8365c    1074 community-benchmarks/bonsai/metal-m5-air-16gb-macos.md | # Apple M5 (MacBook Air, 16 GB) — Metal — Bonsai-27B (1-bit)
+f667b9f11d6abbf36b8e5c9801613b78769c3d763fb2ba4f82f9cd89f0a4b97a    3248 community-benchmarks/bonsai/metal-m5-max-48gb-macos.md | # Apple M5 Max — Metal — Bonsai-27B (1-bit)
+d285f4497d319c02de287aee3f23dbfc88e78756db74358a41e2ec75eeb00a47    4132 community-benchmarks/bonsai/mlx-m3-air-macos.md | # Apple M3 MacBook Air — MLX
+0208cf5b6ccd27aeb533f5ca825063ad7a3202ce5076259aa609e4b2d03048f0    8005 community-benchmarks/bonsai/rocm-hip-strix-halo-128gb-archlinux.md | # AMD Strix Halo 128 GB — ROCm HIP (PrismML prism branch + TheRock)
+a36d3f76374ddbde2e6ebe5cc57bce0770dc1266cc471a2d31e2bb578d269f63    5193 community-benchmarks/bonsai/vulkan-arc-140t-windows.md | # Intel Arc 140T iGPU — Vulkan
+941a295800c0641b6055ea397ddb31d3212d6cf2f54b547a14d8e573633c005f    3936 community-benchmarks/bonsai/vulkan-strix-halo-128gb-archlinux.md | # AMD Strix Halo — Vulkan (Radeon 8060S)
+122198a0fafeda6c6f0402fa0e75fb30b952b52839c1bb844ea2c68fdfe633c8    9586 community-benchmarks/bonsai2/README.md | # Bonsai 2 Community Benchmarks
+1bdae920a6d9c197c562bf8a4666677d9b0cd3e0abf51eb7307de8e180e55023    2864 community-benchmarks/bonsai2/TEMPLATE-llama-cpp.md | # [Hardware] - [Backend / OS]
+cfb217386413d837d08967ba1b5015dc02d60bc60dc1fc32141956c648bc83d7    6934 community-benchmarks/bonsai2/cuda-rtx2060super-8gb-windows.md | # NVIDIA RTX 2060 SUPER 8 GB — CUDA
+e7b1090453d5d15c120da75e02bff3d80160a7bf8de690b4a9a3595e6dafe4c9    3249 community-benchmarks/bonsai2/cuda-rtx3070-8gb-windows.md | # NVIDIA RTX 3070 8 GB — CUDA
+cc052e1dcac8de7dee04e6bd6c5c9a476a32d5cc0e642cac52e07a3d83659fa4    5196 community-benchmarks/bonsai2/cuda-rtx3090ti-linux.md | # NVIDIA RTX 3090 Ti — CUDA (Linux)
+b9dfd12c80cd860a4b2d4a67a875a475c2da9914e3668affd86d4265637c4e33    3550 community-benchmarks/bonsai2/cuda-rtx4070-laptop-windows.md | # NVIDIA GeForce RTX 4070 Laptop GPU - CUDA / Windows 11
+a9f5187ec3f76bb14144f9ef7fbc517492fc990f17343b6d4e029487aacb51a3    4040 community-benchmarks/bonsai2/cuda-rtx4090-windows.md | # NVIDIA RTX 4090 — CUDA
+b7a42722432aeafbdac566cf47336be32c6cd7f9dfc2c4b01b154f57f7074dea    3888 community-benchmarks/bonsai2/cuda-rtx5070ti-16gb-windows.md | # NVIDIA GeForce RTX 5070 Ti (16 GB) - llama.cpp CUDA on Windows (Bonsai 2 27B)
+05d4f237cb25ec71b59be491a270a558827bd2fe7436c438bdca9786b28238d2    8295 community-benchmarks/bonsai2/cuda-rtx5070ti-laptop-windows.md | # RTX 5070 Ti Laptop (12 GB) — CUDA
+4e6719867c3345c16956f43067047f81fdd53a6f7ab8b977de82f25e4bb67272    8047 community-benchmarks/bonsai2/cuda-rtx5080-16gb-windows.md | # NVIDIA GeForce RTX 5080 (16 GB) — llama.cpp CUDA on Windows (Bonsai 2 27B)
+013fa4b4a9edcd459dc32127046f3d4b184ffdda1873b54386ad9af79fd198b8   10684 community-benchmarks/bonsai2/cuda-rtx5090-linux.md | # NVIDIA RTX 5090 32 GB - CUDA / Linux
+b78fd8dc0786f0ca00266f5f3a30614c339eb396b03c82dec946ed70cb103a2c    1559 community-benchmarks/bonsai2/cuda-rtxa4000-16gb-linux.md | # NVIDIA RTX A4000 16 GB — CUDA — Bonsai 2 27B (Ternary-Bonsai-2)
+2c144027f523d4af6163d475b4185e95e97180842b9ee54f5f765d2aad993d86   13600 community-benchmarks/bonsai2/cuda-tesla-v100-windows-kv-cache-quality.md | # Tesla V100-SXM2 16 GB - 4-bit KV cache quality (CUDA, Windows)
+5ab1eee6a4c1b8414bf3f3b1d3747bb5bb3cf8924740f8dc5831de5511c529ba    7098 community-benchmarks/bonsai2/cuda-tesla-v100-windows.md | # Tesla V100-SXM2 16 GB — CUDA
+559230b9df6eb152f4fb99b24cb21a9ea67c15f5d08a0d6557cf421a56744a10    1340 community-benchmarks/bonsai2/cuda-teslap40-24gb-linux.md | # Tesla P40 24 GB — CUDA — Bonsai 2 27B (Ternary-Bonsai-2)
+4e1e13d96fb8e3ed72b3e06b1df193ffa551abc37cfcd1297c91b2c7cdf36f74    1410 community-benchmarks/bonsai2/cuda-titanv-12gb-linux.md | # NVIDIA TITAN V 12 GB — CUDA — Bonsai 2 27B (Ternary-Bonsai-2)
+09ab03e55eafc00c156523afb719fbbe46f63156edbfd830218922f6cb1f79a0    6215 community-benchmarks/bonsai2/metal-m3-10c-24gb-dflash-macos.md | # Apple M3 (10 GPU Cores, 24 GB) — Metal / macOS — Speculative Decoding with DFlash2
+667399202bda49bde55795691f711e399aea42753a8c05b986e41d28ff41a625    4165 community-benchmarks/bonsai2/metal-m3-max-36gb-macos.md | # Apple M3 Max (36 GB) — Metal — Bonsai 2 27B PQ2_0 / PTQ1_0
+3a4ce843fbd8e8d0809b584fc8532f91cdb7d2805b8b94a88683bcab96f2f434    5587 community-benchmarks/bonsai2/metal-m4-pro-64gb-macos.md | # Apple Mac mini M4 Pro (64 GB) — llama.cpp Metal + MLX (Bonsai 2 27B)
+77bea487a0bd90301131fa7076c9004bab502e99396bbbb3590d963f0f32af3e    1163 community-benchmarks/bonsai2/metal-m5-air-16gb-macos.md | # Apple M5 (MacBook Air, 16 GB) — Metal — Bonsai 2 27B
+7e30b39d4786430bfc24c0a967024ca34705f75eba8f9ffc09b91dca9a7e5274   11399 community-benchmarks/bonsai2/metal-mlx-m4-max-64gb-macos.md | # M4 Max 64GB - Metal / MLX, macOS: end-to-end serving comparison
+ae8e85c751473ab9986bee905c4b858caa8090c42ee611730306cb52a0fab1de    2011 community-benchmarks/bonsai2/mlx-m3-max-48gb-macos.md | # Apple MacBook Pro M3 Max (48 GB) — MLX (Bonsai 2 27B)
+52292bb93e67acd898e5bec67e99773f5c5bd93617f3f5af9963d83761cde59a    5426 community-benchmarks/bonsai2/rocm-hip-rx6800xt-windows.md | # AMD Radeon RX 6800 XT 16 GB — ROCm/HIP (Windows)
+cbed601cb382f642993d3a70ed44ff26ae168ad45e4df314e5e8478074cc69ff   10538 community-benchmarks/bonsai2/rocm-hip-rx7800xt-fedora44.md | # Bonsai 2 27B — community report: RX 7800 XT (gfx1101) — ROCm/HIP
+9a54975b20190302649a991721b0d56c2fd6dd8d6849a79a6cb66181b019532c    5438 community-benchmarks/bonsai2/rocm-hip-rx9070xt-proxmox.md | # AMD Radeon RX 9070 XT 16 GB — ROCm/HIP on Proxmox
+bb4e577b71334e1392d3623b6876e3c0f1f4a8a680efcddf4c0466318cd103be    7221 community-benchmarks/bonsai2/sycl-arc-b580-12gb-windows.md | # Intel Arc B580 (12 GB) — llama.cpp SYCL on Windows (Bonsai 2 27B)
+fd5bacc1541b8a5e06b7ef6eead7b1e88d91e30641e5200843679875a4a67a59    1775 community-benchmarks/bonsai2/sycl-arc-b580-linux.md | # Intel Arc B580 12 GB — SYCL on Linux
+32fd7817e4add8431cb3131dc26793c7f314c8b0c0f4d154a83e061ea292cd46    4695 community-benchmarks/bonsai2/vulkan-amd-radeon-rx-580-linux.md | # Bonsai 2 27B Benchmark - AMD Radeon RX 580
+74c935ac0a1d237ce2fe6f4b28142d0e0f950a0eb90a1af030f813b0eb9a4868    5865 community-benchmarks/bonsai2/vulkan-arc-140t-windows.md | # Intel Arc 140T iGPU — Vulkan
+da667ceb2232b14d9ba08e9b069bdc85d287cdfde43e8f7411aa68f2528e873d    4515 community-benchmarks/bonsai2/vulkan-arc-b580-12gb-windows.md | # Intel Arc B580 (12 GB) — llama.cpp Vulkan on Windows (Bonsai 2 27B)
+f069a6539c04f081c8bd69e5179c92524eb14b7c3e4b10d601fd5dbb7b234983    5472 community-benchmarks/bonsai2/vulkan-bc250-linux.md | # AMD BC-250 16 GB — Vulkan (CachyOS Linux)
+68a50b95eca54e18840007ff9aec5f486d9400c7d8b488e415111e920874a8bd    5426 community-benchmarks/bonsai2/vulkan-rx7600xt-16gb-windows.md | # AMD Radeon RX 7600 XT (16 GB) - llama.cpp Vulkan on Windows (Bonsai 2 27B)
+0d1c0752622b20cc226bcc0fd6f42dff8f9f4fb150924cd010214936e5805696    5003 community-benchmarks/bonsai2/vulkan-strix-halo-8060s-linux.md | # AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S) 128 GB — Vulkan (Linux)
+89a332983a137f081c8323c2703ff755a20b0a2b0035c2a9cff608a55b814ab4    4367 community-benchmarks/bonsai25/cuda-rtx2050-4gb-windows.md | #  NVIDIA GeForce RTX 2050 (4 GB) - CUDA + CPU
+37be3f75390aaff55ca14cf931908720456ef8c9bd101fe528557692dc029d31    6725 community-benchmarks/ternary-bonsai/README.md | # Ternary-Bonsai Community Benchmarks
+e803e4253f329e9d3d583352f96918e8bc9b7552acc070dfcd4937ee328c943e    6079 community-benchmarks/ternary-bonsai/TERNARY-TEMPLATE-llama-cpp.md | # [Hardware Name] — [Backend]
+5f26cfce3587aafe901430127be88966963e255851c7f24a82c33477ad95a0e4    2607 community-benchmarks/ternary-bonsai/TERNARY-TEMPLATE-mlx.md | # [Hardware Name] — MLX (2-bit)
+b667b16f32c2b1158f25cd914a98a1429054fefcb904b934df2b528de04a90e0    3862 community-benchmarks/ternary-bonsai/cuda-gb10-27b-linux.md | # NVIDIA DGX Spark (GB10) — CUDA — Ternary-Bonsai-27B
+105e9ea6f18955f96ee8b05f67914b367a0dde47c158d895077b467e04216cc3   21403 community-benchmarks/ternary-bonsai/cuda-gb10-bonsai2-27b-linux.md | # NVIDIA DGX Spark (GB10) — CUDA — Ternary-Bonsai-2-27B
+ed3bfca673ee2940c06f99bf3f5b8211606bea47f17f56f407852c74977ab13a    5666 community-benchmarks/ternary-bonsai/cuda-gtx1080ti-linux.md | # NVIDIA GeForce GTX 1080 Ti — CUDA
+99f86c356615f8f887e72aa1c0b6eaa67c7205eb92f4645f207e0b28a7aee48e    4548 community-benchmarks/ternary-bonsai/cuda-l40s-linux.md | # NVIDIA L40S — CUDA — Ternary-Bonsai-27B
+77ab18aabf9b68e34947cf4b751de2fe5f6d45bab5f14be4d1bcf8d188970a4f    1287 community-benchmarks/ternary-bonsai/cuda-rtx-pro-6000-blackwell-linux.md | # RTX PRO 6000 Blackwell — CUDA
+bbcd30ce825add4e07b3df8e547f465a428668a4a6229bc1271b7c7b274498a1    1173 community-benchmarks/ternary-bonsai/cuda-rtx2060-12gb-linux.md | # NVIDIA GeForce RTX 2060 12 GB — CUDA — Ternary-Bonsai-27B
+48125d7a534a460ecf7e18125e5c648b6e554fa4954240a5261e569a61a71571    7190 community-benchmarks/ternary-bonsai/cuda-rtx3080ti-wsl.md | # RTX 3080 Ti — CUDA
+3dc5b996fbaad415dbcf474545ae22c15d69df7327ba9d0831d569d69e67abd0    9395 community-benchmarks/ternary-bonsai/cuda-rtx3090-linux.md | # RTX 3090 — CUDA
+bc319ab6bb132927863203190a916fee054e185f7428b2bde58cbcb14b13ea4b    4120 community-benchmarks/ternary-bonsai/cuda-rtx4070tisuper-windows.md | # NVIDIA RTX 4070 Ti SUPER — CUDA
+68dbbd664ab66fb8e71a72e84cba4015c9ee7234ed14374dc41a99693d5f0228    6151 community-benchmarks/ternary-bonsai/cuda-rtx5060ti-linux.md | # RTX 5060 Ti 16 GB, CUDA (Ternary-Bonsai-27B)
+fd45e6b4c7ce547d2511c61b3d810b1cbb2676b9bbdf684a6573344e6528a485    6461 community-benchmarks/ternary-bonsai/cuda-rtxa5000-ubuntu.md | # NVIDIA RTX A5000 — CUDA
+64daeb592d965768340592779bbdc7921b5778c4f942aef91e79890a894646d3    1209 community-benchmarks/ternary-bonsai/cuda-titanv-12gb-linux.md | # NVIDIA TITAN V 12 GB — CUDA — Ternary-Bonsai-27B
+a128be8cbecba839536ca5cb007a6fc1c45473efa56640f204b3c0cde628ebd4    3704 community-benchmarks/ternary-bonsai/metal-m3-pro-macos.md | # Apple M3 Pro — Metal
+d9589f8e44698f64db96429ad74745f9f405e5d1512c5e423da1b6e79c935115    1819 community-benchmarks/ternary-bonsai/metal-m4-pro-64gb-macos.md | # Apple M4 Pro (20-core GPU, 64 GB) - Metal
+e7e1f2d8675ff64c4cb93872cf15df42a64cffaca1ea0132afab08be6a204f9b    1979 community-benchmarks/ternary-bonsai/metal-m5-air-16gb-macos.md | # Apple M5 (MacBook Air, 16 GB) — Metal — Ternary-Bonsai-27B
+2571e10e2c51383f7288eb7df286aaa25ede82bd43d0fae90b71e31895f23601    4496 community-benchmarks/ternary-bonsai/metal-m5-max-48gb-macos.md | # Apple M5 Max — Metal — Ternary-Bonsai-27B
+90c34aa0755a2eae0d1919f33586bc9f54188ab807ec06a5a88c145acd08fb5c    6342 community-benchmarks/ternary-bonsai/mlx-m1-pro-32gb-macos.md | # Apple M1 Pro (16-core GPU, 32 GB) — MLX (2-bit)
+6a528fc863629e0494c1cda2a45c8144bc62ebe26e11f96bb9e4a017baedcd21    4201 community-benchmarks/ternary-bonsai/mlx-m3-air-macos.md | # Apple M3 MacBook Air — MLX (2-bit)
+1f0f44e52cdfab5a36e986a09c291a93b4cb69b788c7604150ff6bb0a8f95cb5    1443 community-benchmarks/ternary-bonsai/mlx-m4-24gb-macos.md | # Apple M4 24 GB — MLX (2-bit)
+ca97823fe00da9617e8bd1d467c9eae3073a8c1fb1b8e8b82e33a54318cc9b12    2006 community-benchmarks/ternary-bonsai/mlx-m4-pro-64gb-macos.md | # Apple M4 Pro (20-core GPU, 64 GB) - MLX (2-bit)
+0ac31ade5d2e4f783337043058710d6fecf7a77edf86f1c2ad13e60593303ce3    5246 community-benchmarks/ternary-bonsai/mlx-m5-pro-macos.md | # Apple M5 Pro — MLX (2-bit)
+faa4785fa1fa7fe2b3ec0465974bf4255b1870decdcc43998928a3482ac61543    6106 demos/games/README.md | # Games: one prompt, one HTML file
+6f54532896329b90d75362a60dceb90f2831f401c436d937f563be0d70a13304    3311 demos/games/neon-racer/README.md | # Neon Racer
+8939ebeed219a355b0361e3d93b04c5544d871966f3cf1d4f4915c3883cc39c3     970 demos/games/neon-racer/prompt.md | (no title)
+8bb823f98af0545dbff3ab7cf7ee694d684f0813ca64c73885357918799fe5e5     624 demos/games/vendor/README.md | # three.js, vendored
+c165d2fcb15d491d74c494f70fd96a2ff45b547277d2f32686665a698597e40c    4503 demos/skateboard/night-skatepark/README.md | # Skatepark: from first draft to rider and controls
+f42a7c33f56a26cacd2cafd9b5ac6c805a417e9854abaa3c8a1026a59a4a085b     117 demos/skateboard/night-skatepark/prompts/round0.md | (no title)
+7f3c2a92f22b140c29ecc158c0658857b21fc0e29964fb4cb9fc7995c427fae5     214 demos/skateboard/night-skatepark/prompts/round1.md | (no title)
+041b22b24f3ee17624539f2fd9a264bd66a754de4380da1641e61b297f30b88b     163 demos/skateboard/night-skatepark/prompts/round2.md | (no title)
+ed3ffa25c1de82aeb8bd4ff0ac94e0d20b4185ee984260b803bbf8cb99ecc65b     175 demos/skateboard/night-skatepark/prompts/round3.md | (no title)
+f42a7c33f56a26cacd2cafd9b5ac6c805a417e9854abaa3c8a1026a59a4a085b     117 demos/skateboard/skate-city/prompts/round0.md | (no title)
+5aa503f1e901600836d74915e78a518cde668c7acf3a2a068c9e358f916f9437     134 demos/skateboard/skate-city/prompts/round1-feedback.md | (no title)
+d28c611a55f0dcc8cf5b9754f392193c87dc5b95153bf20f24dbe33d3f35a170     129 demos/skateboard/skate-city/prompts/round2-feedback.md | (no title)
+853ef1f02519f91a238b03869d202a2e77c07736132608e48b3895c3eba29ac8     169 demos/skateboard/skate-city/prompts/round3-feedback.md | (no title)
+1016e3ff2150364690b0e4531aa1c64cdd7db888d5b035b913183d9864981a7d     210 demos/skateboard/skate-city/prompts/round4-feedback.md | (no title)
+f42a7c33f56a26cacd2cafd9b5ac6c805a417e9854abaa3c8a1026a59a4a085b     117 demos/skateboard/skate-runner/prompts/round0.md | (no title)
+7f3c2a92f22b140c29ecc158c0658857b21fc0e29964fb4cb9fc7995c427fae5     214 demos/skateboard/skate-runner/prompts/round1-feedback.md | (no title)
+f42a7c33f56a26cacd2cafd9b5ac6c805a417e9854abaa3c8a1026a59a4a085b     117 demos/skateboard/skate-rush/prompts/round0.md | (no title)
+46361d26aaf70360765b6fd581bd6b22a845d1b7b1344493b39bce976a801132     169 demos/skateboard/skate-rush/prompts/round1-feedback.md | (no title)
+899651ff37dba2530c0b9b93d6f52aa8f28ce5654255e8cf4649b1516cc07784   11737 environment_variables.md | # Environment variables
+249916b54b23cd5979b6c0380084075780b867485afc823bbb1540db7b5bd5c6    3597 scripts/agent/skills/large-file-build/SKILL.md | # Large-File Build (Chunked write_file Strategy)

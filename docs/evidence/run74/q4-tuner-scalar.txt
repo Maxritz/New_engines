@@ -1,0 +1,5 @@
+cpu=scalar avx2=0 fma=0 f16c=0 threads=1 type=Q4_K batch=8
+rows=32 cols=256 samples=12 candidate_compatible=0 bitwise_gate=0 selected=default
+rows=32 cols=1024 samples=12 candidate_compatible=0 bitwise_gate=0 selected=default
+rows=96 cols=256 samples=12 candidate_compatible=0 bitwise_gate=0 selected=default
+rows=96 cols=1024 samples=12 candidate_compatible=0 bitwise_gate=0 selected=default

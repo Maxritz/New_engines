@@ -1,0 +1,33 @@
+# RUN-071: depth-fused multi-stream speculative verification
+
+## Implementation
+
+`LlamaModel::prefill_sequences_all_logits` accepts nonempty causal chunks for distinct sequence IDs. It flattens sequence-major, token-major rows into **one layer-major target forward**: projections and expert routing operate over all rows, while each query uses its own sequence's RoPE position, KV cache and causal length. Rows from a sequence are contiguous and append in order. It returns one full-logit row per token in that order and advances each sequence by its own chunk length. Invalid input is rejected before mutation; a failure during forward rewinds all affected caches to their entry positions. Observer side effects cannot be reversed. The existing `decode_sequences` API still rejects duplicate IDs. The shared model remains non-reentrant.
+
+`speculative_stream_step_fused` generates draft proposals across streams, stopping each draft at a stop token or depth limit, then performs one ragged target forward for all nonempty chunks. It verifies using the actual proposal snapshots and `parallel_sampled_decisions`, rewinds both models to each accepted prefix, and batches correction/bonus commits across streams. It handles zero draft depth and accepted stop tokens. `speculative_generate_streams_fused` exposes bounded multi-step use with the existing per-stream budget grouping and transaction semantics. Both are **opt-in**, and use the caller's acceptance pool independently from the models' own internal pools (not concurrently or nested).
+
+Requirements and limits: distinct compatible target/draft models and token semantics; proposal sampling must match the stored law; prefix logits and KV must match the claimed prefix; independent random draws; valid context capacity for the **full** draft and any correction; exclusive model and pool use; consistent worker FP environments. RNG consumption and batch arithmetic differ from the earlier stream path, so identical seeded outputs are not promised. Target forward computes even eventually rejected suffixes and may fail on invalid suffix logits. No observer or external side effect is transactional. Storage currently materializes full target logits and proposal probabilities and copies draft/target rows; this is not a zero-copy implementation.
+
+## Correctness checks
+
+`llama_model_test` covers dense and Qwen MoE synthetic fixtures. Ragged chunks of lengths 3/1/2 and different existing prefix lengths are compared to independent per-sequence causal prefill: every logit and every layer's KV within `1e-5`. A trace asserts one Q-projection call per layer for the six-row ragged batch, demonstrating shared depth/stream forward rather than repeated depth calls. Duplicate IDs, invalid context, and an observer exception after partial KV writes are exercised. Fused speculation tests identical-model all-accept replay of outputs, logits and KV, forced rejection and correction, stop tokens, mixed draft lengths, zero depth, bounded budgets, and failure after an earlier successful group, including both models' KV, positions, caller logits and RNG rollback. A 2,000-draw first-token frequency check uses deliberately distinct injected target and proposal laws. Existing parallel verifier and scheduler tests also run. Finite fixtures, tolerances and histograms are not a universal distribution or floating-point proof; tests do not establish interoperability for real models.
+
+Final Release CTest **18/18**, forced-scalar selected tests **3/3**, ASan/UBSan selected tests **3/3** (leak detection disabled); see `evidence/run71/{ctest,scalar,asan}.txt`.
+
+## Complete-path benchmark and limitations
+
+`stream_generation_bench` now compares target-only, the existing stream scheduler and the new depth-fused scheduler. Four independent processes, each with one warmup and five measured rounds, ten workloads per round, alternating mode order; four streams, four generated tokens each, max draft depth two and two model threads, plus a two-thread acceptance pool. Timed regions include generation, verification, rewind, commits, output and bookkeeping, not model loading, initial prefixes or thread creation. RNG consumption and token histories differ between modes. Fixture is generated with `llama_model_test --make-sampler-fixture`, uses 32,000 vocabulary and synthetic small dense weights, with the **same file as target and draft**; all proposals accepted in the measured rounds. Fixture checksum is in `evidence/run71/fixture-sha.txt`.
+
+Process medians (ms per four-stream workload):
+
+| Mode | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|
+| Target only | 7.196 | 6.921 | 6.894 | 6.662 |
+| Existing stream speculation | 12.458 | 11.867 | 11.671 | 12.014 |
+| Depth-fused speculation | 14.332 | 14.293 | 13.905 | 13.798 |
+
+Raw rounds and checksums: `evidence/run71/stream-bench.txt`. On this synthetic all-accept fixture the new path was slower, not an optimization win. Full logits/proposal materialization, copies, acceptance work, synchronization, draft and correction forwards are possible contributors, not separately measured attribution. Shared two-vCPU Intel Xeon VM is not requested Zen 3; this is not the Qwen workload or a real independent cheap drafter. Real-model full-generation speedup, physical-hardware 50 ms target, and fair llama.cpp comparison remain unproven. A fair target-only comparison uses distinct trajectories; no token-identical speed comparison is claimed.
+
+## Assessment of UnhobbleX
+
+Reviewed [UnhobbleX](https://github.com/villevu/UnhobbleX) at commit `f2f243af942ccedb8e16d4abae4d7a5fee52fd08`, especially [`loader/ux_fluid.h`](https://github.com/villevu/UnhobbleX/blob/f2f243af942ccedb8e16d4abae4d7a5fee52fd08/loader/ux_fluid.h#L335-L358) and `loader/par_cloth.c`. It is a Windows CPU PhysX project, not an inference engine. Relevant general ideas are persistent shared workers, caller participation, dynamic chunk assignment with a serial threshold, phase barriers and explicit separation of exact versus quality-altering modes. Our pool already has persistent workers and caller participation, and routed experts already use dynamic atomic assignment. Replacing the pool with its Windows/PhysX-specific code or copying its performance claims would be unjustified. A future measured experiment could compare grain-controlled dynamic scheduling against existing expert scheduling at realistic occupancy, with exception propagation, deterministic reductions, non-reentrancy and oversubscription tested. It must beat the current full workload rather than just a microbenchmark. No UnhobbleX source was copied into this change.
