@@ -1,4 +1,5 @@
 #include "engine/llama_model.h"
+#include "engine/prompt_lookup.h"
 #include "engine/gguf.h"
 #include "engine/microbatch.h"
 #include "engine/speculative.h"
@@ -160,6 +161,58 @@ static void speculative_test(const std::string& path) {
     m.copy_sequence_kv(0,0,bk,bv);check(ak==bk && av==bv);
     // Empty and invalid input must never advance a sequence.
     bad=false;try{verify_greedy_drafts(m,{});}catch(const std::invalid_argument&){bad=true;}check(bad);
+}
+static void prompt_lookup_model_test(const std::string& path) {
+    using namespace engine::cpu;
+    const std::vector<std::int32_t> prompt{1,2,1,2,1,2};
+    auto check_close=[](const std::vector<float>& a,const std::vector<float>& b,float tolerance){check(a.size()==b.size());for(std::size_t i=0;i<a.size();++i)check(std::abs(a[i]-b[i])<=tolerance);};
+    for(bool batch:{false,true})for(bool adaptive:{false,true}){
+        LlamaModel m(path,32,1024*1024),ref(path,32,1024*1024);m.set_threads(2);ref.set_threads(2);
+        auto history=prompt;auto logits=m.prefill(prompt),reference=ref.prefill(prompt);PromptLookupOptions opt;opt.batched_verify=batch;opt.max_draft=4;
+        PromptLookupGovernor governor(4);auto result=prompt_lookup_generate(m,history,logits,8,{},opt,adaptive?&governor:nullptr);
+        std::vector<std::int32_t> want;for(int i=0;i<8;++i){auto token=std::int32_t(std::max_element(reference.begin(),reference.end())-reference.begin());want.push_back(token);reference=ref.decode(token);}
+        check(result.tokens==want && history.size()==prompt.size()+want.size() && m.position()==history.size());
+        check(std::equal(want.begin(),want.end(),history.begin()+prompt.size()));check(result.accepted<=result.proposed && result.steps>0);
+        if(!adaptive)check(result.proposed>0);
+        check_close(logits,reference,batch?1e-5f:0.f);
+        for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;m.copy_kv_cache(l,k,v);ref.copy_kv_cache(l,rk,rv);check_close(k,rk,batch?1e-5f:0.f);check_close(v,rv,batch?1e-5f:0.f);}
+        if(adaptive){std::uint64_t samples=0;for(int d=0;d<=4;++d)samples+=governor.observations(d);check(samples==result.steps);}
+    }
+    // Stop commits exactly one token and no further KV.
+    {LlamaModel m(path,32,1024*1024);auto history=prompt;auto logits=m.prefill(prompt);const auto first=std::int32_t(std::max_element(logits.begin(),logits.end())-logits.begin());
+     auto out=prompt_lookup_generate(m,history,logits,8,{first});check(out.stopped && out.tokens==std::vector<std::int32_t>{first} && m.position()==prompt.size()+1);}
+    // Exceptions rewind all committed KV and do not mutate caller-owned state.
+    for(bool batch:{false,true}){
+     LlamaModel m(path,32,1024*1024);auto history=prompt;auto logits=m.prefill(prompt);auto old_history=history;auto old_logits=logits;std::vector<float> k,v,k2,v2;m.copy_kv_cache(0,k,v);
+     struct Fail{int calls=0;};Fail fail;
+     auto observer=[](void* p,const char* name,std::size_t,const float*,std::size_t){if(std::string(name)=="result_output" && ++static_cast<Fail*>(p)->calls==1)throw std::runtime_error("injected lookup failure");};
+     m.set_tensor_observer(observer,&fail);PromptLookupOptions opt;opt.batched_verify=batch;opt.max_draft=4;PromptLookupGovernor g(4);bool bad=false;
+     try{prompt_lookup_generate(m,history,logits,8,{},opt,&g);}catch(const std::runtime_error&){bad=true;}m.set_tensor_observer(nullptr);
+     check(bad && m.position()==prompt.size() && history==old_history && logits==old_logits);m.copy_kv_cache(0,k2,v2);check(k==k2 && v==v2);for(int i=0;i<=4;++i)check(g.observations(i)==0);
+    }
+    {LlamaModel m(path,32,1024*1024);auto history=prompt;auto logits=m.prefill(prompt);auto copy=history;PromptLookupOptions opt;opt.max_draft=0;
+     auto zero=prompt_lookup_generate(m,history,logits,0,{},opt);check(zero.tokens.empty() && history==copy && m.position()==prompt.size());
+     bool bad=false;try{prompt_lookup_generate(m,history,logits,27,{},opt);}catch(const std::invalid_argument&){bad=true;}check(bad && history==copy && m.position()==prompt.size());
+     history.pop_back();bad=false;try{prompt_lookup_generate(m,history,logits,1,{},opt);}catch(const std::invalid_argument&){bad=true;}check(bad && m.position()==prompt.size());}
+}
+static void greedy_tree_test(const std::string& path) {
+    using namespace engine::cpu;
+    auto argmax=[](const std::vector<float>& x){return std::int32_t(std::max_element(x.begin(),x.end())-x.begin());};
+    LlamaModel m(path,16,1024*1024),ref(path,16,1024*1024);
+    auto seed=m.decode(1), cur=ref.decode(1);auto a=argmax(cur);cur=ref.decode(a);auto b=argmax(cur);cur=ref.decode(b);
+    auto wronga=std::int32_t((a+1)%m.vocab_size()),wrongb=std::int32_t((b+1)%m.vocab_size());
+    std::vector<GreedyTreeNode> tree{{tree_root,wronga},{tree_root,a},{1,wrongb},{1,b},{0,a}};
+    auto out=verify_greedy_tree_serial(m,tree,seed);
+    check(out.accepted_nodes==std::vector<std::size_t>({1,3}) && out.next_logits==cur && out.next_token==argmax(cur) && m.position()==3);
+    auto empty=verify_greedy_tree_serial(m,{},cur);check(empty.accepted_nodes.empty() && empty.next_logits==cur && empty.next_token==argmax(cur));
+    m.rewind(1);bool bad=false;
+    try{verify_greedy_tree_serial(m,{{tree_root,a},{tree_root,a}},seed);}catch(const std::invalid_argument&){bad=true;}check(bad && m.position()==1);
+    bad=false;try{verify_greedy_tree_serial(m,{{0,a}},seed);}catch(const std::invalid_argument&){bad=true;}check(bad && m.position()==1);
+    bad=false;try{verify_greedy_tree_serial(m,{{tree_root,-1}},seed);}catch(const std::out_of_range&){bad=true;}check(bad && m.position()==1);
+    struct Failure{int calls=0;} fail;
+    auto observer=[](void* p,const char* name,std::size_t,const float*,std::size_t){if(std::string(name)=="result_output" && ++static_cast<Failure*>(p)->calls==2)throw std::runtime_error("tree injected");};
+    m.set_tensor_observer(observer,&fail);bad=false;try{verify_greedy_tree_serial(m,tree,seed);}catch(const std::runtime_error&){bad=true;}m.set_tensor_observer(nullptr);
+    check(bad && m.position()==1);std::vector<float> k,v,rk,rv;m.copy_kv_cache(0,k,v);ref.rewind(1);ref.copy_kv_cache(0,rk,rv);check(k==rk && v==rv);
 }
 static void batched_verifier_test(const std::string& path) {
     using namespace engine::cpu;
@@ -698,6 +751,8 @@ int main(int argc,char** argv) {
          }}
         make_model(path,8,true,4,8);cpu_expert_offload_io_failure_test(path);
         make_model(path,8,true,0);bad=false;try{engine::cpu::LlamaModel unsupported(path,8,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
+        make_model(path,32);prompt_lookup_model_test(path);greedy_tree_test(path);
+        make_model(path,32,true,4,8,true);prompt_lookup_model_test(path);greedy_tree_test(path);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}
 }

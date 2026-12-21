@@ -128,6 +128,12 @@ message content separately. Neither approach guarantees every template works.
 
 `verify_greedy_draft_batched` in `engine/speculative.h` verifies one default-sequence draft using a causal all-logits prefill and rewinds rejected suffix KV. It is greedy only; the caller supplies correct prefix logits and handles EOS/stops, context budget and draft generation. Its batched kernels can round differently from sequential decode, so argmax equality near ties is not guaranteed. It is not a stochastic rejection sampler or a multi-sequence speculative scheduler. See `docs/SHERLOCK_RUN51_BATCHED_VERIFICATION.md` for measured scope and remaining work.
 
+`engine/prompt_lookup.h` provides opt-in greedy prompt-lookup drafting and an experimental per-request depth governor, with serial verification by default and optional batched verification. Batched arithmetic may change greedy choices; no speedup is guaranteed. See `docs/SHERLOCK_RUN79_CPU_PROMPT_LOOKUP.md` for contracts and limitations.
+
+`verify_greedy_tree_serial` accepts a branching proposal tree and verifies its greedy path serially. It is not parallel tree attention or an EAGLE implementation; see `docs/SHERLOCK_RUN80_GREEDY_TREE.md`.
+
+
+
 The optional reference comparisons below require the pinned llama.cpp revision and its locally built libraries. Run them against the same model and KV precision; do not use kernel-only numbers to claim an inference win.
 
 ```sh

@@ -189,6 +189,7 @@ public:
     void set_prefill_attention(PrefillAttention mode);
     void reset();
     std::size_t position() const;
+    std::size_t context_size() const;
     std::size_t vocab_size() const;
 private:
     struct Impl;
