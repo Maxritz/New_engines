@@ -1,0 +1,4 @@
+mode=lru elapsed_ms=38.1022 fnv64=10025553159643887829 hits=504 misses=264 file_reads=264 file_bytes=8650752 evictions=256 peak_resident=262144
+mode=phase elapsed_ms=45.3888 fnv64=10025553159643887829 hits=536 misses=232 file_reads=232 file_bytes=7602176 evictions=0 peak_resident=262144
+mode=phase elapsed_ms=43.2152 fnv64=10025553159643887829 hits=536 misses=232 file_reads=232 file_bytes=7602176 evictions=0 peak_resident=262144
+mode=lru elapsed_ms=36.9602 fnv64=10025553159643887829 hits=504 misses=264 file_reads=264 file_bytes=8650752 evictions=256 peak_resident=262144

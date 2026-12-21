@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "engine/trace.h"
+#include "engine/expert_file_cache.h"
 
 namespace engine::cpu {
 // TiledOnline is a CPU FlashAttention-style experiment, not GPU FlashAttention-2.
@@ -21,17 +22,53 @@ enum class ActivationPolicy { FP32, ExperimentalQ8, ExperimentalGgmlQ8 };
 // until return. layer == size_t(-1) denotes final norm/logits. Disabled by default.
 using TensorObserver = void (*)(void* user, const char* name, std::size_t layer,
                                 const float* data, std::size_t count);
+// Synchronous diagnostic after exact router selection, before expert execution.
+// IDs are token-major [tokens, experts_used], borrowed only until return. Order
+// is the execution accumulation order, not necessarily router rank. Callback
+// exceptions cause normal forward rollback; side effects are not rolled back.
+using MoeRouteObserver = void (*)(void* user, std::size_t layer, const std::size_t* ids,
+                                  std::size_t tokens, std::size_t experts_used);
 // One token for an existing independent sequence; results follow input order.
 struct SequenceToken { std::uint64_t sequence_id; std::int32_t token; };
 // Limits and counters cover retained per-worker general MoE vector capacity,
 // not allocator overhead, routing vectors, KV, or transient allocations.
 struct MoeScratchStats { std::size_t limit_bytes=0, retained_bytes=0, peak_bytes=0; std::uint64_t reused_calls=0, evictions=0; };
+// Experimental CPU-only file-backed experts. The file must remain immutable
+// for the model lifetime. Cache budget covers retained logical payload only.
+// Next-layer prediction runs router scoring on the submitter and schedules at
+// most one background CPU file-prefetch job; it may be skipped when busy.
+struct CpuExpertOffload {
+    std::size_t cache_bytes=0;
+    bool prefetch_next_layer=false;
+    // 0 disables splitting; otherwise a quantization-aligned intermediate width.
+    // Top slices have priority in the bounded logical cache; bottom gate/up
+    // hints may run on a background thread. Partial down projections are added,
+    // so FP rounding may differ; temporary buffers are outside the cache budget.
+    std::size_t split_hidden=0;
+    // During supported speculative generation, route observations from a
+    // topology-compatible draft synchronously hint the target cache. Unverified
+    // hints never replace target routing. This can slow down draft generation.
+    bool draft_lookahead=false;
+};
 struct SequenceTokens { std::uint64_t sequence_id; std::vector<std::int32_t> tokens; };
 class LlamaModel {
 public:
     // context <= model training context. max_weight_bytes limits GGUF tensor
     // allocations; KV storage and scratch memory are additional.
     LlamaModel(const std::string& path, std::size_t context, std::uint64_t max_weight_bytes);
+    // Only non-expert resident tensors count toward max_weight_bytes in this
+    // overload; cached and transient expert buffers and KV are additional.
+    LlamaModel(const std::string& path, std::size_t context, std::uint64_t max_weight_bytes,
+               CpuExpertOffload offload);
+    // Snapshot does not wait for background hints.
+    ExpertFileCacheStats expert_cache_stats() const;
+    // Wait for the single optional cross-layer hint job, if any.
+    void wait_expert_prefetch();
+    // Optional synchronous lookahead hint for this model's layer/expert IDs,
+    // e.g. collected from an aligned draft. IDs are validated before I/O;
+    // true router demand always determines execution. No-op if budget is too
+    // small for a slice; errors propagate. Requires CpuExpertOffload.
+    void prefetch_moe_experts(std::size_t layer,const std::vector<std::size_t>& expert_ids);
     ~LlamaModel();
     LlamaModel(LlamaModel&&) noexcept;
     LlamaModel& operator=(LlamaModel&&) noexcept;
@@ -90,6 +127,12 @@ public:
     // Like the model itself, tracing is not thread-safe.
     void set_trace(Trace* trace);
     void set_tensor_observer(TensorObserver observer, void* user = nullptr);
+    void set_moe_route_observer(MoeRouteObserver observer, void* user = nullptr);
+    MoeRouteObserver moe_route_observer() const;
+    void* moe_route_observer_user() const;
+    std::size_t moe_expert_count() const;
+    std::size_t moe_layer_count() const;
+    bool draft_expert_lookahead_enabled() const;
     // Diagnostic only: when enabled, prefill layer stages contain all tokens
     // in token-major order instead of the final token. Final norm/logits stay last-token.
     void set_observe_all_prefill_tokens(bool enabled);

@@ -1,0 +1,8 @@
+round=1 elapsed_ms=0.651058 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.436956 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.452797 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.498067 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.446149 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.466699 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.455608 logits_fnv64=15790868604589912122
+cache_hits=1224 cache_misses=24 cache_resident=6144 cache_peak=6144 hint_reads=24 hint_hits=624

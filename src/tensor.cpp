@@ -25,7 +25,9 @@ float f32(const std::uint8_t* p) {
     float result; std::memcpy(&result,&bits,4); return result;
 }
 }
-Matrix::Matrix(gguf::TensorData data) : data_(std::move(data)) {
+Matrix::Matrix(gguf::TensorData data) : Matrix(std::move(data),nullptr,0) {}
+Matrix::Matrix(gguf::TensorData data,std::shared_ptr<ExpertFileCache> cache,std::uint64_t absolute_offset)
+    :data_(std::move(data)),file_cache_(std::move(cache)),file_offset_(absolute_offset) {
     const auto& d = data_.descriptor;
     if (d.dimensions.size() != 2 || !d.dimensions[0] || !d.dimensions[1] ||
         d.dimensions[0] > std::numeric_limits<std::size_t>::max() ||
@@ -43,11 +45,47 @@ Matrix::Matrix(gguf::TensorData data) : data_(std::move(data)) {
     if (cols_ % block || cols_/block > std::numeric_limits<std::size_t>::max()/bytes)
         throw std::invalid_argument("invalid matrix row size");
     row_bytes_=cols_/block*bytes;
+    if(file_cache_ && d.byte_size>std::numeric_limits<std::uint64_t>::max()-file_offset_)
+        throw std::invalid_argument("file-backed matrix offset overflow");
     if (rows_ > std::numeric_limits<std::size_t>::max()/row_bytes_ ||
-        data_.bytes.size() != rows_*row_bytes_ || d.byte_size != data_.bytes.size())
+        d.byte_size != rows_*row_bytes_ ||
+        (file_cache_ ? !data_.bytes.empty() : data_.bytes.size() != rows_*row_bytes_))
         throw std::invalid_argument("tensor byte size does not match shape");
 }
+bool Matrix::prefetch_rows(std::size_t first,std::size_t count,bool priority) const {
+    if(first>rows_ || count>rows_-first || !count)throw std::out_of_range("invalid prefetch row range");
+    return file_cache_ && file_cache_->prefetch(file_offset_+first*row_bytes_,count*row_bytes_,priority);
+}
+std::size_t Matrix::column_block() const {
+    const auto t=type();return (t>=11 && t<=14)?256:(t==2 || t==6 || t==7 || t==8 || t==20)?32:1;
+}
+void Matrix::prefetch_column_rows(std::size_t first,std::size_t rows,std::size_t col,std::size_t columns,bool priority) const {
+    const auto block=column_block();
+    if(first>rows_ || rows>rows_-first || !rows || col>cols_ || columns>cols_-col || !columns || col%block || columns%block)
+        throw std::out_of_range("invalid matrix column prefetch");
+    if(!file_cache_)return;
+    const auto block_bytes=row_bytes_/(cols_/block),slice_bytes=columns/block*block_bytes,start=col/block*block_bytes;
+    for(std::size_t r=0;r<rows;++r)file_cache_->prefetch(file_offset_+(first+r)*row_bytes_+start,slice_bytes,priority);
+}
+void Matrix::multiply_batch_column_rows(const float* input,float* output,std::size_t batch,
+    std::size_t first,std::size_t rows,std::size_t col,std::size_t columns,bool priority) const {
+    const auto block=column_block();
+    if(first>rows_ || rows>rows_-first || !rows || col>cols_ || columns>cols_-col || !columns || col%block || columns%block)
+        throw std::out_of_range("invalid matrix column slice");
+    if(!input || !output)throw std::invalid_argument("null matrix column slice");
+    const auto block_bytes=row_bytes_/(cols_/block),slice_bytes=columns/block*block_bytes,start_bytes=col/block*block_bytes;
+    if(rows>std::numeric_limits<std::size_t>::max()/slice_bytes)throw std::overflow_error("matrix slice overflow");
+    gguf::TensorData slice;slice.descriptor=data_.descriptor;slice.descriptor.dimensions={columns,rows};slice.descriptor.byte_size=rows*slice_bytes;
+    slice.bytes.resize(rows*slice_bytes);
+    for(std::size_t r=0;r<rows;++r){
+        const auto off=(first+r)*row_bytes_+start_bytes;
+        if(file_cache_){auto bytes=file_cache_->read(file_offset_+off,slice_bytes,priority);std::copy(bytes.begin(),bytes.end(),slice.bytes.begin()+r*slice_bytes);}
+        else std::copy_n(data_.bytes.data()+off,slice_bytes,slice.bytes.data()+r*slice_bytes);
+    }
+    Matrix part(std::move(slice));part.set_q4k_scale_cache(q4k_scale_cache_);part.multiply_batch(input,output,batch);
+}
 bool Matrix::prepare_q8_fp32_rows8() {
+    if(file_cache_)return false;
 #ifdef ENGINE_TENSOR_X86
     if(type()!=8 || !cpu_features().avx2 || !cpu_features().fma)return false;
     if(rows8_)return true;
@@ -86,6 +124,7 @@ bool Matrix::prepare_q8_fp32_rows8() {
 #endif
 }
 bool Matrix::prepare_q8_integer_rows8() {
+    if(file_cache_)return false;
 #ifdef ENGINE_TENSOR_X86
     if((type()!=8 && type()!=20 && type()!=6) || !cpu_features().avx2 || !cpu_features().fma || !cpu_features().f16c)return false;
     if(!q8_rows8_.empty())return true;
@@ -246,6 +285,11 @@ static bool can_f32_avx(){return cpu_features().avx2 && cpu_features().fma;}
 #endif
 void Matrix::multiply(const float* input, float* output) const { multiply_rows(input,output,0,rows_); }
 void Matrix::multiply_rows(const float* input,float* output,std::size_t first,std::size_t count,bool f16c) const {
+    if(file_cache_){
+        if(first>rows_ || count>rows_-first)throw std::out_of_range("invalid matrix row range");
+        if(!input || !output)throw std::invalid_argument("null matrix vector");
+        if(count)multiply_batch_rows(input,output,1,first,count,f16c?BatchConversion::F16C:BatchConversion::Default);return;
+    }
     if(first>rows_ || count>rows_-first) throw std::out_of_range("invalid matrix row range");
     if (!input || !output) throw std::invalid_argument("null matrix vector");
 #ifdef ENGINE_TENSOR_X86
@@ -387,6 +431,7 @@ static void q6_f32_gemm4(const std::uint8_t* weights,const float* input,float* o
 }
 #endif
 bool Matrix::multiply_batch4_q8_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const {
+    if(file_cache_)return false;
     if(first>rows_ || count>rows_-first || stride<count)throw std::out_of_range("invalid strided batch row range");
     if(!input || !output)throw std::invalid_argument("null strided batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("strided batch too large");
@@ -402,6 +447,7 @@ bool Matrix::multiply_batch4_q8_rows_strided(const float* input,float* output,st
     return false;
 }
 bool Matrix::multiply_batch4_q6_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const {
+    if(file_cache_)return false;
     if(first>rows_ || count>rows_-first || stride<count)throw std::out_of_range("invalid Q6 strided batch row range");
     if(!input || !output)throw std::invalid_argument("null Q6 strided batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("Q6 strided batch too large");
@@ -411,6 +457,7 @@ bool Matrix::multiply_batch4_q6_rows_strided(const float* input,float* output,st
     return false;
 }
 bool Matrix::multiply_batch4_q8_packed_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const {
+    if(file_cache_)return false;
     if(first>rows_ || count>rows_-first || stride<count)throw std::out_of_range("invalid packed batch row range");
     if(!input || !output)throw std::invalid_argument("null packed batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("packed batch too large");
@@ -420,6 +467,7 @@ bool Matrix::multiply_batch4_q8_packed_rows_strided(const float* input,float* ou
     return false;
 }
 bool Matrix::multiply_batch4_q8_packed_rows_scattered(const float* input,float* const output[4],std::size_t first,std::size_t count) const {
+    if(file_cache_)return false;
     if(first>rows_ || count>rows_-first)throw std::out_of_range("invalid packed batch row range");
     if(!input || !output || !output[0] || !output[1] || !output[2] || !output[3])throw std::invalid_argument("null packed batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4)throw std::overflow_error("packed batch too large");
@@ -431,14 +479,22 @@ bool Matrix::multiply_batch4_q8_packed_rows_scattered(const float* input,float* 
 void Matrix::multiply_batch(const float* input,float* output,std::size_t count,BatchConversion conversion) const {
     multiply_batch_rows(input,output,count,0,rows_,conversion);
 }
-void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t count,std::size_t first_row,std::size_t row_count,BatchConversion conversion) const {
+void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t count,std::size_t first_row,std::size_t row_count,BatchConversion conversion,bool priority) const {
     if(conversion!=BatchConversion::Default && conversion!=BatchConversion::F16C)throw std::invalid_argument("invalid batch conversion");
     const bool f16c=conversion==BatchConversion::F16C;
     if(first_row>rows_ || row_count>rows_-first_row || !row_count) throw std::out_of_range("invalid batch row range");
-    const auto* weights=data_.bytes.data()+first_row*row_bytes_;
-    if(!input || !output) throw std::invalid_argument("null matrix batch");
     if(count>std::numeric_limits<std::size_t>::max()/cols_ || count>std::numeric_limits<std::size_t>::max()/row_count)
         throw std::overflow_error("matrix batch too large");
+    if(file_cache_) {
+        if(!input || !output)throw std::invalid_argument("null matrix batch");
+        gguf::TensorData slice; slice.descriptor=data_.descriptor;
+        slice.descriptor.dimensions={cols_,row_count};slice.descriptor.byte_size=row_count*row_bytes_;
+        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_,priority);
+        Matrix resident(std::move(slice));resident.set_q4k_scale_cache(q4k_scale_cache_);
+        resident.multiply_batch_rows(input,output,count,0,row_count,conversion);return;
+    }
+    const auto* weights=data_.bytes.data()+first_row*row_bytes_;
+    if(!input || !output) throw std::invalid_argument("null matrix batch");
     std::size_t t=0;
 #ifdef ENGINE_BATCH_AUDIT
     BatchDispatchCounts* audit=(batch_audit && type()<32)?&batch_audit->by_type[type()]:nullptr;
@@ -489,6 +545,7 @@ void Matrix::multiply_q8(const Q8ActivationBlock* packed,float* output,std::size
     multiply_q8_rows(packed,output,count,0,rows_);
 }
 void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const {
+    if(file_cache_)throw std::logic_error("operation unsupported for file-backed matrix");
     if(first_row>rows_ || row_count>rows_-first_row || !supports_q8_activations()) throw std::invalid_argument("invalid Q8 row range");
 #ifdef ENGINE_TENSOR_X86
     if(!q8_rows8_.empty()) {
@@ -503,6 +560,7 @@ void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std:
         throw std::invalid_argument("unsupported or invalid Q8 activation GEMM");
 }
 void Matrix::row(std::size_t index, float* output) const {
+    if(file_cache_)throw std::logic_error("operation unsupported for file-backed matrix");
     if (index>=rows_ || !output) throw std::out_of_range("invalid tensor row");
     const auto* p=data_.bytes.data()+index*row_bytes_;
     const auto type=data_.descriptor.type;

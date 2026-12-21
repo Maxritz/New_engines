@@ -1,4 +1,5 @@
 #include "engine/llama_model.h"
+#include "engine/gguf.h"
 #include "engine/microbatch.h"
 #include "engine/speculative.h"
 #include "engine/sampling_primitives.h"
@@ -292,6 +293,105 @@ static void moe_occupancy_trace_test(const std::string& path) {
         traced.set_trace(nullptr);
     }
 }
+static void cpu_expert_offload_test(const std::string& path) {
+    using namespace engine::cpu;const auto meta=engine::gguf::inspect(path);std::uint64_t resident=0,total=0;
+    for(const auto& t:meta.tensors){total+=t.byte_size;if(t.name.find("_exps.weight")==std::string::npos)resident+=t.byte_size;}
+    check(resident<total);
+    {LlamaModel hinted(path,8,resident,CpuExpertOffload{1<<20,true}),ref(path,8,total);
+     check(hinted.decode(1)==ref.decode(1));hinted.wait_expert_prefetch();auto stats=hinted.expert_cache_stats();check(stats.prefetch_reads+stats.prefetch_hits>0);}
+    bool too_small=false;try{LlamaModel eager(path,8,resident);}catch(const std::runtime_error&){too_small=true;}check(too_small);
+    for(std::size_t capacity:{std::size_t(0),std::size_t(64),std::size_t(1<<20)})for(bool predict:{false,true})for(std::size_t threads:{1u,2u,4u}){
+        LlamaModel disk(path,8,resident,CpuExpertOffload{capacity,predict}),ram(path,8,total);
+        disk.set_threads(threads);ram.set_threads(threads);
+        check(disk.prefill_all_logits({1,2,3})==ram.prefill_all_logits({1,2,3}));
+        auto st=disk.expert_cache_stats();check(st.file_reads>0 && st.resident_bytes==0); // streaming prefill does not populate
+        bool invalid=false;try{disk.prefetch_moe_experts(2,{0});}catch(const std::out_of_range&){invalid=true;}check(invalid);
+        invalid=false;try{disk.prefetch_moe_experts(0,{9999});}catch(const std::out_of_range&){invalid=true;}check(invalid);
+        // Even an arbitrary wrong lookahead may only affect I/O, not routing.
+        disk.prefetch_moe_experts(0,{0});
+        for(int i=0;i<3;++i){check(disk.decode(4+i)==ram.decode(4+i));for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;disk.copy_kv_cache(l,k,v);ram.copy_kv_cache(l,rk,rv);check(k==rk && v==rv);}}
+        st=disk.expert_cache_stats();check(st.resident_bytes<=capacity && st.peak_resident_bytes<=capacity);
+        if(capacity==(1u<<20)){check(st.hits>0);if(predict){disk.wait_expert_prefetch();st=disk.expert_cache_stats();check(st.prefetch_reads+st.prefetch_hits>0);}}
+        disk.reset();ram.reset();for(int i=0;i<4;++i){disk.create_sequence(i);ram.create_sequence(i);}
+        check(disk.decode_sequences({{0,1},{1,2},{2,3},{3,4}})==ram.decode_sequences({{0,1},{1,2},{2,3},{3,4}}));
+        check(disk.prefill_sequences_all_logits({{0,{2,3}},{1,{4}}})==ram.prefill_sequences_all_logits({{0,{2,3}},{1,{4}}}));
+        for(int i=0;i<4;++i)for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;disk.copy_sequence_kv(i,l,k,v);ram.copy_sequence_kv(i,l,rk,rv);check(k==rk && v==rv);}
+    }
+}
+static void split_expert_test(const std::string& path) {
+    using namespace engine::cpu;
+    auto close=[](const std::vector<float>& a,const std::vector<float>& b){check(a.size()==b.size());for(std::size_t i=0;i<a.size();++i)check(std::isfinite(a[i]) && std::abs(a[i]-b[i])<1e-4f);};
+    bool invalid=false;try{LlamaModel bad(path,8,1024*1024,CpuExpertOffload{1024,false,8,false});}catch(const std::invalid_argument&){invalid=true;}check(invalid);
+    for(std::size_t split:{1u,4u,7u})for(std::size_t budget:{std::size_t(0),std::size_t(1<<20)})for(std::size_t threads:{1u,2u,4u}){
+      LlamaModel a(path,8,1024*1024,CpuExpertOffload{budget,false,split,false}),b(path,8,1024*1024);
+      a.set_threads(threads);b.set_threads(threads);close(a.prefill_all_logits({1,2,3}),b.prefill_all_logits({1,2,3}));
+      for(int i=0;i<3;++i)close(a.decode(4+i),b.decode(4+i));
+      for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;a.copy_kv_cache(l,k,v);b.copy_kv_cache(l,rk,rv);close(k,rk);close(v,rv);}
+      for(int i=0;i<4;++i){a.create_sequence(i);b.create_sequence(i);}
+      auto aa=a.decode_sequences({{0,1},{1,2},{2,3},{3,4}}),bb=b.decode_sequences({{0,1},{1,2},{2,3},{3,4}});for(int i=0;i<4;++i)close(aa[i],bb[i]);
+      aa=a.prefill_sequences_all_logits({{0,{2,3}},{1,{4}}});bb=b.prefill_sequences_all_logits({{0,{2,3}},{1,{4}}});check(aa.size()==bb.size());for(std::size_t i=0;i<aa.size();++i)close(aa[i],bb[i]);
+      check(a.expert_cache_stats().resident_bytes<=budget);
+    }
+}
+static void cpu_expert_offload_io_failure_test(const std::string& path) {
+    using namespace engine::cpu;
+    {LlamaModel disk(path,8,1024*1024,CpuExpertOffload{0,false});disk.set_threads(2);
+     {std::ofstream f(path,std::ios::binary|std::ios::trunc);f.put('x');check(bool(f));}
+     bool failed=false;try{disk.decode(1);}catch(const std::runtime_error&){failed=true;}check(failed && disk.position()==0);
+     for(int l=0;l<2;++l){std::vector<float> k,v;disk.copy_kv_cache(l,k,v);check(k.empty() && v.empty());}}
+}
+struct RouteCheck {std::size_t experts,used,calls=0;bool fail=false;};
+static void route_check(void* p,std::size_t layer,const std::size_t* ids,std::size_t n,std::size_t used) {
+    auto& st=*static_cast<RouteCheck*>(p);check(layer<2 && n>0 && used==st.used);
+    for(std::size_t t=0;t<n;++t)for(std::size_t k=0;k<used;++k){check(ids[t*used+k]<st.experts);for(std::size_t j=0;j<k;++j)check(ids[t*used+j]!=ids[t*used+k]);}
+    ++st.calls;if(st.fail)throw std::runtime_error("route observer test");
+}
+static void automatic_draft_lookahead_test(const std::string& path,std::size_t experts,std::size_t used) {
+    using namespace engine::cpu;
+    LlamaModel target(path,8,1024*1024,CpuExpertOffload{1<<20,false,0,true}),base(path,8,1024*1024,CpuExpertOffload{1<<20,false,0,false});
+    LlamaModel draft(path,8,1024*1024),draft_base(path,8,1024*1024);std::vector<SpeculativeStream> a,b;
+    for(int i=0;i<2;++i){target.create_sequence(i);base.create_sequence(i);draft.create_sequence(i);draft_base.create_sequence(i);
+      auto p=target.prefill_sequence_all_logits(i,{1}),q=draft.prefill_sequence_all_logits(i,{1});
+      auto bp=base.prefill_sequence_all_logits(i,{1}),bq=draft_base.prefill_sequence_all_logits(i,{1});a.push_back({std::uint64_t(i),p,q});b.push_back({std::uint64_t(i),bp,bq});}
+    RouteCheck st{experts,used};draft.set_moe_route_observer(route_check,&st);std::mt19937_64 ra(321),rb(321);ThreadPool pa(2),pb(2);
+    auto x=speculative_stream_step_fused(target,draft,a,2,{},ra,pa),y=speculative_stream_step_fused(base,draft_base,b,2,{},rb,pb);
+    check(x.size()==y.size() && ra==rb && st.calls>0 && draft.moe_route_observer()==route_check && draft.moe_route_observer_user()==&st);
+    check(target.expert_cache_stats().prefetch_reads+target.expert_cache_stats().prefetch_hits>0);
+    for(std::size_t i=0;i<x.size();++i){check(x[i].tokens==y[i].tokens && x[i].accepted==y[i].accepted && x[i].stopped==y[i].stopped && a[i].target_logits==b[i].target_logits && a[i].draft_logits==b[i].draft_logits);
+       for(int l=0;l<2;++l){std::vector<float> k,v,rk,rv;target.copy_sequence_kv(i,l,k,v);base.copy_sequence_kv(i,l,rk,rv);check(k==rk && v==rv);}}
+    // Callback failures still restore the observer and transactional positions.
+    st.fail=true;auto start=target.sequence_position(0);bool failed=false;try{speculative_stream_step_fused(target,draft,a,1,{},ra,pa);}catch(const std::runtime_error&){failed=true;}
+    check(failed && target.sequence_position(0)==start && draft.sequence_position(0)==start && draft.moe_route_observer()==route_check);
+    for(bool parallel:{false,true})for(std::size_t split:{0u,4u}){
+      LlamaModel t(path,8,1024*1024,CpuExpertOffload{1<<20,false,split,true}),r(path,8,1024*1024,CpuExpertOffload{1<<20,false,split,false});
+      LlamaModel d(path,8,1024*1024),rd(path,8,1024*1024);auto p=t.prefill({1}),q=d.prefill({1}),rp=r.prefill({1}),rq=rd.prefill({1});
+      std::mt19937_64 g(471),rg(471);ThreadPool one(2),two(2);
+      auto z=parallel?speculative_depth_step_parallel(t,d,p,q,2,{},g,one):speculative_depth_step(t,d,p,q,2,{},g);
+      auto rz=parallel?speculative_depth_step_parallel(r,rd,rp,rq,2,{},rg,two):speculative_depth_step(r,rd,rp,rq,2,{},rg);
+      check(z.tokens==rz.tokens && z.accepted==rz.accepted && z.stopped==rz.stopped && g==rg && p==rp && q==rq);
+      check(t.expert_cache_stats().prefetch_reads+t.expert_cache_stats().prefetch_hits>0);
+    }
+    // Incompatible draft topology cannot provide useful layer/expert IDs.
+    const auto other=path+".draft";make_model(other,8,true,2,experts==2?3:2,true);
+    try{LlamaModel t(path,8,1024*1024,CpuExpertOffload{1<<20,false,0,true}),d(other,8,1024*1024);
+        auto p=t.prefill({1}),q=d.prefill({1});std::mt19937_64 g(123);(void)speculative_depth_step(t,d,p,q,2,{},g);
+        auto st2=t.expert_cache_stats();check(st2.prefetch_reads==0 && st2.prefetch_hits==0);
+    }catch(...){std::remove(other.c_str());throw;}std::remove(other.c_str());
+}
+static void route_observer_test(const std::string& path,std::size_t experts,std::size_t used) {
+    using namespace engine::cpu;LlamaModel observed(path,8,1024*1024),reference(path,8,1024*1024);RouteCheck st{experts,used};
+    observed.set_threads(2);reference.set_threads(2);observed.set_moe_route_observer(route_check,&st);
+    check(observed.prefill_all_logits({1,2,3})==reference.prefill_all_logits({1,2,3}));check(st.calls==2);
+    check(observed.decode(4)==reference.decode(4));check(st.calls==4);
+    st.fail=true;bool failed=false;try{observed.decode(5);}catch(const std::runtime_error&){failed=true;}
+    check(failed && observed.position()==4);st.fail=false;
+    check(observed.decode(5)==reference.decode(5));observed.set_moe_route_observer(nullptr);auto calls=st.calls;
+    check(observed.decode(6)==reference.decode(6) && st.calls==calls);
+    LlamaModel a(path,8,1024*1024),b(path,8,1024*1024);a.set_moe_route_observer(route_check,&st);a.set_threads(2);b.set_threads(2);
+    for(int i=0;i<4;++i){a.create_sequence(i);b.create_sequence(i);}
+    check(a.decode_sequences({{0,1},{1,2},{2,3},{3,4}})==b.decode_sequences({{0,1},{1,2},{2,3},{3,4}}));check(st.calls==calls+2);
+    check(a.prefill_sequences_all_logits({{0,{1,2}},{1,{3}}})==b.prefill_sequences_all_logits({{0,{1,2}},{1,{3}}}));check(st.calls==calls+4);
+}
 static void moe_scratch_test(const std::string& path) {
     using namespace engine::cpu;
     for(std::size_t threads:{2u,3u,4u}){
@@ -577,7 +677,7 @@ int main(int argc,char** argv) {
         engine::cpu::LlamaModel context4096(path,4096,1024*1024);std::vector<std::int32_t> short_ids(long_ids.begin(),long_ids.begin()+32);(void)context4096.prefill(short_ids);for(int i=0;i<16;++i)(void)context4096.decode(i%8);check(context4096.position()==48);
         // Tiny synthetic two-expert fixture: batch/decode equivalence, reset,
         // observer exceptions and top-k fixtures and explicit rejection of invalid counts.
-        make_model(path,8,true);continuous_test(path);engine::cpu::LlamaModel mm(path,8,1024*1024);
+        make_model(path,8,true);continuous_test(path);route_observer_test(path,2,2);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,2,2);engine::cpu::LlamaModel mm(path,8,1024*1024);
         auto mb=mm.prefill({1,2,3});std::vector<float> mk,mv;mm.copy_kv_cache(0,mk,mv);
         mm.reset();(void)mm.decode(1);(void)mm.decode(2);auto ms=mm.decode(3);
         for(std::size_t i=0;i<mb.size();++i)check(std::abs(mb[i]-ms[i])<1e-6f);
@@ -587,8 +687,8 @@ int main(int argc,char** argv) {
         make_model(path,8,true,2,3);continuous_test(path);
         // Parallel routed experts: compare against single-thread instances over
         // mixed batches, KV, rewinds, error rollback, and both architectures.
-        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);moe_scratch_test(path);
-        make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);moe_scratch_test(path);
+        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);moe_scratch_test(path);route_observer_test(path,8,4);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,8,4);
+        make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);moe_scratch_test(path);route_observer_test(path,8,4);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,8,4);
         {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);
          for(std::size_t threads:{2u,3u,4u,7u}){parallel.set_threads(threads);
           for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
@@ -596,6 +696,7 @@ int main(int argc,char** argv) {
              for(std::size_t layer=0;layer<2;++layer){std::vector<float> ak,av,bk,bv;serial.copy_kv_cache(layer,ak,av);parallel.copy_kv_cache(layer,bk,bv);check(ak==bk && av==bv);}
           }
          }}
+        make_model(path,8,true,4,8);cpu_expert_offload_io_failure_test(path);
         make_model(path,8,true,0);bad=false;try{engine::cpu::LlamaModel unsupported(path,8,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}

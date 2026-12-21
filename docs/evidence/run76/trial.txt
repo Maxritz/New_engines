@@ -1,0 +1,52 @@
+=== ram ===
+round=1 elapsed_ms=0.213955 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.292213 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.255256 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.264851 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.264464 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.291052 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.216431 logits_fnv64=15790868604589912122
+=== file ===
+round=1 elapsed_ms=0.498979 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.433436 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.59354 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.459319 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.49803 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.534263 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.500839 logits_fnv64=15790868604589912122
+cache_hits=1200 cache_misses=48 cache_resident=6144 cache_peak=6144 hint_reads=0 hint_hits=0
+=== predict ===
+round=1 elapsed_ms=0.650231 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.506425 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.531597 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.546293 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.458778 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.58372 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.786086 logits_fnv64=15790868604589912122
+cache_hits=1222 cache_misses=26 cache_resident=6144 cache_peak=6144 hint_reads=22 hint_hits=605
+=== predict ===
+round=1 elapsed_ms=0.612922 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.56693 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.683896 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.583515 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.625394 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.646997 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.532685 logits_fnv64=15790868604589912122
+cache_hits=1224 cache_misses=24 cache_resident=6144 cache_peak=6144 hint_reads=24 hint_hits=624
+=== file ===
+round=1 elapsed_ms=0.497475 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.562423 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.428454 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.485617 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.384604 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.341479 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.518914 logits_fnv64=15790868604589912122
+cache_hits=1200 cache_misses=48 cache_resident=6144 cache_peak=6144 hint_reads=0 hint_hits=0
+=== ram ===
+round=1 elapsed_ms=0.331943 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.340398 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.294574 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.324239 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.295309 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.30259 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.332059 logits_fnv64=15790868604589912122

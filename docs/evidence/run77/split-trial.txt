@@ -1,0 +1,36 @@
+=== whole ===
+round=1 elapsed_ms=0.512827 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.637908 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.592055 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.613472 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.629751 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.543529 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.541813 logits_fnv64=15790868604589912122
+cache_hits=1200 cache_misses=48 cache_resident=6144 cache_peak=6144 hint_reads=0 hint_hits=0
+=== split ===
+round=1 elapsed_ms=2.65867 logits_fnv64=2740933888894303685
+round=2 elapsed_ms=2.95018 logits_fnv64=2740933888894303685
+round=3 elapsed_ms=2.96388 logits_fnv64=2740933888894303685
+round=4 elapsed_ms=2.6236 logits_fnv64=2740933888894303685
+round=5 elapsed_ms=3.34285 logits_fnv64=2740933888894303685
+round=6 elapsed_ms=3.29489 logits_fnv64=2740933888894303685
+round=7 elapsed_ms=2.81041 logits_fnv64=2740933888894303685
+cache_hits=4832 cache_misses=160 cache_resident=6144 cache_peak=6144 hint_reads=32 hint_hits=800
+=== split ===
+round=1 elapsed_ms=2.32431 logits_fnv64=2740933888894303685
+round=2 elapsed_ms=2.57063 logits_fnv64=2740933888894303685
+round=3 elapsed_ms=2.32092 logits_fnv64=2740933888894303685
+round=4 elapsed_ms=2.83051 logits_fnv64=2740933888894303685
+round=5 elapsed_ms=2.38005 logits_fnv64=2740933888894303685
+round=6 elapsed_ms=2.45402 logits_fnv64=2740933888894303685
+round=7 elapsed_ms=2.56012 logits_fnv64=2740933888894303685
+cache_hits=4832 cache_misses=160 cache_resident=6144 cache_peak=6144 hint_reads=32 hint_hits=800
+=== whole ===
+round=1 elapsed_ms=0.545848 logits_fnv64=15790868604589912122
+round=2 elapsed_ms=0.576245 logits_fnv64=15790868604589912122
+round=3 elapsed_ms=0.409349 logits_fnv64=15790868604589912122
+round=4 elapsed_ms=0.527572 logits_fnv64=15790868604589912122
+round=5 elapsed_ms=0.46679 logits_fnv64=15790868604589912122
+round=6 elapsed_ms=0.566628 logits_fnv64=15790868604589912122
+round=7 elapsed_ms=0.449088 logits_fnv64=15790868604589912122
+cache_hits=1200 cache_misses=48 cache_resident=6144 cache_peak=6144 hint_reads=0 hint_hits=0
