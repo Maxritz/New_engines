@@ -1,0 +1,13 @@
+Test project /home/user/New_engines/build/ref
+    Start 28: moe_q8_fixture_create
+1/4 Test #28: moe_q8_fixture_create ............   Passed    0.00 sec
+    Start 29: moe_q8_fixture_reference
+2/4 Test #29: moe_q8_fixture_reference .........   Passed    0.01 sec
+    Start 30: moe_q8_split_fixture_create
+3/4 Test #30: moe_q8_split_fixture_create ......   Passed    0.00 sec
+    Start 31: moe_q8_split_fixture_reference
+4/4 Test #31: moe_q8_split_fixture_reference ...   Passed    0.01 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   0.04 sec

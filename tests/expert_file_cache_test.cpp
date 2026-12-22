@@ -7,6 +7,8 @@
 #include <random>
 #include <stdexcept>
 #include <vector>
+#include <thread>
+#include <atomic>
 using namespace engine::cpu;
 static void check(bool x){if(!x)throw std::runtime_error("expert cache check failed");}
 int main(){const char* path="expert_file_cache_test.tmp";try{
@@ -34,6 +36,35 @@ int main(){const char* path="expert_file_cache_test.tmp";try{
   check(tier.stats().resident_bytes==64 && tier.stats().evictions==a.evictions);a=tier.stats();
   check(tier.read(0,64)==std::vector<std::uint8_t>(bytes.begin(),bytes.begin()+64));check(tier.stats().hits==a.hits+1);
   check(tier.prefetch(128,64,true));check(tier.stats().evictions==a.evictions+1);}
+ // Differential oracle: a deliberately simple linear MRU model checks exact
+ // hit/miss, promotion, protected eviction and streaming behavior on overlaps.
+ {struct Entry{std::size_t off,len;bool pri;};std::vector<Entry> model;ExpertFileCache actual(path,128);ExpertCachePhase phase=ExpertCachePhase::Decode;
+  std::size_t resident=0;std::uint64_t hits=0,miss=0,phits=0,preads=0,reads=0,evictions=0;std::mt19937 r(9057);
+  for(int step=0;step<12000;++step){if(step%197==0){phase=phase==ExpertCachePhase::Decode?ExpertCachePhase::Streaming:ExpertCachePhase::Decode;actual.set_phase(phase);}
+   if(step%1301==0){model.clear();resident=0;actual.clear();}
+   const std::size_t off=(r()%16)*16,len=(r()%6+1)*16;const bool priority=(r()%4)==0,prefetch=(r()%3)==0;
+   auto it=std::find_if(model.begin(),model.end(),[&](const Entry& e){return e.off==off && e.len==len;});const bool found=it!=model.end();
+   bool predicted=true;
+   if(prefetch && (phase==ExpertCachePhase::Streaming || len>128))predicted=false;
+   else if(found){if(prefetch)++phits;else ++hits;if(phase==ExpertCachePhase::Decode){Entry e=*it;e.pri|=priority;model.erase(it);model.insert(model.begin(),e);}}
+   else {if(prefetch)++preads;else ++miss;++reads;
+     if(phase==ExpertCachePhase::Decode && len<=128){std::size_t protected_bytes=0;for(auto& e:model)if(e.pri)protected_bytes+=e.len;
+      if(!priority && protected_bytes>128-len)predicted=false;
+      else {while(resident>128-len){std::size_t victim=model.size();for(std::size_t j=model.size();j>0;--j)if(!model[j-1].pri){victim=j-1;break;}
+        if(victim==model.size())victim=model.size()-1;resident-=model[victim].len;model.erase(model.begin()+victim);++evictions;}
+       model.insert(model.begin(),Entry{off,len,priority});resident+=len;}}
+   }
+   if(prefetch)check(actual.prefetch(off,len,priority)==predicted);
+   else {auto v=actual.read(off,len,priority);check(v==std::vector<std::uint8_t>(bytes.begin()+off,bytes.begin()+off+len));}
+   const auto stats=actual.stats();check(stats.hits==hits && stats.misses==miss && stats.prefetch_hits==phits && stats.prefetch_reads==preads && stats.file_reads==reads && stats.evictions==evictions && stats.resident_bytes==resident);
+  }
+ }
+ // Shared callers contend on the synchronized cache; every demand read
+ // remains exact while hints and priority promotions run concurrently.
+ {ExpertFileCache shared(path,256);std::atomic<bool> failed{false};std::vector<std::thread> threads;
+  for(unsigned id=0;id<4;++id)threads.emplace_back([&,id]{try{std::mt19937 g(200+id);for(int j=0;j<3000;++j){auto off=std::size_t(g()%60)*16;bool priority=g()%2;if(j%3==0)shared.prefetch(off,32,priority);auto got=shared.read(off,32,priority);if(!std::equal(got.begin(),got.end(),bytes.begin()+off))failed=true;}}catch(...){failed=true;}});
+  for(auto& t:threads)t.join();check(!failed && shared.stats().resident_bytes<=256);
+ }
  ExpertFileCache zero(path,0);check(!zero.prefetch(0,1));check(zero.read(0,1)[0]==bytes[0] && zero.stats().resident_bytes==0);
  // An unexpectedly shortened file produces an error, not zero-filled data.
  {ExpertFileCache truncated(path,128);{std::ofstream f(path,std::ios::binary|std::ios::trunc);f.put('x');check(bool(f));}

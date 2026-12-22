@@ -1,0 +1,501 @@
+activation=partial-ggml-q8
+token=0 native_ms=103.931 ref_instrumented_ms=16.4573
+token=0 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=8.82339e-08
+token=0 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.32068e-07
+token=0 stage=Kcur-10 n=768 max_abs=1.90735e-06 rel_rms=1.92919e-07
+token=0 stage=Kcur-11 n=768 max_abs=2.38419e-06 rel_rms=1.817e-07
+token=0 stage=Kcur-2 n=768 max_abs=9.53674e-07 rel_rms=1.99709e-07
+token=0 stage=Kcur-3 n=768 max_abs=1.07288e-06 rel_rms=1.833e-07
+token=0 stage=Kcur-4 n=768 max_abs=9.53674e-07 rel_rms=1.94603e-07
+token=0 stage=Kcur-5 n=768 max_abs=1.43051e-06 rel_rms=1.82808e-07
+token=0 stage=Kcur-6 n=768 max_abs=1.90735e-06 rel_rms=2.04562e-07
+token=0 stage=Kcur-7 n=768 max_abs=1.07288e-06 rel_rms=1.86679e-07
+token=0 stage=Kcur-8 n=768 max_abs=1.43051e-06 rel_rms=1.97308e-07
+token=0 stage=Kcur-9 n=768 max_abs=1.66893e-06 rel_rms=1.71411e-07
+token=0 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=9.88383e-08
+token=0 stage=Qcur-1 n=768 max_abs=1.19209e-06 rel_rms=2.74908e-07
+token=0 stage=Qcur-10 n=768 max_abs=1.19209e-06 rel_rms=1.78853e-07
+token=0 stage=Qcur-11 n=768 max_abs=1.19209e-06 rel_rms=1.62584e-07
+token=0 stage=Qcur-2 n=768 max_abs=7.15256e-07 rel_rms=2.47277e-07
+token=0 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=1.95e-07
+token=0 stage=Qcur-4 n=768 max_abs=1.07288e-06 rel_rms=2.09443e-07
+token=0 stage=Qcur-5 n=768 max_abs=1.66893e-06 rel_rms=2.09464e-07
+token=0 stage=Qcur-6 n=768 max_abs=9.53674e-07 rel_rms=1.81915e-07
+token=0 stage=Qcur-7 n=768 max_abs=1.43051e-06 rel_rms=1.77905e-07
+token=0 stage=Qcur-8 n=768 max_abs=1.90735e-06 rel_rms=2.01041e-07
+token=0 stage=Qcur-9 n=768 max_abs=1.3113e-06 rel_rms=1.772e-07
+token=0 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=1.1084e-07
+token=0 stage=Vcur-1 n=768 max_abs=4.76837e-07 rel_rms=4.88641e-07
+token=0 stage=Vcur-10 n=768 max_abs=6.25849e-07 rel_rms=4.87082e-07
+token=0 stage=Vcur-11 n=768 max_abs=9.53674e-07 rel_rms=4.48009e-07
+token=0 stage=Vcur-2 n=768 max_abs=4.76837e-07 rel_rms=2.74298e-07
+token=0 stage=Vcur-3 n=768 max_abs=4.76837e-07 rel_rms=3.76031e-07
+token=0 stage=Vcur-4 n=768 max_abs=4.24683e-07 rel_rms=7.71904e-07
+token=0 stage=Vcur-5 n=768 max_abs=5.36442e-07 rel_rms=7.88107e-07
+token=0 stage=Vcur-6 n=768 max_abs=3.72529e-07 rel_rms=5.38861e-07
+token=0 stage=Vcur-7 n=768 max_abs=8.34465e-07 rel_rms=7.89873e-07
+token=0 stage=Vcur-8 n=768 max_abs=1.01328e-06 rel_rms=1.08702e-06
+token=0 stage=Vcur-9 n=768 max_abs=5.28991e-07 rel_rms=6.62498e-07
+token=0 stage=attn_norm-0 n=768 max_abs=0 rel_rms=0
+token=0 stage=attn_norm-1 n=768 max_abs=9.53674e-07 rel_rms=1.44996e-07
+token=0 stage=attn_norm-10 n=768 max_abs=1.90735e-06 rel_rms=2.24883e-07
+token=0 stage=attn_norm-11 n=768 max_abs=9.53674e-07 rel_rms=2.08251e-07
+token=0 stage=attn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=2.81161e-07
+token=0 stage=attn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=2.31143e-07
+token=0 stage=attn_norm-4 n=768 max_abs=9.53674e-07 rel_rms=2.23447e-07
+token=0 stage=attn_norm-5 n=768 max_abs=7.15256e-07 rel_rms=2.06411e-07
+token=0 stage=attn_norm-6 n=768 max_abs=1.90735e-06 rel_rms=2.03271e-07
+token=0 stage=attn_norm-7 n=768 max_abs=9.53674e-07 rel_rms=1.8095e-07
+token=0 stage=attn_norm-8 n=768 max_abs=1.90735e-06 rel_rms=2.19946e-07
+token=0 stage=attn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=2.12028e-07
+token=0 stage=attn_out-0 n=768 max_abs=2.98023e-07 rel_rms=2.81211e-07
+token=0 stage=attn_out-1 n=768 max_abs=2.68221e-07 rel_rms=2.76492e-07
+token=0 stage=attn_out-10 n=768 max_abs=2.98023e-07 rel_rms=2.91515e-07
+token=0 stage=attn_out-11 n=768 max_abs=9.53674e-07 rel_rms=2.1058e-07
+token=0 stage=attn_out-2 n=768 max_abs=8.34465e-07 rel_rms=3.45425e-07
+token=0 stage=attn_out-3 n=768 max_abs=1.78814e-07 rel_rms=3.63936e-07
+token=0 stage=attn_out-4 n=768 max_abs=1.19209e-07 rel_rms=3.13828e-07
+token=0 stage=attn_out-5 n=768 max_abs=1.2666e-07 rel_rms=2.8591e-07
+token=0 stage=attn_out-6 n=768 max_abs=1.78814e-07 rel_rms=3.00166e-07
+token=0 stage=attn_out-7 n=768 max_abs=4.76837e-07 rel_rms=3.39215e-07
+token=0 stage=attn_out-8 n=768 max_abs=2.38419e-07 rel_rms=4.50904e-07
+token=0 stage=attn_out-9 n=768 max_abs=4.76837e-07 rel_rms=2.89653e-07
+token=0 stage=ffn_inp-0 n=768 max_abs=2.98023e-07 rel_rms=2.73475e-07
+token=0 stage=ffn_inp-1 n=768 max_abs=2.38419e-07 rel_rms=1.9492e-07
+token=0 stage=ffn_inp-10 n=768 max_abs=3.05176e-05 rel_rms=2.73773e-07
+token=0 stage=ffn_inp-11 n=768 max_abs=3.05176e-05 rel_rms=2.81057e-07
+token=0 stage=ffn_inp-2 n=768 max_abs=1.90735e-06 rel_rms=3.80246e-07
+token=0 stage=ffn_inp-3 n=768 max_abs=3.05176e-05 rel_rms=2.82232e-07
+token=0 stage=ffn_inp-4 n=768 max_abs=3.05176e-05 rel_rms=2.79201e-07
+token=0 stage=ffn_inp-5 n=768 max_abs=3.05176e-05 rel_rms=2.77675e-07
+token=0 stage=ffn_inp-6 n=768 max_abs=3.05176e-05 rel_rms=2.75303e-07
+token=0 stage=ffn_inp-7 n=768 max_abs=3.05176e-05 rel_rms=2.73826e-07
+token=0 stage=ffn_inp-8 n=768 max_abs=3.05176e-05 rel_rms=2.72636e-07
+token=0 stage=ffn_inp-9 n=768 max_abs=3.05176e-05 rel_rms=2.74024e-07
+token=0 stage=ffn_moe_out-0 n=768 max_abs=7.45058e-08 rel_rms=1.35458e-07
+token=0 stage=ffn_moe_out-1 n=768 max_abs=1.90735e-06 rel_rms=4.072e-07
+token=0 stage=ffn_moe_out-10 n=768 max_abs=2.68221e-07 rel_rms=3.04056e-07
+token=0 stage=ffn_moe_out-11 n=768 max_abs=1.14441e-05 rel_rms=2.41478e-07
+token=0 stage=ffn_moe_out-2 n=768 max_abs=3.05176e-05 rel_rms=2.98044e-07
+token=0 stage=ffn_moe_out-3 n=768 max_abs=7.15256e-07 rel_rms=2.38467e-07
+token=0 stage=ffn_moe_out-4 n=768 max_abs=5.21541e-08 rel_rms=2.7516e-07
+token=0 stage=ffn_moe_out-5 n=768 max_abs=4.76837e-07 rel_rms=5.2991e-07
+token=0 stage=ffn_moe_out-6 n=768 max_abs=1.19209e-07 rel_rms=3.38186e-07
+token=0 stage=ffn_moe_out-7 n=768 max_abs=2.38419e-07 rel_rms=5.2782e-07
+token=0 stage=ffn_moe_out-8 n=768 max_abs=9.68575e-08 rel_rms=4.4344e-07
+token=0 stage=ffn_moe_out-9 n=768 max_abs=1.49012e-07 rel_rms=4.72757e-07
+token=0 stage=ffn_norm-0 n=768 max_abs=5.43892e-07 rel_rms=2.56253e-07
+token=0 stage=ffn_norm-1 n=768 max_abs=4.76837e-07 rel_rms=2.35734e-07
+token=0 stage=ffn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=2.38225e-07
+token=0 stage=ffn_norm-11 n=768 max_abs=1.90735e-06 rel_rms=1.96384e-07
+token=0 stage=ffn_norm-2 n=768 max_abs=2.86102e-06 rel_rms=3.23442e-07
+token=0 stage=ffn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=2.68975e-07
+token=0 stage=ffn_norm-4 n=768 max_abs=9.53674e-07 rel_rms=3.56466e-07
+token=0 stage=ffn_norm-5 n=768 max_abs=9.53674e-07 rel_rms=3.22042e-07
+token=0 stage=ffn_norm-6 n=768 max_abs=5.21541e-07 rel_rms=3.08902e-07
+token=0 stage=ffn_norm-7 n=768 max_abs=9.53674e-07 rel_rms=3.23362e-07
+token=0 stage=ffn_norm-8 n=768 max_abs=5.66244e-07 rel_rms=3.08622e-07
+token=0 stage=ffn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=2.6103e-07
+token=0 stage=l_out-0 n=768 max_abs=2.38419e-07 rel_rms=1.71135e-07
+token=0 stage=l_out-1 n=768 max_abs=1.90735e-06 rel_rms=3.28292e-07
+token=0 stage=l_out-10 n=768 max_abs=3.05176e-05 rel_rms=2.74619e-07
+token=0 stage=l_out-11 n=768 max_abs=2.28882e-05 rel_rms=3.14462e-07
+token=0 stage=l_out-2 n=768 max_abs=3.05176e-05 rel_rms=2.8276e-07
+token=0 stage=l_out-3 n=768 max_abs=3.05176e-05 rel_rms=2.80102e-07
+token=0 stage=l_out-4 n=768 max_abs=3.05176e-05 rel_rms=2.79009e-07
+token=0 stage=l_out-5 n=768 max_abs=3.05176e-05 rel_rms=2.76869e-07
+token=0 stage=l_out-6 n=768 max_abs=3.05176e-05 rel_rms=2.75373e-07
+token=0 stage=l_out-7 n=768 max_abs=3.05176e-05 rel_rms=2.73905e-07
+token=0 stage=l_out-8 n=768 max_abs=3.05176e-05 rel_rms=2.73095e-07
+token=0 stage=l_out-9 n=768 max_abs=3.05176e-05 rel_rms=2.73851e-07
+token=0 stage=result_norm n=768 max_abs=2.14577e-06 rel_rms=2.75357e-07
+token=0 stage=result_output n=4096 max_abs=1.90735e-06 rel_rms=9.90412e-08
+token=0 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=0 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=5.96046e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=2.98023e-07
+token=0 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.19209e-06 k_replay_input_effect=8.34465e-07 v_replay_input_effect=4.76837e-07
+token=0 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=3.57628e-07
+token=0 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=0 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=5.96046e-07 k_replay_input_effect=4.76837e-07 v_replay_input_effect=2.98023e-07
+token=0 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.19209e-06 v_replay_input_effect=2.38419e-07
+token=0 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=4.76837e-07 v_replay_input_effect=4.76837e-07
+token=0 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.90735e-06 k_replay_input_effect=9.53674e-07 v_replay_input_effect=7.15256e-07
+token=0 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=1.19209e-07
+token=0 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.19209e-06 k_replay_input_effect=1.19209e-06 v_replay_input_effect=1.78814e-07
+token=0 threshold_layer=11 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=2.38419e-07
+token=0 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=0 logits_max_abs=1.90735e-06 logits_rel_rms=9.90412e-08 native_argmax=262 ref_argmax=262
+token=1 native_ms=102.283 ref_instrumented_ms=17.4514
+token=1 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.35403e-07
+token=1 stage=Kcur-1 n=768 max_abs=1.19209e-06 rel_rms=1.99766e-07
+token=1 stage=Kcur-10 n=768 max_abs=3.09944e-06 rel_rms=2.89492e-07
+token=1 stage=Kcur-11 n=768 max_abs=0.0260348 rel_rms=0.00500276
+token=1 stage=Kcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.07324e-07
+token=1 stage=Kcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.65839e-07
+token=1 stage=Kcur-4 n=768 max_abs=2.86102e-06 rel_rms=2.61184e-07
+token=1 stage=Kcur-5 n=768 max_abs=2.86102e-06 rel_rms=2.36318e-07
+token=1 stage=Kcur-6 n=768 max_abs=3.8147e-06 rel_rms=2.60113e-07
+token=1 stage=Kcur-7 n=768 max_abs=1.90735e-06 rel_rms=2.51088e-07
+token=1 stage=Kcur-8 n=768 max_abs=2.38419e-06 rel_rms=2.34711e-07
+token=1 stage=Kcur-9 n=768 max_abs=2.14577e-06 rel_rms=2.36602e-07
+token=1 stage=Qcur-0 n=768 max_abs=3.57628e-07 rel_rms=1.22173e-07
+token=1 stage=Qcur-1 n=768 max_abs=7.15256e-07 rel_rms=1.72382e-07
+token=1 stage=Qcur-10 n=768 max_abs=1.66893e-06 rel_rms=2.83601e-07
+token=1 stage=Qcur-11 n=768 max_abs=0.030668 rel_rms=0.00581811
+token=1 stage=Qcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.33107e-07
+token=1 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.45575e-07
+token=1 stage=Qcur-4 n=768 max_abs=1.90735e-06 rel_rms=2.61321e-07
+token=1 stage=Qcur-5 n=768 max_abs=1.43051e-06 rel_rms=2.46134e-07
+token=1 stage=Qcur-6 n=768 max_abs=2.86102e-06 rel_rms=2.7823e-07
+token=1 stage=Qcur-7 n=768 max_abs=1.90735e-06 rel_rms=2.74914e-07
+token=1 stage=Qcur-8 n=768 max_abs=1.90735e-06 rel_rms=2.94869e-07
+token=1 stage=Qcur-9 n=768 max_abs=1.54972e-06 rel_rms=2.83048e-07
+token=1 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=2.02558e-07
+token=1 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=3.336e-07
+token=1 stage=Vcur-10 n=768 max_abs=6.85453e-07 rel_rms=4.11029e-07
+token=1 stage=Vcur-11 n=768 max_abs=0.0354406 rel_rms=0.0149911
+token=1 stage=Vcur-2 n=768 max_abs=3.57628e-07 rel_rms=3.97618e-07
+token=1 stage=Vcur-3 n=768 max_abs=2.68221e-07 rel_rms=2.68438e-07
+token=1 stage=Vcur-4 n=768 max_abs=5.96046e-07 rel_rms=6.2665e-07
+token=1 stage=Vcur-5 n=768 max_abs=6.55651e-07 rel_rms=6.8665e-07
+token=1 stage=Vcur-6 n=768 max_abs=3.91155e-07 rel_rms=3.82029e-07
+token=1 stage=Vcur-7 n=768 max_abs=1.19209e-06 rel_rms=1.17506e-06
+token=1 stage=Vcur-8 n=768 max_abs=1.43051e-06 rel_rms=1.39996e-06
+token=1 stage=Vcur-9 n=768 max_abs=6.10948e-07 rel_rms=5.85692e-07
+token=1 stage=attn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=8.76476e-08
+token=1 stage=attn_norm-1 n=768 max_abs=4.76837e-07 rel_rms=1.48293e-07
+token=1 stage=attn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=1.84292e-07
+token=1 stage=attn_norm-11 n=768 max_abs=0.00592738 rel_rms=0.00115804
+token=1 stage=attn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=2.66702e-07
+token=1 stage=attn_norm-3 n=768 max_abs=1.90735e-06 rel_rms=2.8934e-07
+token=1 stage=attn_norm-4 n=768 max_abs=2.86102e-06 rel_rms=2.95208e-07
+token=1 stage=attn_norm-5 n=768 max_abs=1.90735e-06 rel_rms=2.4667e-07
+token=1 stage=attn_norm-6 n=768 max_abs=8.49366e-07 rel_rms=2.26777e-07
+token=1 stage=attn_norm-7 n=768 max_abs=1.43051e-06 rel_rms=1.64739e-07
+token=1 stage=attn_norm-8 n=768 max_abs=1.90735e-06 rel_rms=1.84383e-07
+token=1 stage=attn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=1.80996e-07
+token=1 stage=attn_out-0 n=768 max_abs=1.19209e-07 rel_rms=2.4116e-07
+token=1 stage=attn_out-1 n=768 max_abs=3.57628e-07 rel_rms=3.54401e-07
+token=1 stage=attn_out-10 n=768 max_abs=0.000472113 rel_rms=0.000658643
+token=1 stage=attn_out-11 n=768 max_abs=0.032402 rel_rms=0.00823424
+token=1 stage=attn_out-2 n=768 max_abs=2.38419e-07 rel_rms=2.91162e-07
+token=1 stage=attn_out-3 n=768 max_abs=2.38419e-07 rel_rms=4.70144e-07
+token=1 stage=attn_out-4 n=768 max_abs=2.38419e-07 rel_rms=5.72694e-07
+token=1 stage=attn_out-5 n=768 max_abs=2.38419e-07 rel_rms=3.30861e-07
+token=1 stage=attn_out-6 n=768 max_abs=1.19209e-07 rel_rms=2.86688e-07
+token=1 stage=attn_out-7 n=768 max_abs=1.78814e-07 rel_rms=3.46371e-07
+token=1 stage=attn_out-8 n=768 max_abs=3.57628e-07 rel_rms=6.78932e-07
+token=1 stage=attn_out-9 n=768 max_abs=2.38419e-07 rel_rms=2.2609e-07
+token=1 stage=ffn_inp-0 n=768 max_abs=1.19209e-07 rel_rms=2.08241e-07
+token=1 stage=ffn_inp-1 n=768 max_abs=4.76837e-07 rel_rms=3.22161e-07
+token=1 stage=ffn_inp-10 n=768 max_abs=0.000472128 rel_rms=4.53097e-05
+token=1 stage=ffn_inp-11 n=768 max_abs=0.045372 rel_rms=0.0041368
+token=1 stage=ffn_inp-2 n=768 max_abs=2.86102e-06 rel_rms=5.17399e-07
+token=1 stage=ffn_inp-3 n=768 max_abs=4.76837e-06 rel_rms=3.82685e-07
+token=1 stage=ffn_inp-4 n=768 max_abs=2.86102e-06 rel_rms=2.51443e-07
+token=1 stage=ffn_inp-5 n=768 max_abs=2.86102e-06 rel_rms=2.45288e-07
+token=1 stage=ffn_inp-6 n=768 max_abs=8.9407e-07 rel_rms=2.13104e-07
+token=1 stage=ffn_inp-7 n=768 max_abs=7.62939e-06 rel_rms=2.30252e-07
+token=1 stage=ffn_inp-8 n=768 max_abs=7.62939e-06 rel_rms=2.04874e-07
+token=1 stage=ffn_inp-9 n=768 max_abs=7.62939e-06 rel_rms=2.04549e-07
+token=1 stage=ffn_moe_out-0 n=768 max_abs=4.47035e-08 rel_rms=1.29836e-07
+token=1 stage=ffn_moe_out-1 n=768 max_abs=2.38419e-06 rel_rms=4.07839e-07
+token=1 stage=ffn_moe_out-10 n=768 max_abs=0.0142012 rel_rms=0.00717794
+token=1 stage=ffn_moe_out-11 n=768 max_abs=0.0566112 rel_rms=0.011728
+token=1 stage=ffn_moe_out-2 n=768 max_abs=7.15256e-07 rel_rms=1.63776e-07
+token=1 stage=ffn_moe_out-3 n=768 max_abs=1.43051e-06 rel_rms=4.22402e-07
+token=1 stage=ffn_moe_out-4 n=768 max_abs=4.76837e-07 rel_rms=3.20871e-07
+token=1 stage=ffn_moe_out-5 n=768 max_abs=1.43051e-06 rel_rms=4.89359e-07
+token=1 stage=ffn_moe_out-6 n=768 max_abs=7.62939e-06 rel_rms=3.0758e-07
+token=1 stage=ffn_moe_out-7 n=768 max_abs=1.90735e-06 rel_rms=3.55199e-07
+token=1 stage=ffn_moe_out-8 n=768 max_abs=2.45869e-07 rel_rms=6.21644e-07
+token=1 stage=ffn_moe_out-9 n=768 max_abs=2.68221e-07 rel_rms=2.88419e-07
+token=1 stage=ffn_norm-0 n=768 max_abs=2.84985e-07 rel_rms=1.86154e-07
+token=1 stage=ffn_norm-1 n=768 max_abs=4.76837e-07 rel_rms=3.00467e-07
+token=1 stage=ffn_norm-10 n=768 max_abs=0.000180945 rel_rms=8.29794e-05
+token=1 stage=ffn_norm-11 n=768 max_abs=0.0173692 rel_rms=0.00586675
+token=1 stage=ffn_norm-2 n=768 max_abs=8.34465e-07 rel_rms=4.12006e-07
+token=1 stage=ffn_norm-3 n=768 max_abs=7.15256e-07 rel_rms=3.47505e-07
+token=1 stage=ffn_norm-4 n=768 max_abs=6.85453e-07 rel_rms=3.54359e-07
+token=1 stage=ffn_norm-5 n=768 max_abs=9.53674e-07 rel_rms=3.69882e-07
+token=1 stage=ffn_norm-6 n=768 max_abs=7.7486e-07 rel_rms=3.63123e-07
+token=1 stage=ffn_norm-7 n=768 max_abs=5.06639e-07 rel_rms=2.73999e-07
+token=1 stage=ffn_norm-8 n=768 max_abs=1.43051e-06 rel_rms=3.24475e-07
+token=1 stage=ffn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=2.87245e-07
+token=1 stage=l_out-0 n=768 max_abs=1.19209e-07 rel_rms=1.516e-07
+token=1 stage=l_out-1 n=768 max_abs=2.86102e-06 rel_rms=4.1447e-07
+token=1 stage=l_out-10 n=768 max_abs=0.0141833 rel_rms=0.0010559
+token=1 stage=l_out-11 n=768 max_abs=0.0617986 rel_rms=0.0263627
+token=1 stage=l_out-2 n=768 max_abs=3.8147e-06 rel_rms=3.30805e-07
+token=1 stage=l_out-3 n=768 max_abs=2.86102e-06 rel_rms=2.57895e-07
+token=1 stage=l_out-4 n=768 max_abs=2.86102e-06 rel_rms=2.33464e-07
+token=1 stage=l_out-5 n=768 max_abs=9.53674e-07 rel_rms=2.12505e-07
+token=1 stage=l_out-6 n=768 max_abs=7.62939e-06 rel_rms=2.31487e-07
+token=1 stage=l_out-7 n=768 max_abs=7.62939e-06 rel_rms=2.11259e-07
+token=1 stage=l_out-8 n=768 max_abs=7.62939e-06 rel_rms=2.06483e-07
+token=1 stage=l_out-9 n=768 max_abs=1.14441e-05 rel_rms=2.48313e-07
+token=1 stage=result_norm n=768 max_abs=0.209149 rel_rms=0.0283993
+token=1 stage=result_output n=4096 max_abs=0.296113 rel_rms=0.0132928
+token=1 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=5.96046e-07 k_replay_input_effect=3.57628e-07 v_replay_input_effect=2.98023e-08
+token=1 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=2.68221e-07
+token=1 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.66893e-06 v_replay_input_effect=4.47035e-07
+token=1 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=2.08616e-07
+token=1 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.90735e-06 k_replay_input_effect=2.38419e-06 v_replay_input_effect=5.96046e-07
+token=1 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.90735e-06 v_replay_input_effect=4.76837e-07
+token=1 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=1 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.07288e-06 k_replay_input_effect=1.19209e-06 v_replay_input_effect=7.15256e-07
+token=1 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=7.15256e-07
+token=1 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=1.78814e-07
+token=1 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=8.34465e-07 k_replay_input_effect=1.90735e-06 v_replay_input_effect=3.57628e-07
+token=1 threshold_layer=11 changed_codes=14 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0310521 k_replay_input_effect=0.0260358 v_replay_input_effect=0.0354404
+token=1 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=1 logits_max_abs=0.296113 logits_rel_rms=0.0132928 native_argmax=265 ref_argmax=265
+token=2 native_ms=101.802 ref_instrumented_ms=18.0527
+token=2 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.44481e-07
+token=2 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.64297e-07
+token=2 stage=Kcur-10 n=768 max_abs=2.86102e-06 rel_rms=2.74358e-07
+token=2 stage=Kcur-11 n=768 max_abs=2.86102e-06 rel_rms=3.32703e-07
+token=2 stage=Kcur-2 n=768 max_abs=1.90735e-06 rel_rms=2.19657e-07
+token=2 stage=Kcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.53482e-07
+token=2 stage=Kcur-4 n=768 max_abs=4.76837e-06 rel_rms=2.51787e-07
+token=2 stage=Kcur-5 n=768 max_abs=2.86102e-06 rel_rms=2.01288e-07
+token=2 stage=Kcur-6 n=768 max_abs=1.90735e-06 rel_rms=2.48091e-07
+token=2 stage=Kcur-7 n=768 max_abs=2.86102e-06 rel_rms=2.7683e-07
+token=2 stage=Kcur-8 n=768 max_abs=2.86102e-06 rel_rms=2.69845e-07
+token=2 stage=Kcur-9 n=768 max_abs=2.38419e-06 rel_rms=2.35821e-07
+token=2 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.4014e-07
+token=2 stage=Qcur-1 n=768 max_abs=1.43051e-06 rel_rms=2.44724e-07
+token=2 stage=Qcur-10 n=768 max_abs=1.90735e-06 rel_rms=2.98686e-07
+token=2 stage=Qcur-11 n=768 max_abs=3.33786e-06 rel_rms=3.56828e-07
+token=2 stage=Qcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.28974e-07
+token=2 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.91768e-07
+token=2 stage=Qcur-4 n=768 max_abs=1.90735e-06 rel_rms=2.66052e-07
+token=2 stage=Qcur-5 n=768 max_abs=1.43051e-06 rel_rms=2.30507e-07
+token=2 stage=Qcur-6 n=768 max_abs=2.86102e-06 rel_rms=3.00295e-07
+token=2 stage=Qcur-7 n=768 max_abs=1.54972e-06 rel_rms=2.86499e-07
+token=2 stage=Qcur-8 n=768 max_abs=1.78814e-06 rel_rms=3.2838e-07
+token=2 stage=Qcur-9 n=768 max_abs=1.66893e-06 rel_rms=2.96e-07
+token=2 stage=Vcur-0 n=768 max_abs=5.96046e-08 rel_rms=2.11029e-07
+token=2 stage=Vcur-1 n=768 max_abs=2.98023e-07 rel_rms=3.81313e-07
+token=2 stage=Vcur-10 n=768 max_abs=5.66244e-07 rel_rms=3.78256e-07
+token=2 stage=Vcur-11 n=768 max_abs=7.15256e-07 rel_rms=2.77082e-07
+token=2 stage=Vcur-2 n=768 max_abs=2.98023e-07 rel_rms=3.82461e-07
+token=2 stage=Vcur-3 n=768 max_abs=4.76837e-07 rel_rms=3.93716e-07
+token=2 stage=Vcur-4 n=768 max_abs=5.96046e-07 rel_rms=5.92724e-07
+token=2 stage=Vcur-5 n=768 max_abs=8.34465e-07 rel_rms=6.20459e-07
+token=2 stage=Vcur-6 n=768 max_abs=3.8743e-07 rel_rms=3.44545e-07
+token=2 stage=Vcur-7 n=768 max_abs=1.19209e-06 rel_rms=1.19372e-06
+token=2 stage=Vcur-8 n=768 max_abs=1.66893e-06 rel_rms=1.36731e-06
+token=2 stage=Vcur-9 n=768 max_abs=6.25849e-07 rel_rms=5.45602e-07
+token=2 stage=attn_norm-0 n=768 max_abs=1.19209e-07 rel_rms=7.52541e-08
+token=2 stage=attn_norm-1 n=768 max_abs=9.53674e-07 rel_rms=1.97327e-07
+token=2 stage=attn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=1.88778e-07
+token=2 stage=attn_norm-11 n=768 max_abs=1.90735e-06 rel_rms=2.29054e-07
+token=2 stage=attn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=2.61719e-07
+token=2 stage=attn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=3.23423e-07
+token=2 stage=attn_norm-4 n=768 max_abs=1.19209e-06 rel_rms=3.22887e-07
+token=2 stage=attn_norm-5 n=768 max_abs=1.19209e-06 rel_rms=3.01807e-07
+token=2 stage=attn_norm-6 n=768 max_abs=1.05798e-06 rel_rms=2.66304e-07
+token=2 stage=attn_norm-7 n=768 max_abs=5.36442e-07 rel_rms=1.62805e-07
+token=2 stage=attn_norm-8 n=768 max_abs=1.90735e-06 rel_rms=1.86415e-07
+token=2 stage=attn_norm-9 n=768 max_abs=1.90735e-06 rel_rms=2.06524e-07
+token=2 stage=attn_out-0 n=768 max_abs=5.96046e-08 rel_rms=1.97819e-07
+token=2 stage=attn_out-1 n=768 max_abs=2.38419e-07 rel_rms=3.21059e-07
+token=2 stage=attn_out-10 n=768 max_abs=2.68221e-07 rel_rms=3.4634e-07
+token=2 stage=attn_out-11 n=768 max_abs=0.0219154 rel_rms=0.00681106
+token=2 stage=attn_out-2 n=768 max_abs=4.76837e-07 rel_rms=3.03635e-07
+token=2 stage=attn_out-3 n=768 max_abs=7.15256e-07 rel_rms=6.53919e-07
+token=2 stage=attn_out-4 n=768 max_abs=1.78814e-07 rel_rms=4.13521e-07
+token=2 stage=attn_out-5 n=768 max_abs=1.78814e-07 rel_rms=3.21309e-07
+token=2 stage=attn_out-6 n=768 max_abs=1.78814e-07 rel_rms=3.81921e-07
+token=2 stage=attn_out-7 n=768 max_abs=1.78814e-07 rel_rms=4.05525e-07
+token=2 stage=attn_out-8 n=768 max_abs=2.38419e-07 rel_rms=5.94128e-07
+token=2 stage=attn_out-9 n=768 max_abs=2.38419e-07 rel_rms=2.45175e-07
+token=2 stage=ffn_inp-0 n=768 max_abs=5.96046e-08 rel_rms=1.68576e-07
+token=2 stage=ffn_inp-1 n=768 max_abs=2.38419e-07 rel_rms=2.99695e-07
+token=2 stage=ffn_inp-10 n=768 max_abs=3.8147e-06 rel_rms=1.93613e-07
+token=2 stage=ffn_inp-11 n=768 max_abs=0.0219154 rel_rms=0.00331012
+token=2 stage=ffn_inp-2 n=768 max_abs=3.33786e-06 rel_rms=5.90098e-07
+token=2 stage=ffn_inp-3 n=768 max_abs=3.33786e-06 rel_rms=4.29964e-07
+token=2 stage=ffn_inp-4 n=768 max_abs=9.53674e-07 rel_rms=2.9621e-07
+token=2 stage=ffn_inp-5 n=768 max_abs=9.53674e-07 rel_rms=2.83305e-07
+token=2 stage=ffn_inp-6 n=768 max_abs=9.53674e-07 rel_rms=2.54505e-07
+token=2 stage=ffn_inp-7 n=768 max_abs=7.62939e-06 rel_rms=2.23087e-07
+token=2 stage=ffn_inp-8 n=768 max_abs=3.8147e-06 rel_rms=1.8239e-07
+token=2 stage=ffn_inp-9 n=768 max_abs=3.8147e-06 rel_rms=1.81667e-07
+token=2 stage=ffn_moe_out-0 n=768 max_abs=5.21541e-08 rel_rms=1.66868e-07
+token=2 stage=ffn_moe_out-1 n=768 max_abs=3.8147e-06 rel_rms=4.70812e-07
+token=2 stage=ffn_moe_out-10 n=768 max_abs=4.76837e-07 rel_rms=3.20188e-07
+token=2 stage=ffn_moe_out-11 n=768 max_abs=0.0749063 rel_rms=0.0110541
+token=2 stage=ffn_moe_out-2 n=768 max_abs=9.53674e-07 rel_rms=2.24504e-07
+token=2 stage=ffn_moe_out-3 n=768 max_abs=1.19209e-06 rel_rms=4.29709e-07
+token=2 stage=ffn_moe_out-4 n=768 max_abs=1.43051e-06 rel_rms=5.11132e-07
+token=2 stage=ffn_moe_out-5 n=768 max_abs=4.76837e-07 rel_rms=3.70803e-07
+token=2 stage=ffn_moe_out-6 n=768 max_abs=5.72205e-06 rel_rms=2.73024e-07
+token=2 stage=ffn_moe_out-7 n=768 max_abs=1.90735e-06 rel_rms=3.56487e-07
+token=2 stage=ffn_moe_out-8 n=768 max_abs=1.78814e-07 rel_rms=4.93375e-07
+token=2 stage=ffn_moe_out-9 n=768 max_abs=2.38419e-07 rel_rms=1.97281e-07
+token=2 stage=ffn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=1.86879e-07
+token=2 stage=ffn_norm-1 n=768 max_abs=5.96046e-07 rel_rms=2.88045e-07
+token=2 stage=ffn_norm-10 n=768 max_abs=7.15256e-07 rel_rms=3.13467e-07
+token=2 stage=ffn_norm-11 n=768 max_abs=0.0117593 rel_rms=0.00489043
+token=2 stage=ffn_norm-2 n=768 max_abs=7.15256e-07 rel_rms=4.55553e-07
+token=2 stage=ffn_norm-3 n=768 max_abs=7.7486e-07 rel_rms=4.33818e-07
+token=2 stage=ffn_norm-4 n=768 max_abs=9.53674e-07 rel_rms=4.28225e-07
+token=2 stage=ffn_norm-5 n=768 max_abs=9.53674e-07 rel_rms=4.29419e-07
+token=2 stage=ffn_norm-6 n=768 max_abs=7.70204e-07 rel_rms=3.92004e-07
+token=2 stage=ffn_norm-7 n=768 max_abs=9.53674e-07 rel_rms=2.95473e-07
+token=2 stage=ffn_norm-8 n=768 max_abs=4.76837e-07 rel_rms=3.12041e-07
+token=2 stage=ffn_norm-9 n=768 max_abs=7.15256e-07 rel_rms=2.99239e-07
+token=2 stage=l_out-0 n=768 max_abs=5.96046e-08 rel_rms=1.83208e-07
+token=2 stage=l_out-1 n=768 max_abs=3.8147e-06 rel_rms=4.61923e-07
+token=2 stage=l_out-10 n=768 max_abs=3.8147e-06 rel_rms=2.1173e-07
+token=2 stage=l_out-11 n=768 max_abs=0.0801077 rel_rms=0.0180603
+token=2 stage=l_out-2 n=768 max_abs=2.86102e-06 rel_rms=3.67733e-07
+token=2 stage=l_out-3 n=768 max_abs=1.90735e-06 rel_rms=3.08871e-07
+token=2 stage=l_out-4 n=768 max_abs=9.53674e-07 rel_rms=2.72775e-07
+token=2 stage=l_out-5 n=768 max_abs=9.83477e-07 rel_rms=2.48895e-07
+token=2 stage=l_out-6 n=768 max_abs=7.62939e-06 rel_rms=2.23401e-07
+token=2 stage=l_out-7 n=768 max_abs=3.8147e-06 rel_rms=1.78762e-07
+token=2 stage=l_out-8 n=768 max_abs=3.8147e-06 rel_rms=1.82972e-07
+token=2 stage=l_out-9 n=768 max_abs=3.8147e-06 rel_rms=1.89729e-07
+token=2 stage=result_norm n=768 max_abs=0.183156 rel_rms=0.0204014
+token=2 stage=result_output n=4096 max_abs=0.203306 rel_rms=0.00913474
+token=2 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=4.76837e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=1.19209e-07
+token=2 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=3.57628e-07
+token=2 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=7.15256e-07 k_replay_input_effect=1.43051e-06 v_replay_input_effect=3.8743e-07
+token=2 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.90735e-06 k_replay_input_effect=1.43051e-06 v_replay_input_effect=4.17233e-07
+token=2 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.43051e-06 v_replay_input_effect=8.34465e-07
+token=2 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=5.96046e-07
+token=2 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=1.78814e-07
+token=2 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=2 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.66893e-06 k_replay_input_effect=1.43051e-06 v_replay_input_effect=1.66893e-06
+token=2 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.19209e-06 k_replay_input_effect=9.53674e-07 v_replay_input_effect=1.78814e-07
+token=2 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=2 threshold_layer=11 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=1.90735e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=4.76837e-07
+token=2 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=2 logits_max_abs=0.203306 logits_rel_rms=0.00913474 native_argmax=4036 ref_argmax=4036
+token=3 native_ms=102.05 ref_instrumented_ms=16.3717
+token=3 stage=Kcur-0 n=768 max_abs=9.53674e-07 rel_rms=1.87938e-07
+token=3 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.44075e-07
+token=3 stage=Kcur-10 n=768 max_abs=5.72205e-06 rel_rms=3.75659e-07
+token=3 stage=Kcur-11 n=768 max_abs=2.38419e-06 rel_rms=3.20184e-07
+token=3 stage=Kcur-2 n=768 max_abs=1.90735e-06 rel_rms=2.17683e-07
+token=3 stage=Kcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.27935e-07
+token=3 stage=Kcur-4 n=768 max_abs=2.86102e-06 rel_rms=2.37134e-07
+token=3 stage=Kcur-5 n=768 max_abs=2.38419e-06 rel_rms=1.96635e-07
+token=3 stage=Kcur-6 n=768 max_abs=3.33786e-06 rel_rms=2.49052e-07
+token=3 stage=Kcur-7 n=768 max_abs=1.90735e-06 rel_rms=2.76591e-07
+token=3 stage=Kcur-8 n=768 max_abs=1.90735e-06 rel_rms=2.35862e-07
+token=3 stage=Kcur-9 n=768 max_abs=1.90735e-06 rel_rms=2.46577e-07
+token=3 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.75925e-07
+token=3 stage=Qcur-1 n=768 max_abs=8.34465e-07 rel_rms=1.98089e-07
+token=3 stage=Qcur-10 n=768 max_abs=2.86102e-06 rel_rms=4.03847e-07
+token=3 stage=Qcur-11 n=768 max_abs=4.29153e-06 rel_rms=3.70546e-07
+token=3 stage=Qcur-2 n=768 max_abs=8.34465e-07 rel_rms=2.30868e-07
+token=3 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.42135e-07
+token=3 stage=Qcur-4 n=768 max_abs=1.90735e-06 rel_rms=2.67782e-07
+token=3 stage=Qcur-5 n=768 max_abs=1.43051e-06 rel_rms=2.27524e-07
+token=3 stage=Qcur-6 n=768 max_abs=1.43051e-06 rel_rms=2.77404e-07
+token=3 stage=Qcur-7 n=768 max_abs=1.90735e-06 rel_rms=2.59898e-07
+token=3 stage=Qcur-8 n=768 max_abs=1.43051e-06 rel_rms=3.06561e-07
+token=3 stage=Qcur-9 n=768 max_abs=1.66893e-06 rel_rms=3.06679e-07
+token=3 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=2.36836e-07
+token=3 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=4.01191e-07
+token=3 stage=Vcur-10 n=768 max_abs=5.36442e-07 rel_rms=4.31182e-07
+token=3 stage=Vcur-11 n=768 max_abs=9.53674e-07 rel_rms=2.91055e-07
+token=3 stage=Vcur-2 n=768 max_abs=3.27826e-07 rel_rms=4.12153e-07
+token=3 stage=Vcur-3 n=768 max_abs=2.98023e-07 rel_rms=2.24001e-07
+token=3 stage=Vcur-4 n=768 max_abs=4.76837e-07 rel_rms=5.69758e-07
+token=3 stage=Vcur-5 n=768 max_abs=5.96046e-07 rel_rms=5.56558e-07
+token=3 stage=Vcur-6 n=768 max_abs=4.17233e-07 rel_rms=3.46663e-07
+token=3 stage=Vcur-7 n=768 max_abs=9.53674e-07 rel_rms=1.0561e-06
+token=3 stage=Vcur-8 n=768 max_abs=1.43051e-06 rel_rms=1.25868e-06
+token=3 stage=Vcur-9 n=768 max_abs=5.66244e-07 rel_rms=5.2486e-07
+token=3 stage=attn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=9.03637e-08
+token=3 stage=attn_norm-1 n=768 max_abs=1.43051e-06 rel_rms=2.28339e-07
+token=3 stage=attn_norm-10 n=768 max_abs=3.8147e-06 rel_rms=2.17528e-07
+token=3 stage=attn_norm-11 n=768 max_abs=1.90735e-06 rel_rms=2.16826e-07
+token=3 stage=attn_norm-2 n=768 max_abs=3.57628e-07 rel_rms=1.95339e-07
+token=3 stage=attn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=2.52939e-07
+token=3 stage=attn_norm-4 n=768 max_abs=9.53674e-07 rel_rms=2.61713e-07
+token=3 stage=attn_norm-5 n=768 max_abs=7.82311e-07 rel_rms=2.5088e-07
+token=3 stage=attn_norm-6 n=768 max_abs=9.23872e-07 rel_rms=2.25243e-07
+token=3 stage=attn_norm-7 n=768 max_abs=9.53674e-07 rel_rms=1.61554e-07
+token=3 stage=attn_norm-8 n=768 max_abs=5.96046e-07 rel_rms=1.60812e-07
+token=3 stage=attn_norm-9 n=768 max_abs=1.90735e-06 rel_rms=1.80237e-07
+token=3 stage=attn_out-0 n=768 max_abs=8.9407e-08 rel_rms=2.12733e-07
+token=3 stage=attn_out-1 n=768 max_abs=8.34465e-07 rel_rms=3.82516e-07
+token=3 stage=attn_out-10 n=768 max_abs=9.53674e-07 rel_rms=3.45218e-07
+token=3 stage=attn_out-11 n=768 max_abs=0.0137299 rel_rms=0.00604951
+token=3 stage=attn_out-2 n=768 max_abs=9.53674e-07 rel_rms=2.98573e-07
+token=3 stage=attn_out-3 n=768 max_abs=2.23517e-07 rel_rms=4.58249e-07
+token=3 stage=attn_out-4 n=768 max_abs=1.78814e-07 rel_rms=3.4638e-07
+token=3 stage=attn_out-5 n=768 max_abs=1.49012e-07 rel_rms=3.4303e-07
+token=3 stage=attn_out-6 n=768 max_abs=2.38419e-07 rel_rms=3.27657e-07
+token=3 stage=attn_out-7 n=768 max_abs=1.86265e-07 rel_rms=3.68906e-07
+token=3 stage=attn_out-8 n=768 max_abs=3.57628e-07 rel_rms=5.77498e-07
+token=3 stage=attn_out-9 n=768 max_abs=2.38419e-07 rel_rms=2.60845e-07
+token=3 stage=ffn_inp-0 n=768 max_abs=8.9407e-08 rel_rms=1.83811e-07
+token=3 stage=ffn_inp-1 n=768 max_abs=5.96046e-07 rel_rms=3.21382e-07
+token=3 stage=ffn_inp-10 n=768 max_abs=3.8147e-06 rel_rms=1.66894e-07
+token=3 stage=ffn_inp-11 n=768 max_abs=0.0137298 rel_rms=0.00302143
+token=3 stage=ffn_inp-2 n=768 max_abs=9.53674e-07 rel_rms=3.53793e-07
+token=3 stage=ffn_inp-3 n=768 max_abs=9.53674e-07 rel_rms=2.92599e-07
+token=3 stage=ffn_inp-4 n=768 max_abs=5.21541e-07 rel_rms=2.43548e-07
+token=3 stage=ffn_inp-5 n=768 max_abs=7.15256e-07 rel_rms=2.41837e-07
+token=3 stage=ffn_inp-6 n=768 max_abs=9.53674e-07 rel_rms=2.2335e-07
+token=3 stage=ffn_inp-7 n=768 max_abs=7.62939e-06 rel_rms=1.92361e-07
+token=3 stage=ffn_inp-8 n=768 max_abs=3.8147e-06 rel_rms=1.52331e-07
+token=3 stage=ffn_inp-9 n=768 max_abs=3.8147e-06 rel_rms=1.543e-07
+token=3 stage=ffn_moe_out-0 n=768 max_abs=1.19209e-07 rel_rms=2.07413e-07
+token=3 stage=ffn_moe_out-1 n=768 max_abs=2.86102e-06 rel_rms=3.3624e-07
+token=3 stage=ffn_moe_out-10 n=768 max_abs=2.68221e-07 rel_rms=2.36772e-07
+token=3 stage=ffn_moe_out-11 n=768 max_abs=0.0998039 rel_rms=0.0110059
+token=3 stage=ffn_moe_out-2 n=768 max_abs=4.76837e-07 rel_rms=2.0468e-07
+token=3 stage=ffn_moe_out-3 n=768 max_abs=1.78814e-07 rel_rms=2.01272e-07
+token=3 stage=ffn_moe_out-4 n=768 max_abs=1.86265e-07 rel_rms=3.37763e-07
+token=3 stage=ffn_moe_out-5 n=768 max_abs=4.76837e-07 rel_rms=3.52656e-07
+token=3 stage=ffn_moe_out-6 n=768 max_abs=3.8147e-06 rel_rms=1.94534e-07
+token=3 stage=ffn_moe_out-7 n=768 max_abs=2.86102e-06 rel_rms=3.77399e-07
+token=3 stage=ffn_moe_out-8 n=768 max_abs=2.38419e-07 rel_rms=5.71974e-07
+token=3 stage=ffn_moe_out-9 n=768 max_abs=4.76837e-07 rel_rms=2.30769e-07
+token=3 stage=ffn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=1.80663e-07
+token=3 stage=ffn_norm-1 n=768 max_abs=3.57628e-07 rel_rms=2.83731e-07
+token=3 stage=ffn_norm-10 n=768 max_abs=8.34465e-07 rel_rms=3.00327e-07
+token=3 stage=ffn_norm-11 n=768 max_abs=0.0104922 rel_rms=0.00452968
+token=3 stage=ffn_norm-2 n=768 max_abs=7.15256e-07 rel_rms=3.19503e-07
+token=3 stage=ffn_norm-3 n=768 max_abs=5.96046e-07 rel_rms=3.52648e-07
+token=3 stage=ffn_norm-4 n=768 max_abs=8.04663e-07 rel_rms=3.56428e-07
+token=3 stage=ffn_norm-5 n=768 max_abs=8.12113e-07 rel_rms=3.63121e-07
+token=3 stage=ffn_norm-6 n=768 max_abs=8.04663e-07 rel_rms=3.32805e-07
+token=3 stage=ffn_norm-7 n=768 max_abs=7.15256e-07 rel_rms=3.10413e-07
+token=3 stage=ffn_norm-8 n=768 max_abs=6.55651e-07 rel_rms=2.92473e-07
+token=3 stage=ffn_norm-9 n=768 max_abs=7.15256e-07 rel_rms=2.82916e-07
+token=3 stage=l_out-0 n=768 max_abs=2.38419e-07 rel_rms=2.26087e-07
+token=3 stage=l_out-1 n=768 max_abs=1.90735e-06 rel_rms=2.7947e-07
+token=3 stage=l_out-10 n=768 max_abs=3.8147e-06 rel_rms=1.93225e-07
+token=3 stage=l_out-11 n=768 max_abs=0.0972099 rel_rms=0.0122804
+token=3 stage=l_out-2 n=768 max_abs=9.53674e-07 rel_rms=2.5019e-07
+token=3 stage=l_out-3 n=768 max_abs=4.76837e-07 rel_rms=2.3601e-07
+token=3 stage=l_out-4 n=768 max_abs=5.88596e-07 rel_rms=2.25655e-07
+token=3 stage=l_out-5 n=768 max_abs=9.53674e-07 rel_rms=2.15449e-07
+token=3 stage=l_out-6 n=768 max_abs=7.62939e-06 rel_rms=1.93046e-07
+token=3 stage=l_out-7 n=768 max_abs=3.8147e-06 rel_rms=1.46915e-07
+token=3 stage=l_out-8 n=768 max_abs=3.8147e-06 rel_rms=1.56409e-07
+token=3 stage=l_out-9 n=768 max_abs=3.8147e-06 rel_rms=1.60928e-07
+token=3 stage=result_norm n=768 max_abs=0.122604 rel_rms=0.0145151
+token=3 stage=result_output n=4096 max_abs=0.165638 rel_rms=0.0084907
+token=3 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=5.96046e-07 v_replay_input_effect=2.38419e-07
+token=3 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.07288e-06 v_replay_input_effect=4.76837e-07
+token=3 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=3.57628e-07
+token=3 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=1.78814e-07
+token=3 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.90735e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=5.96046e-07
+token=3 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.43051e-06 v_replay_input_effect=7.15256e-07
+token=3 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=1.19209e-07
+token=3 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.66893e-06 v_replay_input_effect=9.53674e-07
+token=3 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=3 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.66893e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=2.98023e-07
+token=3 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=3.33786e-06 k_replay_input_effect=4.76837e-06 v_replay_input_effect=4.76837e-07
+token=3 threshold_layer=11 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.90735e-06 k_replay_input_effect=1.43051e-06 v_replay_input_effect=7.15256e-07
+token=3 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=3 logits_max_abs=0.165638 logits_rel_rms=0.0084907 native_argmax=4036 ref_argmax=4036

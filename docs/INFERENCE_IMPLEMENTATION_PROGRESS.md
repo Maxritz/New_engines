@@ -89,3 +89,21 @@ single-thread tokens), so this remains opt-in. See
 `docs/SHERLOCK_RUN94_ROUTED_Q8.md` for boundaries and evidence. Split-hidden
 packed execution, improved performance, later-token parity and the wider CPU
 checklist are still open.
+
+### Run 96: exact split reduction and focused verification
+Run 95 exposed real-file Q8 split mismatch relative to unsplit Q8 despite bitwise-compatible-looking slices. Run 96 reconstructs a bounded 64-row full-width down tile from top/bottom slices and packs the full intermediate once before the Q8 dot. Bottom tile bytes are not admitted to the cache; gate/up slices remain split for I/O. The synthetic split fixture, Release and scalar/ASan/UBSan checks passed. Real Tiny-MoE same-model split and unsplit Q8 outputs now agree exactly for all four tokens. Route IDs are now reported from the two-expert path in descending-weight order (the general top-k convention), eliminating a false positive route-order mismatch; all four tokens show set_mismatches=0 and order_mismatches=0. Token-0 reference error is 1.90735e-6; tokens 1–3 remain 0.296113/0.203306/0.165638 (token 3 improved from 0.396603 on the fresh reference build), and argmaxes match all four tokens; route weights are unchanged. The Q8 split path is ~5.0 s in a single-thread 4-token benchmark and remains slower than split FP32 (~0.37–0.41 s); no performance speedup or generic parity is claimed. Evidence: `docs/SHERLOCK_RUN96_SPLIT_Q8_REDUCTION.md` and `docs/evidence/run96/`.
+
+### Run 95: split Q8 experts and bounded cache indexing
+Block-aligned split experts now execute opt-in Q8 gate/up and Q8 down slices
+in both two-expert and general top-k Llama graph paths. The exact-byte file
+cache now uses indexed lookups and separate priority MRU queues with the same
+logical budget and eviction policy; metadata remains outside the budget. The
+synthetic split fixture passed strict independent comparison. Real Tiny-MoE
+first-token split error against pinned llama.cpp was 2.86102e-6, but later
+tokens still diverge; split/unsplit logits also diverge after token zero.
+A narrow A/B/B/A indexed-cache benchmark improved substantially, while Q8
+split remained slower than split FP32 on that workload. Release 26/26, scalar
+and ASan/UBSan 3/3 each, reference fixture 4/4 passed. Run 96 found and fixed
+the split/unsplit reduction-order mismatch; split/unsplit logits are exact after
+the fix, but reference later-token divergence remains. Details, limitations,
+and raw data: `docs/SHERLOCK_RUN95_SPLIT_Q8_CACHE.md`.

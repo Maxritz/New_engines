@@ -6,6 +6,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace engine::cpu {
 // A synchronous CPU-side file-range cache; it does not manage
@@ -30,7 +31,8 @@ public:
     // ordinary insert never evicts a priority entry. LRU applies within each.
     // Reads exactly the requested bytes, including on a prediction miss.
     // Zero-sized ranges are valid and do not affect cache statistics.
-    std::vector<std::uint8_t> read(std::uint64_t offset, std::size_t size, bool priority=false);
+    std::vector<std::uint8_t> read(std::uint64_t offset, std::size_t size, bool priority=false, bool admit=true);
+    // With admit=false, existing entries still hit but misses are not retained.
     // Synchronous hint. Returns false without reading in Streaming phase or if
     // the range cannot fit or protected entries prevent insertion. It never
     // changes which expert a caller requests.
@@ -45,7 +47,19 @@ private:
     std::size_t budget_;
     ExpertCachePhase phase_=ExpertCachePhase::Decode;
     ExpertFileCacheStats stats_;
-    std::list<Entry> entries_; // MRU first
+    // Two independent MRU lists preserve the original eviction policy: the
+    // oldest ordinary entry is evicted before any protected entry.
+    using Entries=std::list<Entry>;
+    struct Key { std::uint64_t offset; std::size_t size;
+        bool operator==(const Key& o) const noexcept {return offset==o.offset && size==o.size;} };
+    struct KeyHash { std::size_t operator()(const Key& k) const noexcept {
+        auto a=std::hash<std::uint64_t>{}(k.offset),b=std::hash<std::size_t>{}(k.size);
+        return a^(b+std::size_t(0x9e3779b9)+(a<<6)+(a>>2));} };
+    struct Location { bool priority; Entries::iterator node; };
+    Entries ordinary_,protected_; // MRU first within each class
+    std::unordered_map<Key,Location,KeyHash> index_;
+    std::size_t protected_bytes_=0;
+    void touch(Location& location,bool priority);
     void validate(std::uint64_t offset,std::size_t size) const;
     std::vector<std::uint8_t> read_file(std::uint64_t offset,std::size_t size);
     bool insert(std::uint64_t offset,std::vector<std::uint8_t> data,bool priority);

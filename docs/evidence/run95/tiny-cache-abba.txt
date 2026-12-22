@@ -1,0 +1,16 @@
+cache=old
+mode=split-q8 round=0 ms=23780.8 checksum=-88.4245
+mode=split-q8 round=1 ms=27006.2 checksum=-88.4245
+mode=split-q8 round=2 ms=29271.8 checksum=-88.4245
+cache=new
+mode=split-q8 round=0 ms=458.518 checksum=-88.4245
+mode=split-q8 round=1 ms=523.58 checksum=-88.4245
+mode=split-q8 round=2 ms=452.976 checksum=-88.4245
+cache=new
+mode=split-q8 round=0 ms=548.321 checksum=-88.4245
+mode=split-q8 round=1 ms=473.018 checksum=-88.4245
+mode=split-q8 round=2 ms=500.397 checksum=-88.4245
+cache=old
+mode=split-q8 round=0 ms=25079.7 checksum=-88.4245
+mode=split-q8 round=1 ms=27684.2 checksum=-88.4245
+mode=split-q8 round=2 ms=29233.3 checksum=-88.4245
