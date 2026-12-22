@@ -741,6 +741,16 @@ int main(int argc,char** argv) {
         // Tiny synthetic two-expert fixture: batch/decode equivalence, reset,
         // observer exceptions and top-k fixtures and explicit rejection of invalid counts.
         make_model(path,8,true);continuous_test(path);route_observer_test(path,2,2);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,2,2);engine::cpu::LlamaModel mm(path,8,1024*1024);
+        { // The two-expert single-token parallel path must match serial routing,
+          // logits and KV state, including resets and mixed prefill/decode.
+          engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);
+          serial.set_threads(1);parallel.set_threads(2);
+          for(int round=0;round<3;++round){serial.reset();parallel.reset();
+            if(round==1)check(serial.prefill({1,2})==parallel.prefill({1,2}));
+            for(int t=0;t<5;++t)check(serial.decode((t+round)%8)==parallel.decode((t+round)%8));
+            std::vector<float> ak,av,bk,bv;serial.copy_kv_cache(0,ak,av);parallel.copy_kv_cache(0,bk,bv);check(ak==bk && av==bv);
+          }
+        }
         auto mb=mm.prefill({1,2,3});std::vector<float> mk,mv;mm.copy_kv_cache(0,mk,mv);
         mm.reset();(void)mm.decode(1);(void)mm.decode(2);auto ms=mm.decode(3);
         for(std::size_t i=0;i<mb.size();++i)check(std::abs(mb[i]-ms[i])<1e-6f);

@@ -126,6 +126,21 @@ int main() {
         float v=9;if(fast(p,xx.data(),&v,nr,255)||v!=9||fast(p,xx.data(),&v,std::numeric_limits<std::size_t>::max(),512))return 1;
         if(!fast(nullptr,nullptr,&v,1,0)||v!=0)return 1;
     }
+    // Exercise F16C dispatch with signed zero, subnormal and normal Q6_K
+    // scales (including an intentionally unaligned weight address).
+    for(std::uint16_t h : {std::uint16_t(0),std::uint16_t(0x8000),std::uint16_t(1),
+                           std::uint16_t(0x83ff),std::uint16_t(0x0400),std::uint16_t(0xbc00)}) {
+        std::vector<std::uint8_t> weights(211,0);auto* p=weights.data()+1;
+        for(std::size_t j=0;j<208;++j)p[j]=std::uint8_t((j*71+11)&255);
+        p[208]=std::uint8_t(h);p[209]=std::uint8_t(h>>8);
+        std::vector<float> input(256);for(std::size_t j=0;j<input.size();++j)input[j]=float(int(j%17)-8)/9.f;
+        float ref=0,got=0;
+        if(!engine::cpu::gemv_q6_k_scalar(p,input.data(),&ref,1,256)||
+           !engine::cpu::gemv_q6_k(p,input.data(),&got,1,256)||
+           std::abs(ref-got)>0.0001f+0.0001f*std::abs(ref)) {
+            std::cerr<<"Q6_K scale conversion mismatch h="<<h<<" ref="<<ref<<" got="<<got<<"\n";return 1;
+        }
+    }
     for(bool affine : {false,true}) for(std::size_t nr : {std::size_t(1),std::size_t(7)})
       for(std::size_t nc : {std::size_t(32),std::size_t(96),std::size_t(288),std::size_t(1024)}) {
         const std::size_t stride=affine?24:22;

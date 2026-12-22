@@ -1,0 +1,2 @@
+31c3315f84224b61e3a949b82cea86795359a32adeafe9ffe6eb9796993cd13a  google_drive/Bitnet-SmolLM-135M.Q8_0.gguf
+31c3315f84224b61e3a949b82cea86795359a32adeafe9ffe6eb9796993cd13a  google_drive/Bitnet-SmolLM-135M.Q8_0.gguf

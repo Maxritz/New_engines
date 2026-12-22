@@ -369,3 +369,7 @@ weight-byte and shape validation. A mutex serializes preparation; weak entries
 retain no packed payload after the last user releases it. Original weights are
 still stored per model instance. See [RUN-038](docs/SHERLOCK_RUN38_CACHE_MICROBATCH.md)
 for costs, tests and limitations.
+
+### Optional llama.cpp compatibility backend
+
+An explicit external backend can run supported GGUF architectures outside the native engine. See [Run 88](docs/SHERLOCK_RUN88_COMPAT_BACKEND.md) for build instructions, validated models, API limits and numerical/performance caveats. This does not add native architecture or GPU FlashAttention support.

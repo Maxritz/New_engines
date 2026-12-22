@@ -1,0 +1,144 @@
+llama_model_loader: loaded meta data with 41 key-value pairs and 50 tensors from google_drive/Bitnet-SmolLM-135M.Q8_0.gguf (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = llama
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                               general.name str              = SmolLM 135M Instruct
+llama_model_loader: - kv   3:                       general.organization str              = HuggingFaceTB
+llama_model_loader: - kv   4:                           general.finetune str              = 135m-Instruct
+llama_model_loader: - kv   5:                           general.basename str              = SmolLM
+llama_model_loader: - kv   6:                         general.size_label str              = 66M
+llama_model_loader: - kv   7:                            general.license str              = apache-2.0
+llama_model_loader: - kv   8:                          general.languages arr[str,1]       = ["en"]
+llama_model_loader: - kv   9:                           general.datasets arr[str,1]       = ["abideen/Cosmopedia-100k-pretrain"]
+llama_model_loader: - kv  10:                          llama.block_count u32              = 6
+llama_model_loader: - kv  11:                       llama.context_length u32              = 768
+llama_model_loader: - kv  12:                     llama.embedding_length u32              = 768
+llama_model_loader: - kv  13:                  llama.feed_forward_length u32              = 1024
+llama_model_loader: - kv  14:                 llama.attention.head_count u32              = 6
+llama_model_loader: - kv  15:              llama.attention.head_count_kv u32              = 6
+llama_model_loader: - kv  16:                       llama.rope.freq_base f32              = 10000.000000
+llama_model_loader: - kv  17:     llama.attention.layer_norm_rms_epsilon f32              = 0.000010
+llama_model_loader: - kv  18:                          general.file_type u32              = 7
+llama_model_loader: - kv  19:                           llama.vocab_size u32              = 49152
+llama_model_loader: - kv  20:                 llama.rope.dimension_count u32              = 128
+llama_model_loader: - kv  21:            tokenizer.ggml.add_space_prefix bool             = false
+llama_model_loader: - kv  22:               tokenizer.ggml.add_bos_token bool             = false
+llama_model_loader: - kv  23:                       tokenizer.ggml.model str              = gpt2
+llama_model_loader: - kv  24:                         tokenizer.ggml.pre str              = smollm
+llama_model_loader: - kv  25:                      tokenizer.ggml.tokens arr[str,49152]   = ["<|endoftext|>", "<|im_start|>", "<|...
+llama_model_loader: - kv  26:                  tokenizer.ggml.token_type arr[i32,49152]   = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, ...
+llama_model_loader: - kv  27:                      tokenizer.ggml.merges arr[str,48900]   = ["Ġ t", "Ġ a", "i n", "h e", "Ġ Ġ...
+llama_model_loader: - kv  28:                tokenizer.ggml.bos_token_id u32              = 1
+llama_model_loader: - kv  29:                tokenizer.ggml.eos_token_id u32              = 2
+llama_model_loader: - kv  30:            tokenizer.ggml.unknown_token_id u32              = 0
+llama_model_loader: - kv  31:            tokenizer.ggml.padding_token_id u32              = 2
+llama_model_loader: - kv  32:                    tokenizer.chat_template str              = {% for message in messages %}{{'<|im_...
+llama_model_loader: - kv  33:               general.quantization_version u32              = 2
+llama_model_loader: - kv  34:                                general.url str              = https://huggingface.co/mradermacher/B...
+llama_model_loader: - kv  35:              mradermacher.quantize_version str              = 2
+llama_model_loader: - kv  36:                  mradermacher.quantized_by str              = mradermacher
+llama_model_loader: - kv  37:                  mradermacher.quantized_at str              = 2024-08-20T13:10:56+02:00
+llama_model_loader: - kv  38:                  mradermacher.quantized_on str              = db2
+llama_model_loader: - kv  39:                         general.source.url str              = https://huggingface.co/ighoshsubho/Bi...
+llama_model_loader: - kv  40:                  mradermacher.convert_type str              = hf
+llama_model_loader: - type  f32:    7 tensors
+llama_model_loader: - type q8_0:   43 tensors
+print_info: file format = GGUF V3 (latest)
+print_info: file type   = Q8_0
+print_info: file size   = 66.96 MiB (8.50 BPW)
+init_tokenizer: initializing tokenizer for type 2
+load: 0 unused tokens
+load: control token:     16 '<empty_output>' is not marked as EOG
+load: control token:     15 '<jupyter_script>' is not marked as EOG
+load: control token:     14 '<jupyter_output>' is not marked as EOG
+load: control token:     13 '<jupyter_code>' is not marked as EOG
+load: control token:     12 '<jupyter_text>' is not marked as EOG
+load: control token:     11 '<jupyter_start>' is not marked as EOG
+load: control token:     10 '<issue_closed>' is not marked as EOG
+load: control token:      9 '<issue_comment>' is not marked as EOG
+load: control token:      8 '<issue_start>' is not marked as EOG
+load: control token:      7 '<gh_stars>' is not marked as EOG
+load: control token:      6 '<filename>' is not marked as EOG
+load: control token:      5 '<file_sep>' is not marked as EOG
+load: control token:      3 '<repo_name>' is not marked as EOG
+load: control token:      1 '<|im_start|>' is not marked as EOG
+load: printing all EOG tokens:
+load:   - 0 ('<|endoftext|>')
+load:   - 2 ('<|im_end|>')
+load:   - 4 ('<reponame>')
+load: special tokens cache size = 17
+load: token to piece cache size = 0.3170 MB
+print_info: arch                  = llama
+print_info: vocab_only            = 0
+print_info: no_alloc              = 0
+print_info: n_ctx_train           = 768
+print_info: n_embd_inp            = 768
+print_info: n_embd                = 768
+print_info: n_embd_out            = 768
+print_info: n_layer               = 6
+print_info: n_layer_all           = 6
+print_info: n_head                = 6
+print_info: n_head_kv             = 6
+print_info: n_rot                 = 128
+print_info: n_swa                 = 0
+print_info: is_swa_any            = 0
+print_info: non_causal_type       = 0
+print_info: n_embd_head_k         = 128
+print_info: n_embd_head_v         = 128
+print_info: n_gqa                 = 1
+print_info: n_embd_k_gqa          = 768
+print_info: n_embd_v_gqa          = 768
+print_info: f_norm_eps            = 0.0e+00
+print_info: f_norm_rms_eps        = 1.0e-05
+print_info: f_clamp_kqv           = 0.0e+00
+print_info: f_max_alibi_bias      = 0.0e+00
+print_info: f_logit_scale         = 0.0e+00
+print_info: f_attn_scale          = 0.0e+00
+print_info: f_attn_value_scale    = 0.0000
+print_info: n_ff                  = 1024
+print_info: n_expert              = 0
+print_info: n_expert_used         = 0
+print_info: n_expert_groups       = 0
+print_info: n_group_used          = 0
+print_info: causal attn           = 1
+print_info: pooling type          = -1
+print_info: rope type             = 0
+print_info: rope scaling          = linear
+print_info: freq_base_train       = 10000.0
+print_info: freq_scale_train      = 1
+print_info: n_ctx_orig_yarn       = 768
+print_info: rope_yarn_log_mul     = 0.0000
+print_info: rope_finetuned        = unknown
+print_info: model type            = ?B
+print_info: model params          = 66.07 M
+print_info: general.name          = SmolLM 135M Instruct
+print_info: vocab type            = BPE
+print_info: n_vocab               = 49152
+print_info: n_merges              = 48900
+print_info: BOS token             = 1 '<|im_start|>'
+print_info: EOS token             = 2 '<|im_end|>'
+print_info: EOT token             = 2 '<|im_end|>'
+print_info: UNK token             = 0 '<|endoftext|>'
+print_info: PAD token             = 2 '<|im_end|>'
+print_info: LF token              = 198 'Ċ'
+print_info: FIM REP token         = 4 '<reponame>'
+print_info: EOG token             = 0 '<|endoftext|>'
+print_info: EOG token             = 2 '<|im_end|>'
+print_info: EOG token             = 4 '<reponame>'
+print_info: max token length      = 162
+load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+load_tensors: layer   0 assigned to device CPU, is_swa = 0
+load_tensors: layer   1 assigned to device CPU, is_swa = 0
+load_tensors: layer   2 assigned to device CPU, is_swa = 0
+load_tensors: layer   3 assigned to device CPU, is_swa = 0
+load_tensors: layer   4 assigned to device CPU, is_swa = 0
+load_tensors: layer   5 assigned to device CPU, is_swa = 0
+load_tensors: layer   6 assigned to device CPU, is_swa = 0
+create_tensor: loading tensor token_embd.weight
+create_tensor: loading tensor output_norm.weight
+create_tensor: loading tensor output.weight
+create_tensor: loading tensor token_embd.weight
+create_tensor: loading tensor blk.0.attn_norm.weight
+llama_model_load: error loading model: check_tensor_dims: tensor 'blk.0.attn_norm.weight' not found
+llama_model_load_from_file_impl: failed to load model
+llama.cpp could not load model

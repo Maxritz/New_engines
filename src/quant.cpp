@@ -315,7 +315,7 @@ float sum8(__m256 value) {
     alignas(32) float lanes[8]; _mm256_store_ps(lanes,value);
     float sum=0; for(float v:lanes) sum+=v; return sum;
 }
-// Runtime-dispatched F16C conversion for an experimental GEMM8 path.
+// F16C conversion is used only in runtime-dispatched F16C kernels.
 __attribute__((target("avx2,fma,f16c"),always_inline))
 static inline float fp16_to_fp32_f16c(const std::uint8_t* p) {
     std::uint16_t h; std::memcpy(&h,p,sizeof(h)); return _cvtsh_ss(h);
@@ -404,6 +404,44 @@ bool gemv_k_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,s
                 if constexpr(type==13){const auto* sc=p+4;const int sca=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
                     const int mn=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
                     scale0=scale1=d*sca;offset=fp16_to_fp32(p+2)*mn;
+                    auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+48+(g/2)*32));
+                    if(g%2)lo=_mm256_srli_epi16(lo,4);
+                    lo=_mm256_and_si256(lo,mask15);
+                    auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+16));
+                    const auto selected=_mm256_and_si256(hi,_mm256_set1_epi8(static_cast<char>(1u<<g)));
+                    q=_mm256_or_si256(lo,_mm256_andnot_si256(_mm256_cmpeq_epi8(selected,zero),_mm256_set1_epi8(16)));
+                }else{const auto half=g/4,part=g%4;auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+half*64+(part%2)*32));
+                    if(part>=2)lo=_mm256_srli_epi16(lo,4);
+                    lo=_mm256_and_si256(lo,mask15);
+                    auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+128+half*32));
+                    hi=_mm256_and_si256(_mm256_srlv_epi32(hi,_mm256_set1_epi32(2*part)),mask3);
+                    q=_mm256_sub_epi8(_mm256_or_si256(lo,_mm256_slli_epi16(hi,4)),_mm256_set1_epi8(32));
+                    const auto* scales=p+192+half*8+part*2;const int s0=scales[0]<128?scales[0]:int(scales[0])-256;const int s1=scales[1]<128?scales[1]:int(scales[1])-256;
+                    scale0=d*s0;scale1=d*s1;
+                }
+                const auto low=_mm256_castsi256_si128(q),high=_mm256_extracti128_si256(q,1);const auto* v=x+b*256+g*32;
+                for(int k=0;k<4;++k){auto lane=k<2?low:high;if(k%2)lane=_mm_srli_si128(lane,8);
+                    const auto ints=type==13?_mm256_cvtepu8_epi32(lane):_mm256_cvtepi8_epi32(lane);
+                    auto w=_mm256_mul_ps(_mm256_cvtepi32_ps(ints),_mm256_set1_ps(k<2?scale0:scale1));
+                    if constexpr(type==13)w=_mm256_sub_ps(w,_mm256_set1_ps(offset));
+                    sum[k]=_mm256_fmadd_ps(w,_mm256_loadu_ps(v+8*k),sum[k]);}
+            }
+        }y[r]=sum8(_mm256_add_ps(_mm256_add_ps(sum[0],sum[1]),_mm256_add_ps(sum[2],sum[3])));
+    }return true;
+}
+template<int type>
+__attribute__((target("avx2,fma,f16c")))
+bool gemv_k_avx_f16c(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=type==13?176:210;
+    if(cols%256 || (cols/256 && rows>std::numeric_limits<std::size_t>::max()/(cols/256)) || rows*(cols/256)>std::numeric_limits<std::size_t>::max()/bytes)return false;
+    const auto mask15=_mm256_set1_epi8(15),mask3=_mm256_set1_epi8(3),zero=_mm256_setzero_si256();
+    for(std::size_t r=0;r<rows;++r){__m256 sum[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<cols/256;++b){const auto* p=a+(r*(cols/256)+b)*bytes;
+            const float d=fp16_to_fp32_f16c(p+(type==13?0:208));
+            for(std::size_t g=0;g<8;++g){__m256i q;float scale0,scale1,offset=0;
+                if constexpr(type==13){const auto* sc=p+4;const int sca=g<4?sc[g]&63:(sc[g+4]&15)|((sc[g-4]>>6)<<4);
+                    const int mn=g<4?sc[g+4]&63:(sc[g+4]>>4)|((sc[g]>>6)<<4);
+                    scale0=scale1=d*sca;offset=fp16_to_fp32_f16c(p+2)*mn;
                     auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+48+(g/2)*32));
                     if(g%2)lo=_mm256_srli_epi16(lo,4);
                     lo=_mm256_and_si256(lo,mask15);
@@ -1203,7 +1241,9 @@ bool gemv_q5_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 }
 bool gemv_q6_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){
 #ifdef ENGINE_QUANT_X86
-    static const bool avx=has_avx2_fma();if(avx)return gemv_k_avx<14>(a,x,y,rows,cols);
+    static const bool avx=has_avx2_fma();
+    if(avx && cpu_features().f16c)return gemv_k_avx_f16c<14>(a,x,y,rows,cols);
+    if(avx)return gemv_k_avx<14>(a,x,y,rows,cols);
 #endif
     return gemv_q6_k_scalar(a,x,y,rows,cols);
 }

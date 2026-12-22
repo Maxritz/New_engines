@@ -459,6 +459,24 @@ struct LlamaModel::Impl {
             std::vector<std::size_t> routes(n*2);for(std::size_t t=0;t<n;++t){routes[2*t]=0;routes[2*t+1]=1;}
             route_observer(route_observer_user,layer,routes.data(),n,2);
         }
+        // For single-token decoding with two resident experts, parallelize the
+        // independent expert projections rather than executing them serially.
+        // Keep the same per-expert kernels and final accumulation order.
+        if(n==1 && pool && pool->size()==2 && !expert_cache && !expert_split_hidden) {
+            std::vector<float> gates(2*hidden),ups(2*hidden),results(2*width);
+            pool->run(2,[&](std::size_t begin,std::size_t end){
+                for(std::size_t e=begin;e<end;++e){
+                    float* g=gates.data()+e*hidden;float* u=ups.data()+e*hidden;
+                    l.gate.multiply_batch_rows(input,g,1,e*hidden,hidden);
+                    l.up.multiply_batch_rows(input,u,1,e*hidden,hidden);
+                    silu_multiply(g,u,g,hidden);
+                    l.down.multiply_batch_rows(g,results.data()+e*width,1,e*width,width);
+                }
+            });
+            for(std::size_t i=0;i<width;++i)
+                output[i]=weights[0]*results[i]+weights[1]*results[width+i];
+            return;
+        }
         // Both experts are selected for every token, so each expert can reuse
         // the existing multi-token GEMM without padding or approximating routes.
         for(std::size_t e=0;e<2;++e) {

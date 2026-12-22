@@ -48,7 +48,7 @@ int main() {
         // including KV/query tile boundaries, nonzero prefix and extreme scores.
         for(std::size_t n:{std::size_t(1),std::size_t(3),std::size_t(4),std::size_t(5),std::size_t(31),std::size_t(32),std::size_t(33),std::size_t(67)})
           for(std::size_t prefix:{std::size_t(0),std::size_t(3),std::size_t(31),std::size_t(40)})
-          for(std::size_t dim:{std::size_t(2),std::size_t(7),std::size_t(48)}) {
+          for(std::size_t dim:{std::size_t(2),std::size_t(7),std::size_t(15),std::size_t(16),std::size_t(17),std::size_t(48),std::size_t(65),std::size_t(128)}) {
             const auto qs=dim+3,ks=dim+5,len=prefix+n; std::vector<float> query(n*qs),key(len*ks),val(len*ks),got(n*qs,-999),ref(dim);
             std::vector<double> scratch(4*(dim+2)+32),reference_scratch(len+dim);
             for(std::size_t t=0;t<n;++t)for(std::size_t d=0;d<dim;++d) query[t*qs+d]=float(int((t*13+d*7)%37)-18)*((prefix==40)?20.f:0.1f);

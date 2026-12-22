@@ -1,0 +1,1 @@
+positions=16 values=65536 max_abs=0.746307135 relative_rms=0.0280566563 argmax_mismatches=1
