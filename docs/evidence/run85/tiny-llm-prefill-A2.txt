@@ -1,0 +1,10 @@
+threads=2 context=256 weight_limit_mib=512 reference_context=256 reference_batch=256 reference_ubatch=256 model_train_context=1024 KV=f32 reference_flash=disabled integer_q5_attention=0 integer_iq4_qkv=0 q4k_cache=0 integer_iq4_ffn=0 integer_head=0 head_four=0 packed_head=0 decode_ffn_parallel=0 fused_qkv=0 ggml_q8=0 q8_activations=0 fused_ffn=0 prefill_attention=strided prefix=128 decode=32 rounds=8 warmup=2 checksum=-209.186
+engine=new phase=prefill tokens=128 median_ms=5.8762 tok_s=21782.8 samples_ms=6.10468,5.57639,5.75954,5.61604,5.99286,6.17247,5.63016,6.16892,
+engine=llama.cpp phase=prefill tokens=128 median_ms=1.8056 tok_s=70890.7 samples_ms=1.83272,1.5022,1.99405,1.77848,2.14934,1.7637,2.11387,1.65809,
+paired phase=prefill_engine_minus_llama n=8 baseline_ms=1.8056 candidate_ms=5.8762 median_candidate_minus_baseline_ms=3.95885 paired_mad_ms=0.253242 iid_bootstrap95_ms=3.76548,4.40878 baseline_first_median_ms=4.24148 candidate_first_median_ms=3.8045 order_balanced_delta_ms=4.02299 candidate_faster=0/8 differences_ms=4.27197,4.07418,3.76548,3.83756,3.84352,4.40878,3.51629,4.51083,
+engine=new phase=decode tokens=32 median_ms=23.343 tok_s=1370.86 samples_ms=22.4507,22.561,23.4617,21.8868,25.1791,24.7099,23.2243,23.8845,
+engine=llama.cpp phase=decode tokens=32 median_ms=12.4719 tok_s=2565.76 samples_ms=11.9151,12.3935,12.233,12.013,12.6147,12.5503,13.1089,12.8759,
+paired phase=decode_engine_minus_llama n=8 baseline_ms=12.4719 candidate_ms=23.343 median_candidate_minus_baseline_ms=10.7721 paired_mad_ms=0.630689 iid_bootstrap95_ms=10.1153,11.7865 baseline_first_median_ms=10.588 candidate_first_median_ms=10.8821 order_balanced_delta_ms=10.7351 candidate_faster=0/8 differences_ms=10.5356,10.1675,11.2287,9.87378,12.5645,12.1596,10.1153,11.0086,
+engine=new phase=decode_per_token count=256 median_ms=0.730254 p95_ms=0.856864
+engine=llama.cpp phase=decode_per_token count=256 median_ms=0.381979 p95_ms=0.4467
+correctness=observational forced_positions=33 logits=1056000 max_abs=0.435257 rms=0.0731388 relative_rms=0.0117057 argmax_mismatches=1

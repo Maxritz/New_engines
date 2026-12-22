@@ -146,7 +146,9 @@ public:
     MoeScratchStats moe_scratch_stats() const;
     void set_threads(std::size_t threads);
     std::size_t threads() const;
-    // Opt-in eight-token tiled gate/up scheduling and SiLU during prefill.
+    // Explicitly enable/disable tiled gate/up scheduling and SiLU during prefill.
+    // By default it is selected automatically for dense Llama FP32 activations, >=16
+    // prefill tokens and exactly two threads; calling this overrides the default.
     void set_fused_ffn(bool enabled);
     // Experimental two-thread scheduling for exactly eight prefill tokens.
     void set_short_prefill_parallel(bool enabled);

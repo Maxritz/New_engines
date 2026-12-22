@@ -1,0 +1,15 @@
+Test project /home/user/New_engines/build/run85-scalar
+    Start 12: llama_model_test
+1/5 Test #12: llama_model_test .................   Passed    5.89 sec
+    Start 19: gguf_test
+2/5 Test #19: gguf_test ........................   Passed    0.01 sec
+    Start 23: scalar_model_reference_gate
+3/5 Test #23: scalar_model_reference_gate ......   Passed   13.51 sec
+    Start 24: scalar_workload_f32_gate
+4/5 Test #24: scalar_workload_f32_gate .........   Passed   18.29 sec
+    Start 25: auto_prefill_model_gate
+5/5 Test #25: auto_prefill_model_gate ..........   Passed    5.21 sec
+
+100% tests passed out of 5
+
+Total Test time (real) =  42.92 sec

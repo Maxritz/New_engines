@@ -1,0 +1,4 @@
+batch=1 ticks=32 threads=2 context=256 activation=FP32 kv=FP32 generic_gemv=avx2-fma q5_gemm4_dispatch=avx2-fma-f16c avx2=1 fma=1 f16c=1
+tensor=blk.0.ffn_gate.weight type=IQ4_NL
+tensor=blk.0.ffn_up.weight type=IQ4_NL
+median_ms=80.3562 checksum=-593.297 samples_ms=78.8593,87.5918,86.6527,73.76,74.0521,81.8836,80.3562,

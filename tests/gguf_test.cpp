@@ -26,6 +26,12 @@ static Bytes arrays() {
     str(b,"small"); put(b,6,4); put(b,0x358637bd,4); // 1e-6
     return b;
 }
+static Bytes varied_strings() {
+    Bytes b{'G','G','U','F'};put(b,3,4);put(b,0,8);put(b,2,8);
+    str(b,"tokens");put(b,9,4);put(b,8,4);put(b,5,8);
+    for(std::size_t n:{0u,1u,256u,257u,8192u})str(b,std::string(n,'x'));
+    str(b,"following");put(b,4,4);put(b,0x12345678,4);return b;
+}
 static Bytes scalar_types() {
     Bytes b{'G','G','U','F'};put(b,3,4);put(b,0,8);put(b,8,8);
     str(b,"u8");put(b,0,4);put(b,255,1);
@@ -60,6 +66,19 @@ int main() {
         if (!limited) throw std::runtime_error("tensor read limit ignored");
         bool missing = false; try { (void)engine::gguf::read_tensor(path, "missing", 16); } catch (const std::exception&) { missing = true; }
         if (!missing) throw std::runtime_error("missing tensor accepted");
+        { // One validated session supports repeated reads and recovers after errors.
+            auto multi=two_tensors(64);write(path,multi);engine::gguf::TensorFile source(path);
+            if(source.model().tensors.size()!=2)throw std::runtime_error("tensor session metadata mismatch");
+            auto first=source.read("a",64),second=source.read("b",64);
+            if(first.bytes.size()!=64 || second.bytes.size()!=64 || first.descriptor.name!="a" || second.descriptor.name!="b")throw std::runtime_error("tensor session read mismatch");
+            bool rejected=false;try{source.read("a",63);}catch(const std::exception&){rejected=true;}if(!rejected)throw std::runtime_error("session ignored limit");
+            rejected=false;try{source.read("missing",64);}catch(const std::exception&){rejected=true;}if(!rejected)throw std::runtime_error("session accepted missing tensor");
+            if(source.read("a",64).bytes!=first.bytes)throw std::runtime_error("session failed after rejected read");
+            multi.resize(multi.size()-1);write(path,multi);rejected=false;try{source.read("a",64);}catch(const std::exception&){rejected=true;}if(!rejected)throw std::runtime_error("session accepted changed file size");
+        }
+        { // Unknown tensor extent must fail before any reads are exposed.
+            write(path,two_tensors(128,999,16));bool rejected=false;try{engine::gguf::TensorFile source(path);}catch(const std::exception&){rejected=true;}if(!rejected)throw std::runtime_error("session accepted unknown extent");
+        }
         auto bad = b; bad[0] = 'X'; if (!fails(path, bad)) throw std::runtime_error("bad magic accepted");
         bad = b; bad[4] = 1; if (!fails(path, bad)) throw std::runtime_error("bad version accepted");
         bad = b; bad.resize(30); if (!fails(path, bad)) throw std::runtime_error("truncated metadata accepted");
@@ -87,6 +106,10 @@ int main() {
         if (!reject) throw std::runtime_error("array type ignored");
         reject=false; try { (void)engine::gguf::read_float_array(path,"scores",1); } catch (const std::exception&) { reject=true; }
         if (!reject) throw std::runtime_error("array count ignored");
+        write(path,varied_strings());auto varied=engine::gguf::inspect(path);
+        if(varied.metadata.size()!=2 || std::get<std::uint64_t>(varied.metadata[1].typed_value)!=0x12345678)throw std::runtime_error("buffered string skip desynchronized metadata");
+        auto lengths=engine::gguf::read_string_array(path,"tokens",5,9000);const std::vector<std::size_t> expected{0,1,256,257,8192};
+        for(std::size_t i=0;i<expected.size();++i)if(lengths[i]!=std::string(expected[i],'x'))throw std::runtime_error("varied metadata strings mismatch");
         write(path,scalar_types());auto scalars=engine::gguf::inspect(path);
         if(std::get<std::uint64_t>(scalars.metadata[0].typed_value)!=255 || std::get<std::int64_t>(scalars.metadata[1].typed_value)!=-128 ||
            std::get<std::int64_t>(scalars.metadata[2].typed_value)!=-1 || std::get<std::int64_t>(scalars.metadata[3].typed_value)!=-2147483648ll ||

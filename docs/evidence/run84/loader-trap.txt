@@ -1,0 +1,2 @@
+mode=legacy_per_tensor tensors=56 metadata_inspections_per_timed_pass=56 weight_bytes=13300992 median_ms=1104 samples_ms=1107.81,1147.86,1100.2,1093.1, sparse_checksum=15607422875326638725 warmup=2 page_cache=uncontrolled
+mode=validated_session tensors=56 metadata_inspections_per_timed_pass=1 weight_bytes=13300992 median_ms=23.081 samples_ms=23.1881,23.1297,22.9684,23.0324, sparse_checksum=15607422875326638725 warmup=2 page_cache=uncontrolled
