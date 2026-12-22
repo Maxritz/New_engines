@@ -1,0 +1,4 @@
+prefill=15 decode=32 logits=byte-equal
+prefill=16 decode=32 logits=byte-equal
+prefill=17 decode=32 logits=byte-equal
+prefill=128 decode=32 logits=byte-equal

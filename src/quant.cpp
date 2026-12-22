@@ -172,7 +172,14 @@ bool dequant_32_block(std::uint32_t type, const std::uint8_t* p, float* out) {
     return true;
 }
 bool dequant_k_block(std::uint32_t type, const std::uint8_t* p, float* out) {
-    if ((type != 12 && type != 13 && type != 14) || !p || !out) return false;
+    if ((type != 12 && type != 13 && type != 14 && type != 23) || !p || !out) return false;
+    if(type==23){
+        constexpr int table[16]={-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113};
+        const float d=fp16_to_fp32(p);const unsigned high=unsigned(p[2])|(unsigned(p[3])<<8);
+        for(std::size_t group=0;group<8;++group){const unsigned ls=((p[4+group/2]>>(4*(group%2)))&15)|(((high>>(2*group))&3)<<4);const float scale=d*(int(ls)-32);const auto* q=p+8+group*16;
+            for(std::size_t j=0;j<16;++j){out[group*32+j]=scale*table[q[j]&15];out[group*32+j+16]=scale*table[q[j]>>4];}}
+        return true;
+    }
     if (type == 12 || type == 13) {
         const float d=fp16_to_fp32(p), dmin=fp16_to_fp32(p+2);
         const auto* scales=p+4;
@@ -203,6 +210,12 @@ bool dequant_k_block(std::uint32_t type, const std::uint8_t* p, float* out) {
     }
     return true;
 }
+bool gemv_iq4_xs_scalar(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
+    constexpr std::size_t bytes=136,block=256;const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%block || (cols/block && rows>max/(cols/block)) || rows*(cols/block)>max/bytes)return false;
+    for(std::size_t r=0;r<rows;++r){float sum=0;for(std::size_t b=0;b<cols/block;++b){float w[block];dequant_k_block(23,a+(r*(cols/block)+b)*bytes,w);for(std::size_t j=0;j<block;++j)sum+=w[j]*x[b*block+j];}y[r]=sum;}
+    return true;
+}
 bool gemv_q3_k_scalar(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
     constexpr std::size_t bytes = 110;
     if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
@@ -214,16 +227,20 @@ bool gemv_q3_k_scalar(const std::uint8_t* a, const float* x, float* y, std::size
             const auto* p = a + (r * blocks + b) * bytes;
             const auto* masks = p; const auto* qs = p + 32; const auto* scales = p + 96;
             const float d = fp16_to_fp32(p + 108);
-            for (std::size_t j = 0; j < 256; ++j) {
-                const std::size_t group = j / 16;
-                const unsigned lo = (scales[group % 8] >> (group < 8 ? 0 : 4)) & 15;
-                const unsigned hi = (scales[8 + group % 4] >> (2 * (group / 4))) & 3;
-                const int scale = int(lo | (hi << 4)) - 32;
-                const std::size_t half_index = j / 128, local = j % 128;
-                const std::size_t chunk = local / 32, lane = local % 32;
-                const int q = int((qs[half_index * 32 + lane] >> (2 * chunk)) & 3) -
-                              ((masks[lane] & (1u << (half_index * 4 + chunk))) ? 0 : 4);
-                sum += d * scale * q * x[b * 256 + j];
+            // Scales are shared by 16 values. Decode each once per group,
+            // preserving the scalar element and accumulation order exactly.
+            for (std::size_t group=0;group<16;++group) {
+                const unsigned lo=(scales[group%8] >> (group<8 ? 0 : 4)) & 15;
+                const unsigned hi=(scales[8+group%4] >> (2*(group/4))) & 3;
+                const float scale=d*(int(lo | (hi<<4))-32);
+                const std::size_t half_index=group/8,chunk=(group%8)/2,first_lane=(group%2)*16;
+                const auto* packed=qs+half_index*32+first_lane;
+                const auto* high=masks+first_lane;
+                const auto mask=1u<<(half_index*4+chunk);
+                for(std::size_t i=0;i<16;++i){
+                    const int q=int((packed[i]>>(2*chunk))&3)-((high[i]&mask)?0:4);
+                    sum+=scale*q*x[b*256+group*16+i];
+                }
             }
         }
         y[r] = sum;

@@ -16,6 +16,7 @@ void dequantize_row_q8_0(const void*,float*,std::int64_t);
 void dequantize_row_q6_K(const void*,float*,std::int64_t);
 void dequantize_row_q4_K(const void*,float*,std::int64_t);
 void dequantize_row_iq4_nl(const void*,float*,std::int64_t);
+void dequantize_row_iq4_xs(const void*,float*,std::int64_t);
 }
 int main(int argc,char** argv) {
     if(argc!=2) { std::cerr<<"usage: model_tensor_compare model.gguf\n"; return 2; }
@@ -27,7 +28,7 @@ int main(int argc,char** argv) {
             if(t.dimensions.size()!=2 && t.dimensions.size()!=3) continue;
             Fn fn=nullptr;
             switch(t.type) { case 6:fn=dequantize_row_q5_0;break; case 7:fn=dequantize_row_q5_1;break;
-                case 8:fn=dequantize_row_q8_0;break; case 12:fn=dequantize_row_q4_K;break; case 14:fn=dequantize_row_q6_K;break; case 0:break; case 20:fn=dequantize_row_iq4_nl;break;
+                case 8:fn=dequantize_row_q8_0;break; case 12:fn=dequantize_row_q4_K;break; case 14:fn=dequantize_row_q6_K;break; case 0:break; case 20:fn=dequantize_row_iq4_nl;break; case 23:fn=dequantize_row_iq4_xs;break;
                 default:throw std::runtime_error("unsupported parity tensor type: "+t.name); }
             auto data=engine::gguf::read_tensor(argv[1],t.name,512ULL*1024*1024);
             const std::size_t cols=t.dimensions[0], rows_per_expert=t.dimensions[1];

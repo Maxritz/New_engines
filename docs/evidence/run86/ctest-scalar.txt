@@ -1,0 +1,13 @@
+Test project /home/user/New_engines/build/run86-scalar
+    Start  6: quant_test
+1/4 Test  #6: quant_test .......................   Passed    0.08 sec
+    Start 10: tensor_test
+2/4 Test #10: tensor_test ......................   Passed    0.04 sec
+    Start 12: llama_model_test
+3/4 Test #12: llama_model_test .................   Passed    1.05 sec
+    Start 19: gguf_test
+4/4 Test #19: gguf_test ........................   Passed    0.01 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   1.17 sec

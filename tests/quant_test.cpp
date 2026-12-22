@@ -265,6 +265,34 @@ int main() {
             std::cerr << "Q3_K GEMV mismatch\n"; return 1;
         }
         if (engine::cpu::gemv_q3_k_scalar(packed.data(), input.data(), y.data(), 1, 255)) return 1;
+        // Random multi-row/multi-block comparison with the original per-value
+        // indexing, including signed/subnormal/zero half scales.
+        for(std::size_t rows:{1u,3u})for(std::size_t cols:{256u,768u})for(int trial=0;trial<16;++trial){
+            std::vector<std::uint8_t> data(rows*(cols/256)*110);std::vector<float> in(cols),out(rows);
+            for(auto& v:data)v=std::uint8_t(random());
+            for(std::size_t k=0;k<data.size()/110;++k){auto* p=data.data()+k*110;p[108]=std::uint8_t(random());p[109]=std::uint8_t((random()%0x7b) | ((trial&1)?0x80:0));if(trial==0){p[108]=0;p[109]=0;}if(trial==1){p[108]=1;p[109]=0x80;}}
+            for(auto& v:in)v=float(int(random()%2001)-1000)/123.f;
+            if(!engine::cpu::gemv_q3_k_scalar(data.data(),in.data(),out.data(),rows,cols))return 1;
+            for(std::size_t r=0;r<rows;++r){float expected=0;
+                for(std::size_t b=0;b<cols/256;++b){const auto* p=data.data()+(r*(cols/256)+b)*110;float d=engine::cpu::fp16_to_fp32(p+108);
+                    for(std::size_t j=0;j<256;++j){auto group=j/16;unsigned lo=(p[96+group%8]>>(group<8?0:4))&15,hi=(p[104+group%4]>>(2*(group/4)))&3;int scale=int(lo|(hi<<4))-32;auto h=j/128,chunk=(j%128)/32,lane=j%32;int q=int((p[32+h*32+lane]>>(2*chunk))&3)-((p[lane]&(1u<<(h*4+chunk)))?0:4);expected+=d*scale*q*in[b*256+j];}}
+                if(out[r]!=expected){std::cerr<<"Q3_K reordered result mismatch\n";return 1;}
+            }
+        }
+    }
+    // IQ4_XS: signed six-bit per-32 scale and nonlinear nibble table.
+    for(std::size_t rows:{1u,3u})for(std::size_t cols:{256u,768u})for(int trial=0;trial<16;++trial){
+        constexpr int lut[16]={-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113};
+        std::vector<std::uint8_t> data(rows*(cols/256)*136);std::vector<float> x(cols),out(rows),decoded(256);
+        for(auto& v:data)v=std::uint8_t(random());for(auto& v:x)v=float(int(random()%2001)-1000)/123.f;
+        for(std::size_t k=0;k<data.size()/136;++k){auto* p=data.data()+k*136;p[1]=std::uint8_t((random()%0x7b)|((trial&1)?0x80:0));}
+        if(!engine::cpu::gemv_iq4_xs_scalar(data.data(),x.data(),out.data(),rows,cols))return 1;
+        for(std::size_t r=0;r<rows;++r){float sum=0;for(std::size_t b=0;b<cols/256;++b){const auto* p=data.data()+(r*(cols/256)+b)*136;const float d=engine::cpu::fp16_to_fp32(p);const unsigned hi=unsigned(p[2])|(unsigned(p[3])<<8);
+            if(!engine::cpu::dequant_k_block(23,p,decoded.data()))return 1;
+            for(std::size_t j=0;j<256;++j){auto group=j/32,lane=j%32;unsigned low=(p[4+group/2]>>(4*(group%2)))&15;int scale=int(low|(((hi>>(2*group))&3)<<4))-32;auto code=p[8+group*16+(lane%16)];const int q=lane<16?code&15:code>>4;const float ref=d*scale*lut[q];if(decoded[j]!=ref)return 1;sum+=ref*x[b*256+j];}}
+            if(out[r]!=sum)return 1;
+        }
+        float untouched=1;if(engine::cpu::gemv_iq4_xs_scalar(data.data(),x.data(),&untouched,1,cols-1)||untouched!=1)return 1;
     }
     {
         float out[32]; std::uint8_t block[24]{};

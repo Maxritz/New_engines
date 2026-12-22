@@ -1,0 +1,132 @@
+{
+  "file": "tinyllama-15M-stories-Q2_K.gguf",
+  "bytes": 13717344,
+  "sha256": "f7e39dc9f26f3d39bf59e885349c6eec65880f685322d591f53e6cdb46ceb2e9",
+  "md5": "3bbe2a395d4192698b1f2927db3763a2",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "affinity": [
+    0,
+    1
+  ],
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "reference_native": false,
+  "reference_openmp": false,
+  "rounds": 4,
+  "warmup": 2,
+  "page_cache": "uncontrolled",
+  "runs": [
+    {
+      "tag": "inspect",
+      "argv": [
+        "build/run86/gguf_inspect",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.004
+    },
+    {
+      "tag": "A1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 4.843
+    },
+    {
+      "tag": "B1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 4.661
+    },
+    {
+      "tag": "B2",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 4.926
+    },
+    {
+      "tag": "A2",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 4.949
+    },
+    {
+      "tag": "auto-correct",
+      "argv": [
+        "build/run86/auto_prefill_model_test",
+        "google_drive/tinyllama-15M-stories-Q2_K.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 3.385
+    }
+  ],
+  "sha256_after": "f7e39dc9f26f3d39bf59e885349c6eec65880f685322d591f53e6cdb46ceb2e9"
+}

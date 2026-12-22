@@ -1,0 +1,52 @@
+{
+  "file": "Falcon-H1-Tiny-Coder-90M.Q4_K_M.gguf",
+  "bytes": 58597984,
+  "sha256": "896112a74392bfafba879a4986cd8f302f9fd1d0b56efd8403d1d4c8b477630e",
+  "md5": "09d6bcff0df8470fac880b6d7a822087",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "affinity": [
+    0,
+    1
+  ],
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "reference_native": false,
+  "reference_openmp": false,
+  "rounds": 4,
+  "warmup": 2,
+  "page_cache": "uncontrolled",
+  "runs": [
+    {
+      "tag": "inspect",
+      "argv": [
+        "build/run86/gguf_inspect",
+        "google_drive/Falcon-H1-Tiny-Coder-90M.Q4_K_M.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.005
+    },
+    {
+      "tag": "A1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Falcon-H1-Tiny-Coder-90M.Q4_K_M.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 1,
+      "seconds": 0.009
+    }
+  ],
+  "sha256_after": "896112a74392bfafba879a4986cd8f302f9fd1d0b56efd8403d1d4c8b477630e"
+}

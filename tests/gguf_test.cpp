@@ -88,6 +88,11 @@ int main() {
         if (fails(path, two_tensors(64))) throw std::runtime_error("valid tensors rejected");
         if (!fails(path, two_tensors(128, 11, 128))) throw std::runtime_error("invalid Q3_K row accepted");
         if (fails(path, two_tensors(128, 11, 256))) throw std::runtime_error("valid Q3_K tensors rejected");
+        if (!fails(path,two_tensors(160,23,128)))throw std::runtime_error("invalid IQ4_XS row accepted");
+        auto iq=two_tensors(160,23,256);iq.resize(iq.size()+64);
+        if(fails(path,iq))throw std::runtime_error("valid IQ4_XS tensors rejected");
+        auto im=engine::gguf::inspect(path);if(im.tensors.size()!=2 || im.tensors[0].byte_size!=136 || std::string(engine::gguf::tensor_type_name(23))!="IQ4_XS")throw std::runtime_error("IQ4_XS extent mismatch");
+        auto overlap=two_tensors(128,23,256);overlap.resize(overlap.size()+64);if(!fails(path,overlap))throw std::runtime_error("overlapping IQ4_XS tensors accepted");
         bad = b; for (int i = 8; i < 16; ++i) bad[i] = 0xff; if (!fails(path, bad)) throw std::runtime_error("excessive count accepted");
         write(path,arrays());
         auto tokens=engine::gguf::read_string_array(path,"tokens",2,10);

@@ -16,7 +16,7 @@ void set_batch_dispatch_audit(BatchDispatchAudit* audit);
 #endif
 enum class BatchConversion { Default, F16C };
 // A checked view over a GGUF tensor held in host memory. Owns its bytes.
-// Supported formats: F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, Q3_K, Q4_K, Q5_K, Q6_K. No implicit dequantization
+// Supported formats: F32, F16, Q4_0, Q5_0, Q5_1, Q8_0, IQ4_NL, IQ4_XS, Q3_K, Q4_K, Q5_K, Q6_K. No implicit dequantization
 // of the entire tensor. GGUF dimensions are [columns, rows].
 class Matrix {
 public:

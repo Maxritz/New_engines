@@ -208,7 +208,7 @@ int main() {
         std::vector<float> q3row(256), q3x(256,1); three.row(0,q3row.data()); three.multiply(q3x.data(),vy);
         double sum=0; for(float v:q3row) sum+=v; check(vy[0]==sum);
         for (int type=12;type<=14;++type) {
-            const int bytes=type==12?144:type==13?176:210;
+            const int bytes=type==12?144:type==13?176:type==23?136:210;
             Bytes packed(bytes*2,0);
             for (int b=0;b<2;++b) {
                 auto* p=packed.data()+b*bytes;
@@ -242,9 +242,9 @@ int main() {
         }
         // File-backed expert row slices preserve byte-level projection results
         // for every supported quantized type, offsets, batch tiles and cache hits.
-        {std::mt19937 gen(731);for(int type:{2,6,7,8,11,12,13,14,20}){
-            const std::size_t block=(type>=11 && type<=14)?256:32;
-            const std::size_t bs=type==2 || type==20?18:type==6?22:type==7?24:type==8?34:type==11?110:type==12?144:type==13?176:210;
+        {std::mt19937 gen(731);for(int type:{2,6,7,8,11,12,13,14,20,23}){
+            const std::size_t block=((type>=11 && type<=14) || type==23)?256:32;
+            const std::size_t bs=type==2 || type==20?18:type==6?22:type==7?24:type==8?34:type==11?110:type==12?144:type==13?176:type==23?136:210;
             const std::size_t cols=block*2,rows=5;Bytes raw(rows*2*bs);for(auto& b:raw)b=std::uint8_t(gen());
             for(std::size_t b=0;b<rows*2;++b){auto* q=raw.data()+b*bs;
                 if(type==11){q[108]=0;q[109]=0x38;}else if(type==14){q[208]=0;q[209]=0x38;}

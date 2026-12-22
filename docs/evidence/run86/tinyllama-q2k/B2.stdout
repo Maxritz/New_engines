@@ -1,0 +1,10 @@
+threads=2 context=256 weight_limit_mib=2048 reference_context=256 reference_batch=256 reference_ubatch=256 model_train_context=256 KV=f32 reference_flash=disabled integer_q5_attention=0 integer_iq4_qkv=0 q4k_cache=0 integer_iq4_ffn=0 integer_head=0 head_four=0 packed_head=0 decode_ffn_parallel=0 fused_qkv=0 ggml_q8=0 q8_activations=0 auto_ffn=1 fused_ffn=0 prefill_attention=strided prefix=128 decode=32 rounds=4 warmup=2 checksum=-61.5714
+engine=new phase=prefill tokens=128 median_ms=384.06 tok_s=333.281 samples_ms=378.366,414.014,389.754,374.742,
+engine=llama.cpp phase=prefill tokens=128 median_ms=27.277 tok_s=4692.6 samples_ms=28.6331,26.7592,27.7444,26.8095,
+paired phase=prefill_engine_minus_llama n=4 baseline_ms=27.277 candidate_ms=384.06 median_candidate_minus_baseline_ms=355.871 paired_mad_ms=7.03859 iid_bootstrap95_ms=347.933,387.255 baseline_first_median_ms=367.594 candidate_first_median_ms=355.871 order_balanced_delta_ms=361.733 candidate_faster=0/4 differences_ms=349.733,387.255,362.01,347.933,
+engine=new phase=decode tokens=32 median_ms=241.944 tok_s=132.262 samples_ms=256.998,243.891,239.998,239.215,
+engine=llama.cpp phase=decode tokens=32 median_ms=39.4055 tok_s=812.069 samples_ms=39.351,39.4601,39.4839,37.0613,
+paired phase=decode_engine_minus_llama n=4 baseline_ms=39.4055 candidate_ms=241.944 median_candidate_minus_baseline_ms=203.293 paired_mad_ms=1.95875 iid_bootstrap95_ms=200.514,217.647 baseline_first_median_ms=203.293 candidate_first_median_ms=209.08 order_balanced_delta_ms=206.187 candidate_faster=0/4 differences_ms=217.647,204.431,200.514,202.154,
+engine=new phase=decode_per_token count=128 median_ms=7.47482 p95_ms=9.82028
+engine=llama.cpp phase=decode_per_token count=128 median_ms=1.18065 p95_ms=1.33734
+correctness=observational forced_positions=33 logits=1056000 max_abs=0.614306 rms=0.13758 relative_rms=0.0376205 argmax_mismatches=5

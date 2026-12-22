@@ -1,0 +1,95 @@
+GGUF version=3 bytes=71983392 data_offset=1772832
+meta general.architecture [8] = llama
+meta general.type [8] = model
+meta general.name [8] = SmolLM 135M Instruct
+meta general.organization [8] = HuggingFaceTB
+meta general.finetune [8] = 135m-Instruct
+meta general.basename [8] = SmolLM
+meta general.size_label [8] = 66M
+meta general.license [8] = apache-2.0
+meta general.languages [9] = array(type=8, count=1)
+meta general.datasets [9] = array(type=8, count=1)
+meta llama.block_count [4] = 6
+meta llama.context_length [4] = 768
+meta llama.embedding_length [4] = 768
+meta llama.feed_forward_length [4] = 1024
+meta llama.attention.head_count [4] = 6
+meta llama.attention.head_count_kv [4] = 6
+meta llama.rope.freq_base [6] = 10000
+meta llama.attention.layer_norm_rms_epsilon [6] = 9.99999975e-06
+meta general.file_type [4] = 7
+meta llama.vocab_size [4] = 49152
+meta llama.rope.dimension_count [4] = 128
+meta tokenizer.ggml.add_space_prefix [7] = false
+meta tokenizer.ggml.add_bos_token [7] = false
+meta tokenizer.ggml.model [8] = gpt2
+meta tokenizer.ggml.pre [8] = smollm
+meta tokenizer.ggml.tokens [9] = array(type=8, count=49152)
+meta tokenizer.ggml.token_type [9] = array(type=5, count=49152)
+meta tokenizer.ggml.merges [9] = array(type=8, count=48900)
+meta tokenizer.ggml.bos_token_id [4] = 1
+meta tokenizer.ggml.eos_token_id [4] = 2
+meta tokenizer.ggml.unknown_token_id [4] = 0
+meta tokenizer.ggml.padding_token_id [4] = 2
+meta tokenizer.chat_template [8] = {% for message in messages %}{{'<|im_start|>' + message['role'] + '
+' + message['content'] + '<|im_end|>' + '
+'}}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant
+' }}{% endif %}
+meta general.quantization_version [4] = 2
+meta general.url [8] = https://huggingface.co/mradermacher/Bitnet-SmolLM-135M-GGUF
+meta mradermacher.quantize_version [8] = 2
+meta mradermacher.quantized_by [8] = mradermacher
+meta mradermacher.quantized_at [8] = 2024-08-20T13:10:56+02:00
+meta mradermacher.quantized_on [8] = db2
+meta general.source.url [8] = https://huggingface.co/ighoshsubho/Bitnet-SmolLM-135M
+meta mradermacher.convert_type [8] = hf
+tensor token_embd.weight [768,49152] Q8_0(8) bytes=40108032 offset=0
+tensor blk.0.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=40108032
+tensor blk.0.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=40943616
+tensor blk.0.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=41779200
+tensor blk.0.ffn_norm.weight [768] F32(0) bytes=3072 offset=42614784
+tensor blk.0.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=42617856
+tensor blk.0.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=43244544
+tensor blk.0.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=43871232
+tensor blk.0.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=44497920
+tensor blk.1.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=45124608
+tensor blk.1.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=45960192
+tensor blk.1.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=46795776
+tensor blk.1.ffn_norm.weight [768] F32(0) bytes=3072 offset=47631360
+tensor blk.1.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=47634432
+tensor blk.1.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=48261120
+tensor blk.1.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=48887808
+tensor blk.1.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=49514496
+tensor blk.2.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=50141184
+tensor blk.2.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=50976768
+tensor blk.2.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=51812352
+tensor blk.2.ffn_norm.weight [768] F32(0) bytes=3072 offset=52647936
+tensor blk.2.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=52651008
+tensor blk.2.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=53277696
+tensor blk.2.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=53904384
+tensor blk.2.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=54531072
+tensor blk.3.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=55157760
+tensor blk.3.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=55993344
+tensor blk.3.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=56828928
+tensor blk.3.ffn_norm.weight [768] F32(0) bytes=3072 offset=57664512
+tensor blk.3.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=57667584
+tensor blk.3.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=58294272
+tensor blk.3.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=58920960
+tensor blk.3.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=59547648
+tensor blk.4.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=60174336
+tensor blk.4.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=61009920
+tensor blk.4.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=61845504
+tensor blk.4.ffn_norm.weight [768] F32(0) bytes=3072 offset=62681088
+tensor blk.4.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=62684160
+tensor blk.4.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=63310848
+tensor blk.4.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=63937536
+tensor blk.4.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=64564224
+tensor blk.5.ffn_down.weight [1024,768] Q8_0(8) bytes=835584 offset=65190912
+tensor blk.5.ffn_gate.weight [768,1024] Q8_0(8) bytes=835584 offset=66026496
+tensor blk.5.ffn_up.weight [768,1024] Q8_0(8) bytes=835584 offset=66862080
+tensor blk.5.ffn_norm.weight [768] F32(0) bytes=3072 offset=67697664
+tensor blk.5.attn_k.weight [768,768] Q8_0(8) bytes=626688 offset=67700736
+tensor blk.5.attn_output.weight [768,768] Q8_0(8) bytes=626688 offset=68327424
+tensor blk.5.attn_q.weight [768,768] Q8_0(8) bytes=626688 offset=68954112
+tensor blk.5.attn_v.weight [768,768] Q8_0(8) bytes=626688 offset=69580800
+tensor output_norm.weight [768] F32(0) bytes=3072 offset=70207488
