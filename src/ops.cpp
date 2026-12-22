@@ -103,6 +103,13 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
                 const auto* query=q+(start+j)*q_stride; double block_max=-std::numeric_limits<double>::infinity();
                 for(std::size_t k=k0;k<visible;++k) {
                     double dot=0;const auto* key=keys+k*kv_stride;
+#ifdef ENGINE_OPS_X86
+                    // Match the existing strided path's double-precision AVX2
+                    // dot product, with a scalar fallback on other CPUs.
+                    static const bool avx=cpu_features().avx2;
+                    if(avx && width>=16)dot=dot_attention_avx(query,key,width);
+                    else
+#endif
                     for(std::size_t d=0;d<width;++d)dot+=double(query[d])*key[d];
                     const double score=dot*scale; if(!std::isfinite(score))return false;
                     scores[k-k0]=score; block_max=std::max(block_max,score);

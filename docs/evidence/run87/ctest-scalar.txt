@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/run87-scalar
+    Start  8: ops_test
+1/2 Test  #8: ops_test .........................   Passed    0.05 sec
+    Start 12: llama_model_test
+2/2 Test #12: llama_model_test .................   Passed    3.94 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   3.99 sec

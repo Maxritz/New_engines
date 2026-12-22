@@ -1,0 +1,1 @@
+logits_checked=768000 max_abs=0 reset_and_invalid_token=pass

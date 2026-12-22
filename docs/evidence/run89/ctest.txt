@@ -1,0 +1,49 @@
+Test project /home/user/New_engines/build/run88
+      Start  1: chat_tools_test
+ 1/22 Test  #1: chat_tools_test ..................   Passed    0.05 sec
+      Start  2: cpu_reference_baseline_test
+ 2/22 Test  #2: cpu_reference_baseline_test ......   Passed    0.31 sec
+      Start  3: chat_loop_test
+ 3/22 Test  #3: chat_loop_test ...................   Passed    0.05 sec
+      Start  4: thread_pool_test
+ 4/22 Test  #4: thread_pool_test .................   Passed    0.24 sec
+      Start  5: cpu_test
+ 5/22 Test  #5: cpu_test .........................   Passed    0.00 sec
+      Start  6: quant_test
+ 6/22 Test  #6: quant_test .......................   Passed    0.02 sec
+      Start  7: loopres_test
+ 7/22 Test  #7: loopres_test .....................   Passed    0.00 sec
+      Start  8: ops_test
+ 8/22 Test  #8: ops_test .........................   Passed    0.01 sec
+      Start  9: decoder_test
+ 9/22 Test  #9: decoder_test .....................   Passed    0.00 sec
+      Start 10: tensor_test
+10/22 Test #10: tensor_test ......................   Passed    0.01 sec
+      Start 11: tokenizer_test
+11/22 Test #11: tokenizer_test ...................   Passed    0.00 sec
+      Start 12: llama_model_test
+12/22 Test #12: llama_model_test .................   Passed    1.23 sec
+      Start 13: prompt_lookup_test
+13/22 Test #13: prompt_lookup_test ...............   Passed    0.00 sec
+      Start 14: parallel_speculative_test
+14/22 Test #14: parallel_speculative_test ........   Passed    1.58 sec
+      Start 15: sampling_primitives_test
+15/22 Test #15: sampling_primitives_test .........   Passed    0.03 sec
+      Start 16: experimental_speculative_test
+16/22 Test #16: experimental_speculative_test ....   Passed    0.10 sec
+      Start 17: speculative_sampling_test
+17/22 Test #17: speculative_sampling_test ........   Passed    0.09 sec
+      Start 18: expert_file_cache_test
+18/22 Test #18: expert_file_cache_test ...........   Passed    0.00 sec
+      Start 19: gguf_test
+19/22 Test #19: gguf_test ........................   Passed    0.01 sec
+      Start 20: f16c_quant_test
+20/22 Test #20: f16c_quant_test ..................   Passed    0.06 sec
+      Start 21: paired_stats_test
+21/22 Test #21: paired_stats_test ................   Passed    0.00 sec
+      Start 22: llama_compat_options_test
+22/22 Test #22: llama_compat_options_test ........   Passed    0.01 sec
+
+100% tests passed out of 22
+
+Total Test time (real) =   3.82 sec

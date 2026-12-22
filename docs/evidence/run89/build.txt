@@ -1,0 +1,214 @@
+[  1%] Built target engine_gguf
+[  2%] Built target paired_stats_test
+[  3%] Built target engine_llama_compat
+[  7%] Built target engine_cpu
+[  8%] Built target engine_tokenizer
+[  9%] Built target gguf_inspect
+[  9%] Built target gguf_tensor_loading_bench
+[  9%] Linking CXX executable cpu_bench
+[  9%] Linking CXX executable quant_bench
+[ 10%] Built target cpu_bench
+[ 11%] Linking CXX executable thread_pool_test
+[ 12%] Built target quant_bench
+[ 12%] Linking CXX executable cpu_test
+[ 12%] Built target thread_pool_test
+[ 13%] Built target quant_test
+[ 14%] Built target cpu_test
+[ 15%] Linking CXX executable loopres_test
+[ 16%] Linking CXX executable ops_test
+[ 16%] Built target ops_test
+[ 16%] Built target loopres_test
+[ 16%] Linking CXX executable decoder_test
+[ 17%] Built target tensor_test
+[ 18%] Built target tokenizer_test
+[ 19%] Built target expert_file_cache_test
+[ 20%] Built target gguf_test
+[ 20%] Built target decoder_test
+[ 20%] Linking CXX executable head_bench
+[ 21%] Linking CXX executable q6_head_bench
+[ 22%] Built target head_bench
+[ 22%] Built target q6_head_bench
+[ 22%] Linking CXX executable attention_bench
+[ 22%] Linking CXX executable prefill_gemm_bench
+[ 22%] Built target attention_bench
+[ 23%] Built target prefill_gemm_bench
+[ 23%] Linking CXX executable q8_q6_batch_ab
+[ 23%] Linking CXX executable q8_activation_bench
+[ 23%] Built target q8_activation_bench
+[ 24%] Built target q8_q6_batch_ab
+[ 24%] Linking CXX executable q8_head_bench
+[ 24%] Linking CXX executable attention_dot_bench
+[ 25%] Built target q8_head_bench
+[ 26%] Built target attention_dot_bench
+[ 26%] Linking CXX executable kquant_bench
+[ 27%] Linking CXX executable q8_tile_compare
+[ 27%] Built target q8_tile_compare
+[ 28%] Built target kquant_bench
+[ 28%] Linking CXX executable head_transposed_bench
+[ 29%] Linking CXX executable pool_dispatch_bench
+[ 29%] Built target pool_dispatch_bench
+[ 29%] Linking CXX executable prefill_f16c_bench
+[ 30%] Built target head_transposed_bench
+[ 30%] Linking CXX executable f16c_quant_test
+[ 30%] Built target prefill_f16c_bench
+[ 30%] Linking CXX executable integer_head_kernel_bench
+[ 31%] Built target f16c_quant_test
+[ 32%] Linking CXX executable integer_iq4_ffn_kernel_bench
+[ 33%] Built target integer_head_kernel_bench
+[ 33%] Linking CXX executable q4k_scale_cache_kernel_bench
+[ 33%] Built target integer_iq4_ffn_kernel_bench
+[ 33%] Linking CXX executable integer_iq4_q_kernel_bench
+[ 34%] Built target q4k_scale_cache_kernel_bench
+[ 35%] Linking CXX executable integer_q5_attention_kernel_bench
+[ 36%] Built target integer_iq4_q_kernel_bench
+[ 36%] Built target integer_q5_attention_kernel_bench
+[ 37%] Linking CXX executable q4_dispatch_tuner
+[ 38%] Built target expert_cache_replay
+[ 39%] Built target llama_compat_model_test
+[ 40%] Built target llama_compat_options_test
+[ 40%] Built target llama_compat_decode_bench
+[ 43%] Built target engine_llama
+[ 43%] Linking CXX executable attention_tiled_probe
+[ 43%] Built target q4_dispatch_tuner
+[ 44%] Built target moe_single_decode_bench
+[ 44%] Linking CXX executable moe_schedule_bench
+[ 45%] Built target attention_tiled_probe
+[ 45%] Linking CXX executable q4_gemv_corpus
+[ 46%] Built target moe_schedule_bench
+[ 47%] Linking CXX executable expert_projection_profile
+[ 47%] Built target q4_gemv_corpus
+[ 47%] Linking CXX executable continuous_focus
+[ 47%] Built target expert_projection_profile
+[ 48%] Linking CXX executable model_parallel_verifier_bench
+[ 49%] Built target continuous_focus
+[ 50%] Linking CXX executable real_parallel_verifier_bench
+[ 50%] Built target model_parallel_verifier_bench
+[ 50%] Linking CXX executable parallel_speculative_bench
+[ 50%] Built target real_parallel_verifier_bench
+[ 50%] Linking CXX executable model_sampling_primitives_bench
+[ 51%] Built target parallel_speculative_bench
+[ 51%] Linking CXX executable sampling_primitives_bench
+[ 51%] Built target sampling_primitives_bench
+[ 51%] Built target model_sampling_primitives_bench
+[ 51%] Linking CXX executable experimental_speculative_quality
+[ 52%] Linking CXX executable experimental_speculative_bench
+[ 52%] Built target experimental_speculative_bench
+[ 52%] Built target experimental_speculative_quality
+[ 53%] Linking CXX executable speculative_probability_bench
+[ 53%] Linking CXX executable speculative_depth_bench
+[ 53%] Built target speculative_depth_bench
+[ 53%] Built target speculative_probability_bench
+[ 53%] Linking CXX executable parallel_generation_bench
+[ 53%] Linking CXX executable parallel_depth_real
+[ 54%] Built target parallel_generation_bench
+[ 54%] Linking CXX executable speculative_depth_real
+[ 54%] Built target parallel_depth_real
+[ 54%] Linking CXX executable speculative_distinct_real
+[ 55%] Built target speculative_depth_real
+[ 55%] Linking CXX executable speculative_stream_real
+[ 56%] Built target speculative_distinct_real
+[ 57%] Linking CXX executable kv_admission_bench
+[ 57%] Built target speculative_stream_real
+[ 58%] Linking CXX executable continuous_packed_compare
+[ 58%] Built target kv_admission_bench
+[ 58%] Linking CXX executable sequence_rewind_real
+[ 58%] Built target continuous_packed_compare
+[ 58%] Linking CXX executable batched_verifier_real
+[ 59%] Built target sequence_rewind_real
+[ 60%] Linking CXX executable llama_model_test
+[ 60%] Built target batched_verifier_real
+[ 61%] Linking CXX executable prompt_lookup_test
+[ 61%] Built target llama_model_test
+[ 62%] Linking CXX executable parallel_speculative_test
+[ 62%] Built target prompt_lookup_test
+[ 62%] Linking CXX executable sampling_primitives_test
+[ 62%] Built target parallel_speculative_test
+[ 62%] Linking CXX executable experimental_speculative_test
+[ 63%] Built target sampling_primitives_test
+[ 64%] Linking CXX executable speculative_sampling_test
+[ 65%] Built target experimental_speculative_test
+[ 65%] Linking CXX executable ffn_fusion_bench
+[ 65%] Built target speculative_sampling_test
+[ 65%] Linking CXX executable q8_activation_model_compare
+[ 66%] Built target ffn_fusion_bench
+[ 67%] Linking CXX executable qkv_fusion_bench
+[ 68%] Built target q8_activation_model_compare
+[ 69%] Linking CXX executable decode_ffn_bench
+[ 69%] Built target qkv_fusion_bench
+[ 70%] Linking CXX executable decode_ffn_compare
+[ 70%] Built target decode_ffn_bench
+[ 70%] Linking CXX executable chunk_prefill_bench
+[ 70%] Built target decode_ffn_compare
+[ 70%] Linking CXX executable fp32_head_model_bench
+[ 71%] Built target chunk_prefill_bench
+[ 71%] Linking CXX executable fp32_head_compare
+[ 72%] Built target fp32_head_model_bench
+[ 73%] Linking CXX executable short_parallel_bench
+[ 73%] Built target fp32_head_compare
+[ 74%] Linking CXX executable head_four_compare
+[ 74%] Built target short_parallel_bench
+[ 75%] Linking CXX executable head_four_model_compare
+[ 75%] Built target head_four_compare
+[ 76%] Linking CXX executable ggml_q8_model_bench
+[ 76%] Built target head_four_model_compare
+[ 76%] Built target ggml_q8_model_bench
+[ 76%] Linking CXX executable ggml_q8_hybrid_bench
+[ 77%] Linking CXX executable integer_head_model_bench
+[ 77%] Built target integer_head_model_bench
+[ 78%] Built target ggml_q8_hybrid_bench
+[ 78%] Linking CXX executable integer_iq4_ffn_model_bench
+[ 78%] Linking CXX executable integer_iq4_ffn_model_compare
+[ 78%] Built target integer_iq4_ffn_model_bench
+[ 78%] Linking CXX executable q4k_scale_cache_model_bench
+[ 79%] Built target integer_iq4_ffn_model_compare
+[ 80%] Linking CXX executable q4k_scale_cache_model_compare
+[ 81%] Built target q4k_scale_cache_model_bench
+[ 81%] Linking CXX executable qkv_ggml_model_bench
+[ 81%] Built target q4k_scale_cache_model_compare
+[ 82%] Linking CXX executable integer_iq4_qkv_model_bench
+[ 82%] Built target qkv_ggml_model_bench
+[ 83%] Linking CXX executable integer_iq4_qkv_model_compare
+[ 83%] Built target integer_iq4_qkv_model_bench
+[ 83%] Linking CXX executable integer_q5_attention_model_bench
+[ 83%] Built target integer_iq4_qkv_model_compare
+[ 83%] Linking CXX executable integer_q5_attention_model_compare
+[ 83%] Built target integer_q5_attention_model_bench
+[ 84%] Linking CXX executable auto_prefill_model_test
+[ 85%] Built target integer_q5_attention_model_compare
+[ 85%] Linking CXX executable continuous_probe
+[ 85%] Built target auto_prefill_model_test
+[ 86%] Linking CXX executable qwen_activation_compare
+[ 86%] Built target continuous_probe
+[ 86%] Linking CXX executable prepared_scheduler_bench
+[ 86%] Built target qwen_activation_compare
+[ 86%] Linking CXX executable head_precision_probe
+[ 87%] Built target prepared_scheduler_bench
+[ 87%] Linking CXX executable stream_generation_bench
+[ 87%] Built target head_precision_probe
+[ 87%] Linking CXX executable expert_route_replay
+[ 88%] Built target stream_generation_bench
+[ 88%] Linking CXX executable prompt_lookup_bench
+[ 88%] Built target expert_route_replay
+[ 89%] Linking CXX executable sherlock_trace
+[ 90%] Built target prompt_lookup_bench
+[ 91%] Linking CXX executable kv_planar_probe
+[ 91%] Built target sherlock_trace
+[ 92%] Linking CXX executable sfi_support_probe
+[ 92%] Built target kv_planar_probe
+[ 93%] Linking CXX executable continuous_precision_bench
+[ 93%] Built target sfi_support_probe
+[ 93%] Linking CXX executable continuous_trace
+[ 93%] Built target continuous_precision_bench
+[ 93%] Linking CXX executable ffn_group_probe
+[ 94%] Built target continuous_trace
+[ 95%] Linking CXX executable ffn_sparse_effect_probe
+[ 96%] Built target ffn_group_probe
+[ 96%] Linking CXX executable greedy_verifier_bench
+[ 96%] Built target ffn_sparse_effect_probe
+[ 97%] Linking CXX executable batched_greedy_verify_bench
+[ 98%] Built target greedy_verifier_bench
+[ 99%] Linking CXX executable flag_ablation
+[ 99%] Built target batched_greedy_verify_bench
+[100%] Linking CXX executable tiled_attention_model_test
+[100%] Built target flag_ablation
+[100%] Built target tiled_attention_model_test

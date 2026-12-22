@@ -1,0 +1,7 @@
+Test project /home/user/New_engines/build/run88-asan
+    Start 22: llama_compat_options_test
+1/1 Test #22: llama_compat_options_test ........   Passed    0.03 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.03 sec
