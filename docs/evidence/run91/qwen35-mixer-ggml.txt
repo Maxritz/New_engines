@@ -1,0 +1,1 @@
+Qwen35 native mixer vs ggml values=32960 output_max=1.39698e-09 state_max=3.72529e-09

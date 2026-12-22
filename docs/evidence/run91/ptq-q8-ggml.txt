@@ -1,0 +1,1 @@
+PTQ1_0 x Q8_0 ggml dots=3000 max_abs=0.000244141

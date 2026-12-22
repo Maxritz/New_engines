@@ -99,6 +99,7 @@ struct LlamaModel::Impl {
     bool prefetch_next_layer=false,expert_decode_phase=true;
     std::size_t expert_split_hidden=0,expert_cache_budget=0;bool draft_lookahead=false;
     void set_expert_phase(ExpertCachePhase phase){if(expert_cache){expert_cache->set_phase(phase);expert_decode_phase=phase==ExpertCachePhase::Decode;}}
+    bool split_history_attention=false;
     bool fused_ffn=false;
     bool auto_fused_ffn=true;
     bool short_prefill_parallel=false;
@@ -155,6 +156,10 @@ struct LlamaModel::Impl {
         if(offload){expert_cache=std::make_shared<ExpertFileCache>(path,offload->cache_bytes);prefetch_next_layer=offload->prefetch_next_layer;expert_cache_budget=offload->cache_bytes;expert_split_hidden=offload->split_hidden;draft_lookahead=offload->draft_lookahead;}
         const auto* arch=find_meta(m,"general.architecture");
         if(!arch || arch->type!=8 || (arch->value!="llama" && arch->value!="qwen3moe")) throw std::runtime_error("unsupported architecture");
+        // Folded weights require activation and embedding basis transforms.
+        // Until this graph implements them, never silently run altered weights.
+        for(const auto& entry:m.metadata)if(entry.key.rfind("prism.hadamard.",0)==0)
+            throw std::runtime_error("unsupported prism.hadamard transformed weights");
         qwen3moe=arch->value=="qwen3moe"; const std::string a=arch->value+".";
         if(qwen3moe) {
             // Other Qwen variants may change routing, attention, or RoPE.
@@ -253,19 +258,20 @@ struct LlamaModel::Impl {
         const Q8ActivationBlock* for_matrix(const Matrix& m) const {
             if(!m.supports_q8_activations())return nullptr;
             if(ggml && m.type()==7)return affine.empty()?nullptr:affine.data();
-            if(ggml && m.type()==12)return k.empty()?nullptr:k.data();
+            if(ggml && (m.type()==12 || m.type()==14))return k.empty()?nullptr:k.data();
             return ordinary.empty()?nullptr:ordinary.data();
         }
     };
     unsigned pack_need(const Matrix& m) const {
         if(!m.supports_q8_activations())return 0;
+        if(m.type()==14 && !ggml_q8_activations)return 0;
         if(ggml_q8_activations && m.type()==7)return 4u;
-        return ggml_q8_activations && m.type()==12?2u:1u;
+        return ggml_q8_activations && (m.type()==12 || m.type()==14)?2u:1u;
     }
-    Packed pack_if(unsigned wanted,const float* input,std::size_t n,std::size_t cols) {
+    Packed pack_if(unsigned wanted,const float* input,std::size_t n,std::size_t cols,bool record_trace=true) {
         Packed p;p.ggml=ggml_q8_activations;
         if(!q8_activations || !wanted || cols%32)return p;
-        TraceScope scope(trace,TraceOp::ActivationPack);
+        TraceScope scope(record_trace?trace:nullptr,TraceOp::ActivationPack);
         if(ggml_q8_activations){if(wanted&1)p.ordinary=pack_ggml_q8_activations(input,n,cols,false);if((wanted&2) && cols%256==0)p.k=pack_ggml_q8_activations(input,n,cols,true);if(wanted&4)p.affine=pack_ggml_q8_1_activations(input,n,cols);}
         else p.ordinary=pack_q8_activations(input,n,cols);
         return p;
@@ -459,10 +465,12 @@ struct LlamaModel::Impl {
             std::vector<std::size_t> routes(n*2);for(std::size_t t=0;t<n;++t){routes[2*t]=0;routes[2*t+1]=1;}
             route_observer(route_observer_user,layer,routes.data(),n,2);
         }
+        const bool packed_experts=ggml_q8_activations && !expert_split_hidden &&
+            l.gate.supports_q8_activations() && l.up.supports_q8_activations() && l.down.supports_q8_activations();
         // For single-token decoding with two resident experts, parallelize the
         // independent expert projections rather than executing them serially.
         // Keep the same per-expert kernels and final accumulation order.
-        if(n==1 && pool && pool->size()==2 && !expert_cache && !expert_split_hidden) {
+        if(n==1 && pool && pool->size()==2 && !expert_cache && !expert_split_hidden && !packed_experts) {
             std::vector<float> gates(2*hidden),ups(2*hidden),results(2*width);
             pool->run(2,[&](std::size_t begin,std::size_t end){
                 for(std::size_t e=begin;e<end;++e){
@@ -477,10 +485,21 @@ struct LlamaModel::Impl {
                 output[i]=weights[0]*results[i]+weights[1]*results[width+i];
             return;
         }
+        // Match ggml activation arithmetic for the resident two-expert path.
+        // Split-expert kernels still use their existing FP32 activation path;
+        // file-backed unsplit experts use the same stored quantized rows.
+        Packed packed_input;if(packed_experts)packed_input=pack_if(pack_need(l.gate)|pack_need(l.up),input,n,width);
         // Both experts are selected for every token, so each expert can reuse
         // the existing multi-token GEMM without padding or approximating routes.
         for(std::size_t e=0;e<2;++e) {
-            if(expert_split_hidden)project_split_expert(l,input,expert_out.data(),n,e);
+            if(packed_experts && packed_input.for_matrix(l.gate) && packed_input.for_matrix(l.up)) {
+                l.gate.multiply_q8_rows(packed_input.for_matrix(l.gate),gate.data(),n,e*hidden,hidden);
+                l.up.multiply_q8_rows(packed_input.for_matrix(l.up),up.data(),n,e*hidden,hidden);
+                silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);
+                auto packed_down=pack_if(pack_need(l.down),gate.data(),n,hidden);
+                if(const auto* packed=packed_down.for_matrix(l.down))l.down.multiply_q8_rows(packed,expert_out.data(),n,e*width,width);
+                else l.down.multiply_batch_rows(gate.data(),expert_out.data(),n,e*width,width);
+            } else if(expert_split_hidden)project_split_expert(l,input,expert_out.data(),n,e);
             else {l.gate.multiply_batch_rows(input,gate.data(),n,e*hidden,hidden);
             l.up.multiply_batch_rows(input,up.data(),n,e*hidden,hidden);
             silu_multiply(gate.data(),up.data(),gate.data(),n*hidden);
@@ -537,7 +556,21 @@ struct LlamaModel::Impl {
                 }
                 const auto count=local_slots.size();if(!count)continue;
                 gate.resize(count*hidden);up.resize(count*hidden);expert_out.resize(count*width);
-                if(expert_split_hidden)timed([&]{project_split_expert(l,local_in.data(),expert_out.data(),count,e);});
+                // Per-worker packs avoid shared scratch and avoid touching the
+                // submitter-owned trace sink from concurrent expert workers.
+                const bool try_packed=ggml_q8_activations && !expert_split_hidden &&
+                    l.gate.supports_q8_activations() && l.up.supports_q8_activations() && l.down.supports_q8_activations();
+                Packed input_pack;
+                if(try_packed)timed([&]{input_pack=pack_if(pack_need(l.gate)|pack_need(l.up),local_in.data(),count,width,false);});
+                const auto* gate_pack=input_pack.for_matrix(l.gate);const auto* up_pack=input_pack.for_matrix(l.up);
+                if(try_packed && gate_pack && up_pack) {
+                    timed([&]{l.gate.multiply_q8_rows(gate_pack,gate.data(),count,e*hidden,hidden);});
+                    timed([&]{l.up.multiply_q8_rows(up_pack,up.data(),count,e*hidden,hidden);});
+                    silu_multiply(gate.data(),up.data(),gate.data(),count*hidden);
+                    Packed down_pack;timed([&]{down_pack=pack_if(pack_need(l.down),gate.data(),count,hidden,false);});
+                    if(const auto* packed=down_pack.for_matrix(l.down))timed([&]{l.down.multiply_q8_rows(packed,expert_out.data(),count,e*width,width);});
+                    else timed([&]{l.down.multiply_batch_rows(gate.data(),expert_out.data(),count,e*width,width);});
+                } else if(expert_split_hidden)timed([&]{project_split_expert(l,local_in.data(),expert_out.data(),count,e);});
                 else {timed([&]{l.gate.multiply_batch_rows(local_in.data(),gate.data(),count,e*hidden,hidden);});
                 timed([&]{l.up.multiply_batch_rows(local_in.data(),up.data(),count,e*hidden,hidden);});
                 silu_multiply(gate.data(),up.data(),gate.data(),count*hidden);
@@ -855,8 +888,10 @@ struct LlamaModel::Impl {
                 { TraceScope scope(trace,TraceOp::Attention);
                 for(std::size_t h=0;h<heads;++h) {
                     auto kh=h/(heads/kv_heads);
-                    if(!attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
-                        attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width)) throw std::runtime_error("invalid attention");
+                    const bool ok=split_history_attention && pool && pool->size()>1
+                        ? attention_split_history(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,pos+1,head_dim,kv_width,*pool)
+                        : attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width);
+                    if(!ok)throw std::runtime_error("invalid attention");
                 }
                 }
                 auto out_q8=pack_if(pack_need(l.o),attn.data(),1,q_width);
@@ -1011,6 +1046,7 @@ std::size_t LlamaModel::moe_expert_count() const {return impl_->expert_count;}
 std::size_t LlamaModel::moe_layer_count() const {return impl_->expert_count?impl_->layers.size():0;}
 bool LlamaModel::draft_expert_lookahead_enabled() const {return impl_->expert_cache && impl_->draft_lookahead;}
 void LlamaModel::set_tensor_observer(TensorObserver observer,void* user) { impl_->observer=observer;impl_->observer_user=user; }
+void LlamaModel::set_split_history_attention(bool enabled) { impl_->split_history_attention=enabled; }
 void LlamaModel::set_observe_all_prefill_tokens(bool enabled) { impl_->observe_all_prefill=enabled; }
 void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::vector<float>& values) const {
     if(&keys==&values)throw std::invalid_argument("KV output vectors must be distinct");

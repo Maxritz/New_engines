@@ -1,4 +1,5 @@
 #include "engine/ops.h"
+#include "engine/thread_pool.h"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -11,6 +12,15 @@ static bool near(float a, float b, float tol=1e-5f) { return std::abs(a-b) < tol
 int main() {
     using namespace engine::cpu;
     try {
+        {float rot[]={1,2,3,4,99,100};check(rope_qwen35_text(rot,6,4,0,10000,1));check(rot[0]==1&&rot[4]==99&&rot[5]==100);check(!rope_qwen35_text(rot,6,3,1,10000,1));check(!rope_qwen35_text(nullptr,6,4,1,10000,1));}
+        // Dense Sylvester oracle with signs and multiple transform blocks.
+        for(std::size_t block : {1u,2u,4u,8u,16u}){const auto width=3*block;std::vector<float> input(width),got(width);std::vector<std::int32_t> signs(width);
+            for(std::size_t i=0;i<width;++i){input[i]=float(int(i%9)-4)/5;signs[i]=i%3?-1:1;}got=input;
+            check(prism_hadamard(got.data(),width,block,signs.data(),false));
+            for(std::size_t base=0;base<width;base+=block)for(std::size_t r=0;r<block;++r){double want=0;for(std::size_t c=0;c<block;++c){auto bits=r&c;int parity=0;while(bits){parity^=int(bits&1);bits>>=1;}want+=(parity?-1:1)*double(signs[base+c])*input[base+c];}check(std::abs(got[base+r]-want/std::sqrt(double(block)))<2e-6);}
+            check(prism_hadamard(got.data(),width,block,signs.data(),true));for(std::size_t i=0;i<width;++i)check(std::abs(got[i]-input[i])<2e-6);
+            auto before=got;signs[width-1]=0;check(!prism_hadamard(got.data(),width,block,signs.data(),false)&&got==before);check(!prism_hadamard(got.data(),width,3,nullptr,false)&&got==before);
+        }
         float x[] = {3,4}, w[] = {1,2}, out[] = {99,99};
         check(rms_norm(x,w,out,2,1e-5f));
         const float scale = 1 / std::sqrt(12.5f + 1e-5f);
@@ -62,6 +72,21 @@ int main() {
             got[0]=42;check(!attention_tiled_causal(query.data(),key.data(),val.data(),got.data(),scratch.data(),n,prefix,dim,dim-1,ks)&&got[0]==42);
             check(!attention_tiled_causal(query.data(),key.data(),val.data(),got.data(),scratch.data(),n,std::numeric_limits<std::size_t>::max(),dim,qs,ks));
         }
+        // Independent FP64 full-softmax oracle, including uneven partitions,
+        // long histories, extreme scores, strided GQA and failure atomicity.
+        for(std::size_t threads:{1u,2u,4u}){ThreadPool pool(threads);
+          for(std::size_t len:{1u,2u,3u,31u,65u,513u})for(std::size_t dim:{3u,16u,33u}){
+            const auto stride=dim+7;std::vector<float> query(dim),keys(len*stride),vals(len*stride),got(dim,-33);
+            for(std::size_t j=0;j<dim;++j)query[j]=float(int((j*13)%19)-9)*7;
+            for(std::size_t t=0;t<len;++t)for(std::size_t j=0;j<dim;++j){keys[t*stride+j]=float(int((t*7+j*11)%23)-11)*4;vals[t*stride+j]=float(int((t*13+j*5)%29)-14)/7;}
+            std::vector<double> logits(len);double maximum=-std::numeric_limits<double>::infinity();
+            for(std::size_t t=0;t<len;++t){double dot=0;for(std::size_t j=0;j<dim;++j)dot+=double(query[j])*keys[t*stride+j];logits[t]=dot/std::sqrt(double(dim));maximum=std::max(maximum,logits[t]);}
+            double denominator=0;for(auto& x:logits){x=std::exp(x-maximum);denominator+=x;}
+            check(attention_split_history(query.data(),keys.data(),vals.data(),got.data(),len,dim,stride,pool));
+            for(std::size_t j=0;j<dim;++j){double expected=0;for(std::size_t t=0;t<len;++t)expected+=logits[t]*vals[t*stride+j];check(std::abs(got[j]-expected/denominator)<2e-6);}
+            got[0]=42;check(!attention_split_history(query.data(),keys.data(),vals.data(),got.data(),len,dim,dim-1,pool)&&got[0]==42);
+            keys[0]=std::numeric_limits<float>::quiet_NaN();check(!attention_split_history(query.data(),keys.data(),vals.data(),got.data(),len,dim,stride,pool)&&got[0]==42);
+          }}
         check(!attention(q,kv.keys(),kv.values(),out,0,2));
         check(kv.rewind(1) && !kv.rewind(2) && kv.append(k2,b) && kv.append(k1,a) && !kv.append(k1,a));
         kv.reset(); check(kv.size()==0 && kv.append(k2,b) && kv.keys()[1]==1);

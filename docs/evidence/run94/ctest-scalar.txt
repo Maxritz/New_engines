@@ -1,0 +1,7 @@
+Test project /home/user/New_engines/build/attention-scalar
+    Start 17: llama_model_test
+1/1 Test #17: llama_model_test .................   Passed    2.27 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   2.27 sec

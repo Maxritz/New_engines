@@ -1,0 +1,17 @@
+Test project /home/user/New_engines/build/ref-tests
+    Start 28: falcon_h1_fixture_create
+1/6 Test #28: falcon_h1_fixture_create .........   Passed    0.01 sec
+    Start 29: falcon_h1_fixture_reference
+2/6 Test #29: falcon_h1_fixture_reference ......   Passed    0.03 sec
+    Start 30: qwen35_fixture_create
+3/6 Test #30: qwen35_fixture_create ............   Passed    0.01 sec
+    Start 31: qwen35_fixture_reference
+4/6 Test #31: qwen35_fixture_reference .........   Passed    0.03 sec
+    Start 32: qwen35_prism_fixture_create
+5/6 Test #32: qwen35_prism_fixture_create ......   Passed    0.02 sec
+    Start 33: qwen35_prism_fixture_reference
+6/6 Test #33: qwen35_prism_fixture_reference ...   Passed    0.03 sec
+
+100% tests passed out of 6
+
+Total Test time (real) =   0.14 sec

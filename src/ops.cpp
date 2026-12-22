@@ -1,5 +1,6 @@
 #include "engine/ops.h"
 #include "engine/cpu.h"
+#include "engine/thread_pool.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -11,6 +12,19 @@
 #endif
 
 namespace engine::cpu {
+bool prism_hadamard(float* values,std::size_t width,std::size_t block,const std::int32_t* signs,bool inverse) {
+    if(!values || !width || !block || (block&(block-1)) || width%block)return false;
+    if(signs)for(std::size_t i=0;i<width;++i)if(signs[i]!=1 && signs[i]!=-1)return false;
+    if(!inverse && signs)for(std::size_t i=0;i<width;++i)values[i]*=float(signs[i]);
+    const float scale=1.f/std::sqrt(float(block));
+    for(std::size_t start=0;start<width;start+=block) {
+        for(std::size_t half=1;half<block;half*=2)for(std::size_t group=0;group<block;group+=2*half)
+            for(std::size_t j=0;j<half;++j){const auto a=values[start+group+j],b=values[start+group+j+half];values[start+group+j]=a+b;values[start+group+j+half]=a-b;}
+        for(std::size_t j=0;j<block;++j)values[start+j]*=scale;
+    }
+    if(inverse && signs)for(std::size_t i=0;i<width;++i)values[i]*=float(signs[i]);
+    return true;
+}
 bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, float epsilon) {
     if (!n || !(epsilon > 0) || !std::isfinite(epsilon)) return false;
     double sum = 0;
@@ -18,6 +32,12 @@ bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, fl
     const float scale = float(1.0 / std::sqrt(sum / double(n) + epsilon));
     for (std::size_t i = 0; i < n; ++i) out[i] = x[i] * scale * weight[i];
     return true;
+}
+bool rms_norm_ggml(const float* x,const float* weight,float* out,std::size_t n,float epsilon) {
+    if(!x||!weight||!out||!n||!(epsilon>0)||!std::isfinite(epsilon))return false;
+    double sum=0;for(std::size_t i=0;i<n;++i){float square=x[i]*x[i];sum+=square;}
+    const float mean=float(sum/double(n)),scale=1.f/std::sqrt(mean+epsilon);
+    for(std::size_t i=0;i<n;++i)out[i]=x[i]*scale*weight[i];return true;
 }
 bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base) {
     if (!n || n % 2 || !(base > 0) || !std::isfinite(base)) return false;
@@ -27,6 +47,13 @@ bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base)
         float a = x[i], b = x[i+1];
         x[i] = a*c - b*s; x[i+1] = a*s + b*c;
     }
+    return true;
+}
+bool rope_qwen35_text(float* x,std::size_t width,std::size_t n,std::size_t position,float base,float freq_scale) {
+    if(!x||!n||n%2||n>width||!(base>0)||!std::isfinite(base)||!(freq_scale>0)||!std::isfinite(freq_scale))return false;
+    // ggml advances theta in float, rather than evaluating each power anew.
+    float theta=float(position),step=std::pow(base,-2.f/float(n));
+    for(std::size_t i=0;i<n/2;++i){float t=theta*freq_scale,c=std::cos(t),s=std::sin(t),a=x[i],b=x[i+n/2];x[i]=a*c-b*s;x[i+n/2]=a*s+b*c;theta*=step;}
     return true;
 }
 void silu_multiply(const float* gate, const float* up, float* out, std::size_t n) {
@@ -81,6 +108,44 @@ bool attention(const float* query,const float* keys,const float* values,
     if(length>std::numeric_limits<std::size_t>::max()-width) return false;
     std::vector<double> scores(length+width);
     return attention_strided(query,keys,values,out,scores.data(),length,width,width);
+}
+bool attention_split_history(const float* query,const float* keys,const float* values,
+                             float* out,std::size_t length,std::size_t width,
+                             std::size_t stride,ThreadPool& pool) {
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(!query||!keys||!values||!out||!length||!width||stride<width ||
+       (length-1)>(max-width)/stride || width>max-2)return false;
+    const auto parts=std::min(length,pool.size());
+    if(parts>max/(width+2))return false;
+    std::vector<double> partial(parts*(width+2),0.0);
+    std::vector<unsigned char> failed(parts,0);
+    const double scale=1.0/std::sqrt(double(width));
+    pool.run(parts,[&](std::size_t begin,std::size_t end){
+        for(auto p=begin;p<end;++p){
+            const auto base=length/parts,extra=length%parts;
+            const auto start=p*base+std::min(p,extra),stop=start+base+(p<extra);
+            auto* accum=partial.data()+p*(width+2);double maximum=-std::numeric_limits<double>::infinity(),denom=0;
+            for(auto t=start;t<stop;++t){double dot=0;const auto* k=keys+t*stride;
+#ifdef ENGINE_OPS_X86
+                static const bool avx=cpu_features().avx2;
+                if(avx && width>=16)dot=dot_attention_avx(query,k,width);else
+#endif
+                for(std::size_t i=0;i<width;++i)dot+=double(query[i])*k[i];
+                const double score=dot*scale;if(!std::isfinite(score)){failed[p]=1;break;}
+                const auto new_max=std::max(maximum,score);
+                const auto previous=std::isinf(maximum)?0.0:std::exp(maximum-new_max);
+                const auto weight=std::exp(score-new_max);denom=denom*previous+weight;
+                const auto* v=values+t*stride;for(std::size_t i=0;i<width;++i)accum[i]=accum[i]*previous+weight*v[i];
+                maximum=new_max;
+            }
+            accum[width]=maximum;accum[width+1]=denom;
+        }
+    });
+    if(std::any_of(failed.begin(),failed.end(),[](unsigned char f){return f!=0;}))return false;
+    double maximum=-std::numeric_limits<double>::infinity();for(std::size_t p=0;p<parts;++p)maximum=std::max(maximum,partial[p*(width+2)+width]);
+    std::vector<double> result(width,0.0);double denom=0;
+    for(std::size_t p=0;p<parts;++p){const auto* a=partial.data()+p*(width+2);const double factor=std::exp(a[width]-maximum);denom+=factor*a[width+1];for(std::size_t i=0;i<width;++i)result[i]+=factor*a[i];}
+    for(std::size_t i=0;i<width;++i)out[i]=float(result[i]/denom);return true;
 }
 bool attention_tiled_causal(const float* q,const float* keys,const float* values,float* out,
                             double* scratch,std::size_t queries,std::size_t prefix,

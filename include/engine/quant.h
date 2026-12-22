@@ -12,11 +12,16 @@ struct Q8ActivationBlock { float scale; std::int32_t sum; std::int8_t values[32]
 // Internal adapted ggml Q8_0 / Q8_K blocks; Q8_K may contain -128 and
 // must only be used with non-negative Q4_K weight codes.
 std::vector<Q8ActivationBlock> pack_ggml_q8_1_activations(const float* x,std::size_t count,std::size_t cols);
+// Match ggml's x86 AVX quantize_row_q8_0 (nearest-even and 127/max),
+// falling back to its scalar reference rounding on other CPUs.
+std::vector<Q8ActivationBlock> pack_ggml_cpu_q8_activations(const float* x,std::size_t count,std::size_t cols);
 std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size_t count,std::size_t cols,bool k_format);
 std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t count,std::size_t cols);
-// IQ4_NL (20), Q4_K (12), Q5_0 (6), Q5_1 (7), or Q8_0 (8),
+// IQ4_NL (20), Q4_K (12), Q6_K (14), Q5_0 (6), Q5_1 (7), Q8_0 (8), or PTQ1_0 (143),
 // output batch-major [count,rows]. No overlap.
 // Signed-weight types 6, 7, 8 and 20 require values in [-127,127].
+// PTQ1_0 requires cols divisible by 128 and four Q8 blocks per weight block.
+// Q6_K requires Q8_K packing with a shared scale for each 256 elements.
 // x must contain count*(cols/32) appropriately formatted blocks, and weights
 // and y must have the corresponding matrix/output sizes. Returns false for
 // unsupported type/dimensions before writing output.
@@ -24,6 +29,9 @@ bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_q4k_scales=false);
 // Convert a little-endian IEEE binary16 representation.
 float fp16_to_fp32(const std::uint8_t* bytes);
+// Decode one PTQ1_0 block (128 weights, 28 bytes).
+bool dequant_ptq1_0_block(const std::uint8_t* block, float* output);
+bool gemv_ptq1_0(const std::uint8_t* weights, const float* input, float* output, std::size_t rows, std::size_t cols);
 // Decode one 256-element GGUF Q4_K/Q5_K/Q6_K/IQ4_XS block. Caller supplies
 // 144/176/210/136 bytes respectively and 256 output floats. Returns false for
 // other types, without modifying output.

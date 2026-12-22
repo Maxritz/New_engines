@@ -28,6 +28,40 @@ float fp16_to_fp32(const std::uint8_t* p) {
     else bits = sign | ((exp + 112) << 23) | (frac << 13);
     float result; std::memcpy(&result, &bits, sizeof(result)); return result;
 }
+// GGUF PTQ1_0 is a 128-value ternary block: 24 five-trit bytes,
+// two four-trit bytes, followed by a little-endian binary16 scale.
+bool dequant_ptq1_0_block(const std::uint8_t* p,float* out) {
+    if(!p || !out)return false;
+    const float scale=fp16_to_fp32(p+26);
+    constexpr unsigned powers[]={1,3,9,27,81};
+    std::size_t dst=0;
+    for(std::size_t group=0;group<2;++group) {
+        const std::size_t width=group==0?16:8,base=group==0?0:16;
+        for(unsigned n=0;n<5;++n)for(std::size_t j=0;j<width;++j) {
+            const auto q=std::uint8_t(unsigned(p[base+j])*powers[n]);
+            out[dst++]=float(int((unsigned(q)*3)>>8)-1)*scale;
+        }
+    }
+    for(unsigned n=0;n<4;++n)for(std::size_t j=0;j<2;++j) {
+        const auto q=std::uint8_t(unsigned(p[24+j])*powers[n]);
+        out[dst++]=float(int((unsigned(q)*3)>>8)-1)*scale;
+    }
+    return true;
+}
+bool gemv_ptq1_0(const std::uint8_t* weights,const float* input,float* output,std::size_t rows,std::size_t cols) {
+    const auto max=std::numeric_limits<std::size_t>::max();
+    if(cols%128 || (rows && cols && (!weights || !input)) || (rows && !output) ||
+       (cols/128 && rows>max/(cols/128)) || rows*(cols/128)>max/28)return false;
+    for(std::size_t r=0;r<rows;++r) {
+        float sum=0;
+        for(std::size_t b=0;b<cols/128;++b) {
+            float values[128];dequant_ptq1_0_block(weights+(r*(cols/128)+b)*28,values);
+            for(std::size_t j=0;j<128;++j)sum+=values[j]*input[b*128+j];
+        }
+        output[r]=sum;
+    }
+    return true;
+}
 #ifdef ENGINE_QUANT_X86
 __attribute__((target("avx2,fma")))
 static void pack_q8_blocks_avx(const float* x,Q8ActivationBlock* out,std::size_t blocks) {
@@ -115,6 +149,19 @@ std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size
             block.affine_sum=block.scale*block.sum;
         }
     }return out;
+}
+std::vector<Q8ActivationBlock> pack_ggml_cpu_q8_activations(const float* x,std::size_t count,std::size_t cols){
+    auto out=pack_ggml_q8_activations(x,count,cols,false);
+#ifdef ENGINE_QUANT_X86
+    if(cpu_features().avx2){
+        for(std::size_t b=0;b<out.size();++b){const float* p=x+b*32;float amax=0;for(int j=0;j<32;++j)amax=std::max(amax,std::abs(p[j]));
+            const float inv=amax?127.f/amax:0.f;
+            ggml_pack_block_avx(p,inv,true,out[b]);
+            out[b].affine_sum=out[b].scale*out[b].sum;
+        }
+    }
+#endif
+    return out;
 }
 std::vector<Q8ActivationBlock> pack_ggml_q8_1_activations(const float* x,std::size_t count,std::size_t cols){
     auto out=pack_ggml_q8_activations(x,count,cols,false);
@@ -1208,8 +1255,84 @@ bool gemv_avx(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std
 
 }
 #endif
+#ifdef ENGINE_QUANT_X86
+// Q6_K unpack to signed bytes and accumulate Q8_K in exact integer lanes.
+__attribute__((target("avx2")))
+static void q6_k_q8_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols,std::size_t count){
+    const auto blocks=cols/256;const auto mask4=_mm256_set1_epi8(15),mask2=_mm256_set1_epi8(3),minus32=_mm256_set1_epi8(32);
+    for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sums[8]={};for(std::size_t b=0;b<blocks;++b){const auto* p=weights+(r*blocks+b)*210;auto acc=_mm256_setzero_si256();
+        for(int half=0;half<2;++half){auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+128+half*32));for(int part=0;part<4;++part){auto raw=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+half*64+(part%2)*32));auto lo=part<2?_mm256_and_si256(raw,mask4):_mm256_and_si256(_mm256_srli_epi16(raw,4),mask4);auto hb=_mm256_and_si256(_mm256_srli_epi16(hi,2*part),mask2);auto q=_mm256_sub_epi8(_mm256_or_si256(lo,_mm256_slli_epi16(hb,4)),minus32);const auto& act=x[t*(cols/32)+b*8+half*4+part];auto a=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
+            for(int side=0;side<2;++side){auto qq=side?_mm256_extracti128_si256(q,1):_mm256_castsi256_si128(q);auto aa=side?_mm256_extracti128_si256(a,1):_mm256_castsi256_si128(a);auto prod=_mm256_mullo_epi16(_mm256_cvtepi8_epi16(qq),_mm256_cvtepi8_epi16(aa));auto pair=_mm_add_epi16(_mm256_castsi256_si128(prod),_mm256_extracti128_si256(prod,1));const auto rawscale=p[192+half*8+part*2+side];const int scale=rawscale<128?int(rawscale):int(rawscale)-256;acc=_mm256_add_epi32(acc,_mm256_mullo_epi32(_mm256_cvtepi16_epi32(pair),_mm256_set1_epi32(scale)));}
+        }}alignas(32) int lanes[8];_mm256_store_si256(reinterpret_cast<__m256i*>(lanes),acc);const auto scale=fp16_to_fp32(p+208)*x[t*(cols/32)+b*8].scale;for(int j=0;j<8;++j)sums[j]+=scale*float(lanes[j]);}
+        float sum=0;for(auto v:sums)sum+=v;y[t*rows+r]=sum;
+    }
+}
+// PTQ radix-3 groups expanded in SIMD, with exact integer Q8 dot products.
+__attribute__((target("avx2")))
+static __m128i ptq_digits(__m128i bytes,int power){
+    const auto mask=_mm_set1_epi16(255),p=_mm_set1_epi16(short(power));
+    auto lo=_mm_and_si128(_mm_mullo_epi16(_mm_and_si128(bytes,mask),p),mask);
+    auto hi=_mm_slli_epi16(_mm_mullo_epi16(_mm_srli_epi16(bytes,8),p),8);
+    auto v=_mm_xor_si128(_mm_or_si128(lo,hi),_mm_set1_epi8(char(0x80)));
+    auto a=_mm_cmpgt_epi8(v,_mm_set1_epi8(char(85^128))),b=_mm_cmpgt_epi8(v,_mm_set1_epi8(char(170^128)));
+    return _mm_sub_epi8(_mm_sub_epi8(_mm_set1_epi8(-1),a),b);
+}
+__attribute__((target("avx2")))
+static void ptq_q8_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols,std::size_t count){
+    constexpr int powers[]={1,3,9,27,81};const auto blocks=cols/128;
+    for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sum=0;for(std::size_t b=0;b<blocks;++b){
+        const auto* p=weights+(r*blocks+b)*28;alignas(32) std::int8_t q[128];auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p));auto hi=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p+16));
+        for(int j=0;j<5;++j){_mm_storeu_si128(reinterpret_cast<__m128i*>(q+j*16),ptq_digits(lo,powers[j]));_mm_storel_epi64(reinterpret_cast<__m128i*>(q+80+j*8),ptq_digits(hi,powers[j]));}
+        for(int j=0;j<4;++j)for(int k=0;k<2;++k)q[120+j*2+k]=std::int8_t(int((unsigned(std::uint8_t(unsigned(p[24+k])*powers[j]))*3)>>8)-1);
+        float partial=0;for(int j=0;j<4;++j){const auto& a=x[t*(cols/32)+b*4+j];auto w=_mm256_load_si256(reinterpret_cast<const __m256i*>(q+j*32));auto av=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(a.values));
+            auto wl=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(w)),wh=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(w,1));
+            auto al=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(av)),ah=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(av,1));
+            auto sums=_mm256_add_epi32(_mm256_madd_epi16(wl,al),_mm256_madd_epi16(wh,ah));alignas(32) int vals[8];_mm256_store_si256(reinterpret_cast<__m256i*>(vals),sums);int dot=0;for(int v:vals)dot+=v;partial+=a.scale*float(dot);}
+        sum+=fp16_to_fp32(p+26)*partial;
+    }y[t*rows+r]=sum;}
+}
+#endif
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
+    if(type==14){
+        const auto max=std::numeric_limits<std::size_t>::max();
+        if(cols%256||(count&&rows&&!y)||(count&&cols&&!x)||(rows&&cols&&!weights)||(rows&&count>max/rows)||(cols/32&&count>max/(cols/32))||(cols/256&&rows>max/(cols/256))||rows*(cols/256)>max/210)return false;
+        // Q8_K has one FP32 scale for each eight consecutive 32-element blocks.
+        for(std::size_t t=0;t<count;++t)for(std::size_t b=0;b<cols/256;++b){const auto* blocks=x+t*(cols/32)+b*8;if(!std::isfinite(blocks[0].scale))return false;for(int i=1;i<8;++i)if(blocks[i].scale!=blocks[0].scale)return false;}
+#ifdef ENGINE_QUANT_X86
+        if(cpu_features().avx2){q6_k_q8_avx(weights,x,y,rows,cols,count);return true;}
+#endif
+        for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sums[8]={};
+            for(std::size_t b=0;b<cols/256;++b){const auto* p=weights+(r*(cols/256)+b)*210;int accum[8]={};
+                for(std::size_t i=0;i<256;++i){const auto half=i/128,local=i%128,part=local/32,lane=local%32;const auto raw=p[half*64+(part%2)*32+lane];const int lo=part<2?raw&15:raw>>4;const int hi=(p[128+half*32+lane]>>(2*part))&3;const auto rawscale=p[192+half*8+part*2+lane/16];const int scale=rawscale<128?int(rawscale):int(rawscale)-256;const auto& act=x[t*(cols/32)+b*8+i/32];accum[i%8]+=scale*((lo|(hi<<4))-32)*int(act.values[i%32]);}
+                const auto d=fp16_to_fp32(p+208)*x[t*(cols/32)+b*8].scale;for(int i=0;i<8;++i)sums[i]+=d*float(accum[i]);
+            }float sum=0;for(float v:sums)sum+=v;y[t*rows+r]=sum;
+        }return true;
+    }
+    if(type==143) {
+        const auto max=std::numeric_limits<std::size_t>::max();
+        if(cols%128 || (count && rows && !y) || (count && cols && !x) || (rows && cols && !weights) ||
+           (rows && count>max/rows) || (cols/32 && count>max/(cols/32)) ||
+           (cols/128 && rows>max/(cols/128)) || rows*(cols/128)>max/28)return false;
+#ifdef ENGINE_QUANT_X86
+        if(cpu_features().avx2){ptq_q8_avx(weights,x,y,rows,cols,count);return true;}
+#endif
+        for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t) {
+            float sum=0;
+            for(std::size_t b=0;b<cols/128;++b) {
+                const auto* p=weights+(r*(cols/128)+b)*28;
+                constexpr unsigned powers[]={1,3,9,27,81};int q[128];std::size_t n=0;
+                for(std::size_t group=0;group<2;++group){const auto width=group?8u:16u,offset=group?16u:0u;
+                    for(auto power:powers)for(std::size_t j=0;j<width;++j)q[n++]=int((unsigned(std::uint8_t(unsigned(p[offset+j])*power))*3)>>8)-1;}
+                for(std::size_t power=0;power<4;++power)for(std::size_t j=0;j<2;++j)q[n++]=int((unsigned(std::uint8_t(unsigned(p[24+j])*powers[power]))*3)>>8)-1;
+                float partial=0;
+                for(std::size_t sub=0;sub<4;++sub){const auto& act=x[t*(cols/32)+b*4+sub];int dot=0;for(std::size_t j=0;j<32;++j)dot+=q[sub*32+j]*int(act.values[j]);partial+=act.scale*float(dot);}
+                sum+=fp16_to_fp32(p+26)*partial;
+            }
+            y[t*rows+r]=sum;
+        }
+        return true;
+    }
     if((type!=20 && type!=12 && type!=6 && type!=7 && type!=8) || (type==12?cols%256:cols%32) ||
        (count && rows && !y) || (count && cols && !x) || (rows && cols && !weights) ||
        (rows && count>std::numeric_limits<std::size_t>::max()/rows) ||

@@ -66,12 +66,13 @@ public:
     // Packed FP32 Q8 four-token projection into four nonoverlapping slices.
     // Each output points to count writable floats and is offset to first row.
     bool multiply_batch4_q8_packed_rows_scattered(const float* input,float* const output[4],std::size_t first,std::size_t count) const;
-    bool supports_q8_activations() const { return data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==6 || data_.descriptor.type==7 || data_.descriptor.type==8; }
+    bool supports_q8_activations() const { return data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==14 || data_.descriptor.type==6 || data_.descriptor.type==7 || data_.descriptor.type==8 || data_.descriptor.type==143; }
     void set_q4k_scale_cache(bool enabled) { q4k_scale_cache_=enabled; }
     // Experimental quantized activations; packed has count*(cols/32) blocks.
+    // Q6_K requires ggml Q8_K packing (one shared scale per eight blocks).
     // Signed-weight integer dots (Q8_0, Q5_0, IQ4_NL) require activations in
     // [-127,127], including for Q8_0 weights of -128. Q8_K may contain -128
-    // only when paired with unsigned Q4_K codes.
+    // when paired with Q4_K or Q6_K weights.
     void multiply_q8(const Q8ActivationBlock* packed,float* output,std::size_t count) const;
     // Output is contiguous [count,row_count].
     void multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const;

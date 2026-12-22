@@ -1,0 +1,7 @@
+4530e23270a6d107055c56fb89b86d70  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.001
+5b70eea4a50e121bd053a19b34433eca  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.002
+e85e10d3a03bd25e3a777259b0a38c90  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.003
+623089f04dab4d7fa5f4b8327b0d3bc5  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.004
+47435ff83781e097abf365dafcb63c9a  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.005
+8e458e6fb9930692a1751003fe20eb6a  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.006
+a16cc1a94150f1596ef35a281b5d08e4  google_drive/Ternary-Bonsai-2-2B-PTQ1_0.gguf.007
