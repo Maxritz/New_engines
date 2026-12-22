@@ -61,6 +61,12 @@ Branch work initiated from main commit `5cf262e5e617a6c8a0e4147a820143e1b1c6a6e5
 - [x] After these edits: Release CTest 26/26; forced-scalar targeted 6/6; ASan/UBSan targeted 6/6; optional pinned-llama independent Falcon, Qwen and Prism fixture setup/reference 6/6. Evidence `ctest-final-*.txt`.
 - [ ] Next numerical investigation: the previously downloaded local `google_drive/Tiny-Moe.Q4_K_M.gguf` did not persist into this environment. Re-download it for same-model MoE/routing and Q6_K activation comparisons, verify MD5 before use and delete the local copy when finished, before downloading any other model. Drive original remains untouched.
 
+### Run 98: route weights vs reference
+Added a route-weight observer to the two-expert and general top-k paths. Weights match the reference for all layers except 10 and 11, where differences (1.4e-5 and 2.7e-5) directly follow the layer-10 residual noise (`l_out-9 1.1e-5 → attn_out-10 4.7e-4 → ffn_moe_out-10 1.4e-2 → attn_norm-11 5.9e-3 → out 0.06-0.2`). This corroborates the Run 96 diagnosis: later-token divergence is quantization-threshold amplification, not a reduction-order bug. Route ID sets and order match for all four tokens. Evidence: `docs/SHERLOCK_RUN98_ROUTE_WEIGHTS.md` and `docs/evidence/run97/tiny-route-weights.txt`.
+
+### Run 97: post-merge verification
+Runs on the new `arena/5407c901-new-engines` branch (off the merged `cdf7e1d`). Fresh reference (llama.cpp `de66854b32405bd7a174e32a4b7f6782cc960ed9`) and fresh Release build: 37/37 tests pass. Tiny-MoE re-downloaded (MD5-verified): token 0 `1.90735e-06`, tokens 1-3 `0.296113/0.203306/0.165638`, argmaxes and route sets/order match all four tokens. Later-token parity remains open. Full details: `docs/SHERLOCK_RUN97_POST_MERGE_VERIFY.md` and `docs/evidence/run97/`.
+
 ## CPU-first unified backlog and research triage
 
 - [x] Created `docs/CPU_EXECUTION_CHECKLIST.md` with sequenced, gated tasks spanning this checkout's remaining gaps and the separate attached RDNA2 register; created `docs/CPU_REFERENCE_REGISTER.md` indexing 116 linked references. The attachment's RDNA2 claims and later-dated entries are not verified here. Only four papers had selected passages checked so far; full review remains open.

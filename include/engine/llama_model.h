@@ -28,6 +28,9 @@ using TensorObserver = void (*)(void* user, const char* name, std::size_t layer,
 // exceptions cause normal forward rollback; side effects are not rolled back.
 using MoeRouteObserver = void (*)(void* user, std::size_t layer, const std::size_t* ids,
                                   std::size_t tokens, std::size_t experts_used);
+// Same selection; provides per-slot weights in the same token-major order.
+using MoeRouteWeightObserver = void (*)(void* user, std::size_t layer, const float* weights,
+                                      std::size_t tokens, std::size_t experts_used);
 // One token for an existing independent sequence; results follow input order.
 struct SequenceToken { std::uint64_t sequence_id; std::int32_t token; };
 // Limits and counters cover retained per-worker general MoE vector capacity,
@@ -130,6 +133,9 @@ public:
     void set_moe_route_observer(MoeRouteObserver observer, void* user = nullptr);
     MoeRouteObserver moe_route_observer() const;
     void* moe_route_observer_user() const;
+    void set_moe_route_weight_observer(MoeRouteWeightObserver observer, void* user = nullptr);
+    MoeRouteWeightObserver moe_route_weight_observer() const;
+    void* moe_route_weight_observer_user() const;
     std::size_t moe_expert_count() const;
     std::size_t moe_layer_count() const;
     bool draft_expert_lookahead_enabled() const;
