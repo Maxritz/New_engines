@@ -1,0 +1,3 @@
+mode=llama context=256 prefix=128 threads=2 vocab=32000 load_and_init_ms=35.9373 prefill_argmax_ms=28.9898 first_token=583 process_peak_rss_kib=38376 model_load_page_cache=uncontrolled ttft_excludes_tokenization_and_io=true
+mode=llama context=256 prefix=128 threads=2 vocab=32000 load_and_init_ms=36.2353 prefill_argmax_ms=35.0066 first_token=583 process_peak_rss_kib=38260 model_load_page_cache=uncontrolled ttft_excludes_tokenization_and_io=true
+mode=llama context=256 prefix=128 threads=2 vocab=32000 load_and_init_ms=35.5316 prefill_argmax_ms=30.8505 first_token=583 process_peak_rss_kib=38452 model_load_page_cache=uncontrolled ttft_excludes_tokenization_and_io=true

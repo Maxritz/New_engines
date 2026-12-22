@@ -1,0 +1,2 @@
+58e4a0c44851897f4007f9c9018822348f7d74851790fa0ea1370ed82c36e003  build/models/tinyllama.gguf
+9db93f52244f962b30bca9ca685c9aa3d388dfa6645d15eed3144fa5aa61b4af  build/models/tiny-llm.gguf

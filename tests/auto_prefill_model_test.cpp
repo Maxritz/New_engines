@@ -1,0 +1,21 @@
+// Optional real-model regression: automatic two-thread prefill vs explicit off.
+#include "engine/llama_model.h"
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+int main(int argc,char**argv){try{
+ if(argc!=2)throw std::invalid_argument("usage: auto_prefill_model_test MODEL.gguf");
+ for(std::size_t n:{15u,16u,17u,128u}){
+  engine::cpu::LlamaModel a(argv[1],256,512ull<<20),b(argv[1],256,512ull<<20);a.set_threads(2);b.set_threads(2);b.set_fused_ffn(false);
+  engine::cpu::Trace trace;a.set_trace(&trace);std::vector<std::int32_t> tokens(n);for(std::size_t i=0;i<n;++i)tokens[i]=1+(i*97+17)%(a.vocab_size()-1);
+  auto equal=[](const std::vector<float>& x,const std::vector<float>& y){return x.size()==y.size() && (x.empty() || std::memcmp(x.data(),y.data(),x.size()*sizeof(float))==0);};
+  auto x=a.prefill(tokens),y=b.prefill(tokens);if(!equal(x,y))throw std::runtime_error("prefill logits differ");
+  const bool used=trace.entries[static_cast<std::size_t>(engine::cpu::TraceOp::FfnFused)].calls>0;
+  if(used!=(n>=16))throw std::runtime_error("unexpected fused scheduling");a.set_trace(nullptr);
+  for(int i=0;i<32;++i){std::int32_t token=1+(i*131+23)%(a.vocab_size()-1);x=a.decode(token);y=b.decode(token);if(!equal(x,y))throw std::runtime_error("decode logits differ");}
+  std::cout<<"prefill="<<n<<" decode=32 logits=byte-equal\n";
+ }
+ }catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

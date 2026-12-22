@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include <variant>
@@ -36,6 +37,22 @@ Model inspect(const std::string& path);
 struct TensorData {
     Tensor descriptor;
     std::vector<std::uint8_t> bytes; // original GGUF little-endian representation
+};
+// Validated, reusable tensor source. Inspects once, rejects any unknown tensor
+// extents, and keeps a single read stream. The caller MUST keep the path and
+// file content immutable for this object's lifetime; size checks do not detect
+// same-size mutation. Returned tensors own their bytes. Not thread-safe.
+class TensorFile {
+public:
+    explicit TensorFile(const std::string& path);
+    ~TensorFile();
+    TensorFile(const TensorFile&) = delete;
+    TensorFile& operator=(const TensorFile&) = delete;
+    const Model& model() const;
+    TensorData read(const std::string& name, std::uint64_t max_bytes);
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
 };
 // Re-inspects the file on every call and reads only a fully validated known-type
 // tensor. max_bytes is an explicit caller allocation limit. Rejects files with

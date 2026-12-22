@@ -761,6 +761,18 @@ int main(int argc,char** argv) {
          }}
         make_model(path,8,true,4,8);cpu_expert_offload_io_failure_test(path);
         make_model(path,8,true,0);bad=false;try{engine::cpu::LlamaModel unsupported(path,8,1024*1024);}catch(const std::runtime_error&){bad=true;}check(bad);
+        // Automatic two-thread prefill scheduling is exactly equivalent to
+        // disabling it, including boundary lengths and committed KV state.
+        make_model(path,32);
+        for(std::size_t n:{15u,16u,17u,32u}) {
+            engine::cpu::LlamaModel automatic(path,32,1024*1024),serial(path,32,1024*1024);
+            automatic.set_threads(2);serial.set_threads(2);serial.set_fused_ffn(false);
+            engine::cpu::Trace audit;automatic.set_trace(&audit);std::vector<std::int32_t> ids(n);
+            for(std::size_t i=0;i<n;++i)ids[i]=i%8;
+            auto actual=automatic.prefill_all_logits(ids),expected=serial.prefill_all_logits(ids);
+            check(actual==expected);check((audit.entries[static_cast<std::size_t>(engine::cpu::TraceOp::FfnFused)].calls>0)==(n>=16));
+            for(std::size_t layer=0;layer<2;++layer){std::vector<float> ak,av,bk,bv;automatic.copy_kv_cache(layer,ak,av);serial.copy_kv_cache(layer,bk,bv);check(ak==bk && av==bv);}
+        }
         make_model(path,32);prompt_lookup_model_test(path);greedy_tree_test(path);
         make_model(path,32,true,4,8,true);prompt_lookup_model_test(path);greedy_tree_test(path);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;

@@ -7,6 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_set>
+#include <unordered_map>
 
 namespace engine::gguf {
 namespace {
@@ -30,6 +31,16 @@ public:
     }
     void skip(std::uint64_t n) {
         if (n > size - pos) throw std::runtime_error("truncated GGUF file");
+        if (!n) return;
+        // Token arrays contain many short strings. Consume them through the
+        // existing stream buffer instead of seeking for every token; retain
+        // seek for large skips to avoid reading discarded payloads.
+        if (n <= 256) {
+            file.ignore(static_cast<std::streamsize>(n));
+            if (!file || file.gcount()!=static_cast<std::streamsize>(n))throw std::runtime_error("file skip failed");
+            pos += n;
+            return;
+        }
         pos += n;
         file.seekg(static_cast<std::streamoff>(pos));
         if (!file) throw std::runtime_error("file seek failed");
@@ -168,27 +179,46 @@ Model inspect(const std::string& path) {
     }
     return model;
 }
-TensorData read_tensor(const std::string& path, const std::string& name, std::uint64_t max_bytes) {
-    const auto model = inspect(path);
-    for (const auto& tensor : model.tensors)
-        if (!tensor.byte_size) throw std::runtime_error("cannot safely load file with unknown tensor extents");
-    const auto it = std::find_if(model.tensors.begin(), model.tensors.end(), [&](const Tensor& t) { return t.name == name; });
-    if (it == model.tensors.end()) throw std::runtime_error("tensor not found: " + name);
-    if (it->byte_size > max_bytes || it->byte_size > std::numeric_limits<std::size_t>::max() ||
-        it->byte_size > static_cast<std::uint64_t>(std::numeric_limits<std::streamsize>::max()))
+struct TensorFile::Impl {
+    Model model;
+    std::ifstream file;
+    std::unordered_map<std::string,std::size_t> index;
+    explicit Impl(const std::string& path):model(inspect(path)),file(path,std::ios::binary | std::ios::ate) {
+        for(std::size_t i=0;i<model.tensors.size();++i){
+            const auto& tensor=model.tensors[i];
+            if(!tensor.byte_size)throw std::runtime_error("cannot safely load file with unknown tensor extents");
+            index.emplace(tensor.name,i);
+        }
+        if(!file || file.tellg()<0 || static_cast<std::uint64_t>(file.tellg())!=model.file_size)
+            throw std::runtime_error("model file changed or could not be reopened");
+    }
+};
+TensorFile::TensorFile(const std::string& path):impl_(std::make_unique<Impl>(path)) {}
+TensorFile::~TensorFile()=default;
+const Model& TensorFile::model() const {return impl_->model;}
+TensorData TensorFile::read(const std::string& name,std::uint64_t max_bytes) {
+    const auto found=impl_->index.find(name);
+    if(found==impl_->index.end())throw std::runtime_error("tensor not found: "+name);
+    const auto& t=impl_->model.tensors[found->second];
+    if(t.byte_size>max_bytes || t.byte_size>std::numeric_limits<std::size_t>::max() ||
+       t.byte_size>static_cast<std::uint64_t>(std::numeric_limits<std::streamsize>::max()))
         throw std::runtime_error("tensor exceeds read limit");
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file || file.tellg() < 0 || static_cast<std::uint64_t>(file.tellg()) != model.file_size)
+    auto& file=impl_->file;file.clear();file.seekg(0,std::ios::end);
+    if(!file || file.tellg()<0 || static_cast<std::uint64_t>(file.tellg())!=impl_->model.file_size)
         throw std::runtime_error("model file changed or could not be reopened");
-    const auto offset = model.data_offset + it->offset; // inspection already verified this sum
-    if (offset > static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max()))
+    const auto offset=impl_->model.data_offset+t.offset;
+    if(offset>static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max()))
         throw std::runtime_error("tensor offset exceeds stream limits");
     file.seekg(static_cast<std::streamoff>(offset));
-    TensorData result{*it, std::vector<std::uint8_t>(static_cast<std::size_t>(it->byte_size))};
-    if (!file.read(reinterpret_cast<char*>(result.bytes.data()), static_cast<std::streamsize>(result.bytes.size())))
+    TensorData result{t,std::vector<std::uint8_t>(static_cast<std::size_t>(t.byte_size))};
+    if(!file.read(reinterpret_cast<char*>(result.bytes.data()),static_cast<std::streamsize>(result.bytes.size())))
         throw std::runtime_error("failed to read tensor");
     return result;
 }
+TensorData read_tensor(const std::string& path,const std::string& name,std::uint64_t max_bytes) {
+    TensorFile source(path);return source.read(name,max_bytes);
+}
+
 namespace {
 struct ArrayLocation { std::uint64_t offset, count, file_size; };
 ArrayLocation find_array(const std::string& path, const std::string& key, std::uint32_t type, std::uint64_t max_elements) {

@@ -100,6 +100,7 @@ struct LlamaModel::Impl {
     std::size_t expert_split_hidden=0,expert_cache_budget=0;bool draft_lookahead=false;
     void set_expert_phase(ExpertCachePhase phase){if(expert_cache){expert_cache->set_phase(phase);expert_decode_phase=phase==ExpertCachePhase::Decode;}}
     bool fused_ffn=false;
+    bool auto_fused_ffn=true;
     bool short_prefill_parallel=false;
     bool fused_qkv=false;
     bool decode_ffn_parallel=false;
@@ -149,8 +150,8 @@ struct LlamaModel::Impl {
         return rope_cache.data()+begin*head_dim;
     }
     Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,const CpuExpertOffload* offload=nullptr) {
-        const auto m=gguf::inspect(path);
-        for(const auto& t:m.tensors)if(!t.byte_size)throw std::runtime_error("cannot safely load file with unknown tensor extents");
+        gguf::TensorFile source(path);
+        const auto& m=source.model();
         if(offload){expert_cache=std::make_shared<ExpertFileCache>(path,offload->cache_bytes);prefetch_next_layer=offload->prefetch_next_layer;expert_cache_budget=offload->cache_bytes;expert_split_hidden=offload->split_hidden;draft_lookahead=offload->draft_lookahead;}
         const auto* arch=find_meta(m,"general.architecture");
         if(!arch || arch->type!=8 || (arch->value!="llama" && arch->value!="qwen3moe")) throw std::runtime_error("unsupported architecture");
@@ -206,7 +207,7 @@ struct LlamaModel::Impl {
             if(desc.dimensions!=shape || !desc.byte_size) throw std::runtime_error("invalid tensor shape/type: "+name);
             if(desc.byte_size>limit-total) throw std::runtime_error("weight allocation limit exceeded");
             total+=desc.byte_size; used.insert(name);
-            return gguf::read_tensor(path,name,desc.byte_size);
+            return source.read(name,desc.byte_size);
         };
         auto matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) { return Matrix(read(name,{cols,rows})); };
         auto expert_matrix=[&](const std::string& name,std::size_t cols,std::size_t rows) {
@@ -663,7 +664,7 @@ struct LlamaModel::Impl {
                 } else {
                 auto ffn_q8=pack_if(pack_need(l.gate) | pack_need(l.up),norm.data(),n,width);
                 const auto* fq=&ffn_q8;
-                if(fused_ffn) {
+                if(fused_ffn || (auto_fused_ffn && !qwen3moe && !q8_activations && n>=16 && pool && pool->size()==2)) {
                     TraceScope scope(trace,TraceOp::FfnFused,(l.gate.byte_size()+l.up.byte_size())*n);
                     std::vector<float> observed_gate;if(observer)observed_gate.resize(n*hidden);
                     project_ffn_fused(l,norm.data(),gate.data(),up.data(),n,fq,observer?observed_gate.data():nullptr);
@@ -1010,7 +1011,7 @@ void LlamaModel::set_threads(std::size_t threads) { if(!threads || threads>64)th
     if(threads==1)impl_->pool.reset();else { impl_->pool=std::make_unique<ThreadPool>(threads); impl_->pool->set_trace(impl_->trace); } }
 std::size_t LlamaModel::threads() const { return impl_->pool?impl_->pool->size():1; }
 void LlamaModel::set_short_prefill_parallel(bool enabled) { impl_->short_prefill_parallel=enabled; }
-void LlamaModel::set_fused_ffn(bool enabled) { impl_->fused_ffn=enabled; }
+void LlamaModel::set_fused_ffn(bool enabled) { impl_->auto_fused_ffn=false;impl_->fused_ffn=enabled; }
 void LlamaModel::set_fused_qkv(bool enabled) { impl_->fused_qkv=enabled; }
 void LlamaModel::set_decode_ffn_parallel(bool enabled) { impl_->decode_ffn_parallel=enabled; }
 bool LlamaModel::set_packed_q8_head(bool enabled) {
