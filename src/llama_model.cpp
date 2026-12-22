@@ -91,6 +91,7 @@ struct LlamaModel::Impl {
     Trace* trace=nullptr;
     TensorObserver observer=nullptr; void* observer_user=nullptr; bool observe_all_prefill=false;
     MoeRouteObserver route_observer=nullptr; void* route_observer_user=nullptr;
+    MoeRouteWeightObserver route_weight_observer=nullptr; void* route_weight_observer_user=nullptr;
     void observe(const char* name,std::size_t layer,const float* data,std::size_t count) const {
         if(observer)observer(observer_user,name,layer,data,count);
     }
@@ -482,11 +483,13 @@ struct LlamaModel::Impl {
             const float selected_sum=std::max(w0+w1,6.103515625e-5f);
             weights[2*t]=w0/selected_sum; weights[2*t+1]=w1/selected_sum;
         }
-        if(route_observer){
+        if(route_observer || route_weight_observer){
             if(n>std::numeric_limits<std::size_t>::max()/2)throw std::overflow_error("MoE route observer size overflow");
-            std::vector<std::size_t> routes(n*2);
-            for(std::size_t t=0;t<n;++t){if(weights[2*t]>=weights[2*t+1]){routes[2*t]=0;routes[2*t+1]=1;}else{routes[2*t]=1;routes[2*t+1]=0;}}
-            route_observer(route_observer_user,layer,routes.data(),n,2);
+            std::vector<std::size_t> routes(n*2);std::vector<float> w(n*2);
+            for(std::size_t t=0;t<n;++t){auto hi=weights[2*t]>=weights[2*t+1]?0u:1u,lo=hi^1;
+                routes[2*t]=hi;routes[2*t+1]=lo;w[2*t]=weights[2*t+hi];w[2*t+1]=weights[2*t+lo];}
+            if(route_observer)route_observer(route_observer_user,layer,routes.data(),n,2);
+            if(route_weight_observer)route_weight_observer(route_weight_observer_user,layer,w.data(),n,2);
         }
         const bool packed_experts=ggml_q8_activations && !expert_split_hidden &&
             l.gate.supports_q8_activations() && l.up.supports_q8_activations() && l.down.supports_q8_activations();
@@ -555,6 +558,7 @@ struct LlamaModel::Impl {
         }
         }
         if(route_observer)route_observer(route_observer_user,layer,selected.data(),n,expert_used);
+        if(route_weight_observer)route_weight_observer(route_weight_observer_user,layer,weights.data(),n,expert_used);
         // Diagnostic-only occupancy; this is recorded by the submitting thread
         // before dispatch and does not change routing or worker ordering.
         if(trace) {
@@ -1065,6 +1069,9 @@ std::vector<std::vector<float>> LlamaModel::prefill_sequences_all_logits(const s
 void LlamaModel::set_moe_route_observer(MoeRouteObserver observer,void* user) {impl_->route_observer=observer;impl_->route_observer_user=user;}
 MoeRouteObserver LlamaModel::moe_route_observer() const {return impl_->route_observer;}
 void* LlamaModel::moe_route_observer_user() const {return impl_->route_observer_user;}
+void LlamaModel::set_moe_route_weight_observer(MoeRouteWeightObserver observer,void* user) {impl_->route_weight_observer=observer;impl_->route_weight_observer_user=user;}
+MoeRouteWeightObserver LlamaModel::moe_route_weight_observer() const {return impl_->route_weight_observer;}
+void* LlamaModel::moe_route_weight_observer_user() const {return impl_->route_weight_observer_user;}
 std::size_t LlamaModel::moe_expert_count() const {return impl_->expert_count;}
 std::size_t LlamaModel::moe_layer_count() const {return impl_->expert_count?impl_->layers.size():0;}
 bool LlamaModel::draft_expert_lookahead_enabled() const {return impl_->expert_cache && impl_->draft_lookahead;}
