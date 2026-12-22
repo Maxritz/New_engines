@@ -1,0 +1,459 @@
+GGUF version=3 bytes=416548640 data_offset=5954336
+meta general.architecture [8] = qwen3moe
+meta general.type [8] = model
+meta general.name [8] = Qwen3 0.6b Moe E32K16 Chat
+meta general.finetune [8] = moe-e32k16-chat
+meta general.basename [8] = qwen3
+meta general.size_label [8] = 0.6B
+meta qwen3moe.block_count [4] = 28
+meta qwen3moe.context_length [4] = 40960
+meta qwen3moe.embedding_length [4] = 1024
+meta qwen3moe.feed_forward_length [4] = 3072
+meta qwen3moe.attention.head_count [4] = 16
+meta qwen3moe.attention.head_count_kv [4] = 8
+meta qwen3moe.rope.freq_base [6] = 1000000
+meta qwen3moe.attention.layer_norm_rms_epsilon [6] = 9.99999997e-07
+meta qwen3moe.expert_count [4] = 32
+meta qwen3moe.expert_used_count [4] = 16
+meta qwen3moe.attention.key_length [4] = 128
+meta qwen3moe.attention.value_length [4] = 128
+meta qwen3moe.expert_feed_forward_length [4] = 96
+meta tokenizer.ggml.model [8] = gpt2
+meta tokenizer.ggml.pre [8] = qwen2
+meta tokenizer.ggml.tokens [9] = array(type=8, count=151936)
+meta tokenizer.ggml.token_type [9] = array(type=5, count=151936)
+meta tokenizer.ggml.merges [9] = array(type=8, count=151387)
+meta tokenizer.ggml.eos_token_id [4] = 151645
+meta tokenizer.ggml.padding_token_id [4] = 151643
+meta tokenizer.ggml.bos_token_id [4] = 151643
+meta tokenizer.ggml.add_bos_token [7] = false
+meta tokenizer.ggml.add_eos_token [7] = false
+meta tokenizer.chat_template [8] = {%- if tools %}
+    {{- '<|im_start|>system\n' }}
+    {%- if messages[0].role == 'system' %}
+        {{- messages[0].content + '\n\n' }}
+    {%- endif %}
+    {{- "# Tools\n\nYou may call one or more functions to assist with the user query.\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>" }}
+    {%- for tool in tools %}
+        {{- "\n" }}
+        {{- tool | tojson }}
+    {%- endfor %}
+    {{- "\n</tools>\n\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\n<tool_call>\n{\"name\": <function-name>, \"arguments\": <args-json-object>}\n</tool_call><|im_end|>\n" }}
+{%- else %}
+    {%- if messages[0].role == 'system' %}
+        {{- '<|im_start|>system\n' + messages[0].content + '<|im_end|>\n' }}
+    {%- endif %}
+{%- endif %}
+{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}
+{%- for message in messages[::-1] %}
+    {%- set index = (messages|length - 1) - loop.index0 %}
+    {%- if ns.multi_step_tool and message.role == "user" and message.content is string and not(message.content.startswith('<tool_response>') and message.content.endswith('</tool_response>')) %}
+        {%- set ns.multi_step_tool = false %}
+        {%- set ns.last_query_index = index %}
+    {%- endif %}
+{%- endfor %}
+{%- for message in messages %}
+    {%- if message.content is string %}
+        {%- set content = message.content %}
+    {%- else %}
+        {%- set content = '' %}
+    {%- endif %}
+    {%- if (message.role == "user") or (message.role == "system" and not loop.first) %}
+        {{- '<|im_start|>' + message.role + '\n' + content + '<|im_end|>' + '\n' }}
+    {%- elif message.role == "assistant" %}
+        {%- set reasoning_content = '' %}
+        {%- if message.reasoning_content is string %}
+            {%- set reasoning_content = message.reasoning_content %}
+        {%- else %}
+            {%- if '</think>' in content %}
+                {%- set reasoning_content = content.split('</think>')[0].rstrip('\n').split('<think>')[-1].lstrip('\n') %}
+                {%- set content = content.split('</think>')[-1].lstrip('\n') %}
+            {%- endif %}
+        {%- endif %}
+        {%- if loop.index0 > ns.last_query_index %}
+            {%- if loop.last or (not loop.last and reasoning_content) %}
+                {{- '<|im_start|>' + message.role + '\n<think>\n' + reasoning_content.strip('\n') + '\n</think>\n\n' + content.lstrip('\n') }}
+            {%- else %}
+                {{- '<|im_start|>' + message.role + '\n' + content }}
+            {%- endif %}
+        {%- else %}
+            {{- '<|im_start|>' + message.role + '\n' + content }}
+        {%- endif %}
+        {%- if message.tool_calls %}
+            {%- for tool_call in message.tool_calls %}
+                {%- if (loop.first and content) or (not loop.first) %}
+                    {{- '\n' }}
+                {%- endif %}
+                {%- if tool_call.function %}
+                    {%- set tool_call = tool_call.function %}
+                {%- endif %}
+                {{- '<tool_call>\n{"name": "' }}
+                {{- tool_call.name }}
+                {{- '", "arguments": ' }}
+                {%- if tool_call.arguments is string %}
+                    {{- tool_call.arguments }}
+                {%- else %}
+                    {{- tool_call.arguments | tojson }}
+                {%- endif %}
+                {{- '}\n</tool_call>' }}
+            {%- endfor %}
+        {%- endif %}
+        {{- '<|im_end|>\n' }}
+    {%- elif message.role == "tool" %}
+        {%- if loop.first or (messages[loop.index0 - 1].role != "tool") %}
+            {{- '<|im_start|>user' }}
+        {%- endif %}
+        {{- '\n<tool_response>\n' }}
+        {{- content }}
+        {{- '\n</tool_response>' }}
+        {%- if loop.last or (messages[loop.index0 + 1].role != "tool") %}
+            {{- '<|im_end|>\n' }}
+        {%- endif %}
+    {%- endif %}
+{%- endfor %}
+{%- if add_generation_prompt %}
+    {{- '<|im_start|>assistant\n' }}
+    {%- if enable_thinking is defined and enable_thinking is false %}
+        {{- '<think>\n\n</think>\n\n' }}
+    {%- endif %}
+{%- endif %}
+meta general.quantization_version [4] = 2
+meta general.file_type [4] = 15
+tensor output_norm.weight [1024] F32(0) bytes=4096 offset=0
+tensor token_embd.weight [1024,151936] Q6_K(14) bytes=127626240 offset=4096
+tensor blk.0.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=127630336
+tensor blk.0.attn_k_norm.weight [128] F32(0) bytes=512 offset=128220160
+tensor blk.0.attn_norm.weight [1024] F32(0) bytes=4096 offset=128220672
+tensor blk.0.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=128224768
+tensor blk.0.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=129404416
+tensor blk.0.attn_q_norm.weight [128] F32(0) bytes=512 offset=130584064
+tensor blk.0.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=130584576
+tensor blk.0.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=131444736
+tensor blk.0.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=134787072
+tensor blk.0.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=136556544
+tensor blk.0.ffn_norm.weight [1024] F32(0) bytes=4096 offset=136687616
+tensor blk.0.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=136691712
+tensor blk.1.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=138461184
+tensor blk.1.attn_k_norm.weight [128] F32(0) bytes=512 offset=139051008
+tensor blk.1.attn_norm.weight [1024] F32(0) bytes=4096 offset=139051520
+tensor blk.1.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=139055616
+tensor blk.1.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=140235264
+tensor blk.1.attn_q_norm.weight [128] F32(0) bytes=512 offset=141414912
+tensor blk.1.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=141415424
+tensor blk.1.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=142275584
+tensor blk.1.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=145617920
+tensor blk.1.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=147387392
+tensor blk.1.ffn_norm.weight [1024] F32(0) bytes=4096 offset=147518464
+tensor blk.1.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=147522560
+tensor blk.2.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=149292032
+tensor blk.2.attn_k_norm.weight [128] F32(0) bytes=512 offset=149881856
+tensor blk.2.attn_norm.weight [1024] F32(0) bytes=4096 offset=149882368
+tensor blk.2.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=149886464
+tensor blk.2.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=151066112
+tensor blk.2.attn_q_norm.weight [128] F32(0) bytes=512 offset=152245760
+tensor blk.2.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=152246272
+tensor blk.2.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=153106432
+tensor blk.2.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=156448768
+tensor blk.2.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=158218240
+tensor blk.2.ffn_norm.weight [1024] F32(0) bytes=4096 offset=158349312
+tensor blk.2.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=158353408
+tensor blk.3.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=160122880
+tensor blk.3.attn_k_norm.weight [128] F32(0) bytes=512 offset=160712704
+tensor blk.3.attn_norm.weight [1024] F32(0) bytes=4096 offset=160713216
+tensor blk.3.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=160717312
+tensor blk.3.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=161896960
+tensor blk.3.attn_q_norm.weight [128] F32(0) bytes=512 offset=163076608
+tensor blk.3.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=163077120
+tensor blk.3.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=163666944
+tensor blk.3.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=165829632
+tensor blk.3.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=167599104
+tensor blk.3.ffn_norm.weight [1024] F32(0) bytes=4096 offset=167730176
+tensor blk.3.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=167734272
+tensor blk.4.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=169503744
+tensor blk.4.attn_k_norm.weight [128] F32(0) bytes=512 offset=170093568
+tensor blk.4.attn_norm.weight [1024] F32(0) bytes=4096 offset=170094080
+tensor blk.4.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=170098176
+tensor blk.4.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=171277824
+tensor blk.4.attn_q_norm.weight [128] F32(0) bytes=512 offset=172457472
+tensor blk.4.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=172457984
+tensor blk.4.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=173047808
+tensor blk.4.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=175210496
+tensor blk.4.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=176979968
+tensor blk.4.ffn_norm.weight [1024] F32(0) bytes=4096 offset=177111040
+tensor blk.4.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=177115136
+tensor blk.5.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=178884608
+tensor blk.5.attn_k_norm.weight [128] F32(0) bytes=512 offset=179474432
+tensor blk.5.attn_norm.weight [1024] F32(0) bytes=4096 offset=179474944
+tensor blk.5.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=179479040
+tensor blk.5.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=180658688
+tensor blk.5.attn_q_norm.weight [128] F32(0) bytes=512 offset=181838336
+tensor blk.5.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=181838848
+tensor blk.5.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=182699008
+tensor blk.5.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=186041344
+tensor blk.5.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=187810816
+tensor blk.5.ffn_norm.weight [1024] F32(0) bytes=4096 offset=187941888
+tensor blk.5.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=187945984
+tensor blk.6.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=189715456
+tensor blk.6.attn_k_norm.weight [128] F32(0) bytes=512 offset=190305280
+tensor blk.6.attn_norm.weight [1024] F32(0) bytes=4096 offset=190305792
+tensor blk.6.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=190309888
+tensor blk.6.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=191489536
+tensor blk.6.attn_q_norm.weight [128] F32(0) bytes=512 offset=192669184
+tensor blk.6.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=192669696
+tensor blk.6.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=193259520
+tensor blk.6.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=195422208
+tensor blk.6.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=197191680
+tensor blk.6.ffn_norm.weight [1024] F32(0) bytes=4096 offset=197322752
+tensor blk.6.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=197326848
+tensor blk.7.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=199096320
+tensor blk.7.attn_k_norm.weight [128] F32(0) bytes=512 offset=199686144
+tensor blk.7.attn_norm.weight [1024] F32(0) bytes=4096 offset=199686656
+tensor blk.7.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=199690752
+tensor blk.7.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=200870400
+tensor blk.7.attn_q_norm.weight [128] F32(0) bytes=512 offset=202050048
+tensor blk.7.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=202050560
+tensor blk.7.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=202640384
+tensor blk.7.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=204803072
+tensor blk.7.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=206572544
+tensor blk.7.ffn_norm.weight [1024] F32(0) bytes=4096 offset=206703616
+tensor blk.7.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=206707712
+tensor blk.8.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=208477184
+tensor blk.8.attn_k_norm.weight [128] F32(0) bytes=512 offset=209067008
+tensor blk.8.attn_norm.weight [1024] F32(0) bytes=4096 offset=209067520
+tensor blk.8.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=209071616
+tensor blk.8.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=210251264
+tensor blk.8.attn_q_norm.weight [128] F32(0) bytes=512 offset=211430912
+tensor blk.8.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=211431424
+tensor blk.8.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=212291584
+tensor blk.8.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=215633920
+tensor blk.8.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=217403392
+tensor blk.8.ffn_norm.weight [1024] F32(0) bytes=4096 offset=217534464
+tensor blk.8.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=217538560
+tensor blk.9.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=219308032
+tensor blk.9.attn_k_norm.weight [128] F32(0) bytes=512 offset=219897856
+tensor blk.9.attn_norm.weight [1024] F32(0) bytes=4096 offset=219898368
+tensor blk.9.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=219902464
+tensor blk.9.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=221082112
+tensor blk.9.attn_q_norm.weight [128] F32(0) bytes=512 offset=222261760
+tensor blk.9.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=222262272
+tensor blk.9.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=222852096
+tensor blk.9.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=225014784
+tensor blk.9.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=226784256
+tensor blk.9.ffn_norm.weight [1024] F32(0) bytes=4096 offset=226915328
+tensor blk.9.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=226919424
+tensor blk.10.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=228688896
+tensor blk.10.attn_k_norm.weight [128] F32(0) bytes=512 offset=229278720
+tensor blk.10.attn_norm.weight [1024] F32(0) bytes=4096 offset=229279232
+tensor blk.10.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=229283328
+tensor blk.10.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=230462976
+tensor blk.10.attn_q_norm.weight [128] F32(0) bytes=512 offset=231642624
+tensor blk.10.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=231643136
+tensor blk.10.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=232232960
+tensor blk.10.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=234395648
+tensor blk.10.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=236165120
+tensor blk.10.ffn_norm.weight [1024] F32(0) bytes=4096 offset=236296192
+tensor blk.10.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=236300288
+tensor blk.11.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=238069760
+tensor blk.11.attn_k_norm.weight [128] F32(0) bytes=512 offset=238659584
+tensor blk.11.attn_norm.weight [1024] F32(0) bytes=4096 offset=238660096
+tensor blk.11.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=238664192
+tensor blk.11.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=239843840
+tensor blk.11.attn_q_norm.weight [128] F32(0) bytes=512 offset=241023488
+tensor blk.11.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=241024000
+tensor blk.11.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=241884160
+tensor blk.11.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=245226496
+tensor blk.11.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=246995968
+tensor blk.11.ffn_norm.weight [1024] F32(0) bytes=4096 offset=247127040
+tensor blk.11.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=247131136
+tensor blk.12.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=248900608
+tensor blk.12.attn_k_norm.weight [128] F32(0) bytes=512 offset=249490432
+tensor blk.12.attn_norm.weight [1024] F32(0) bytes=4096 offset=249490944
+tensor blk.12.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=249495040
+tensor blk.12.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=250674688
+tensor blk.12.attn_q_norm.weight [128] F32(0) bytes=512 offset=251854336
+tensor blk.12.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=251854848
+tensor blk.12.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=252444672
+tensor blk.12.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=254607360
+tensor blk.12.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=256376832
+tensor blk.12.ffn_norm.weight [1024] F32(0) bytes=4096 offset=256507904
+tensor blk.12.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=256512000
+tensor blk.13.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=258281472
+tensor blk.13.attn_k_norm.weight [128] F32(0) bytes=512 offset=258871296
+tensor blk.13.attn_norm.weight [1024] F32(0) bytes=4096 offset=258871808
+tensor blk.13.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=258875904
+tensor blk.13.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=260055552
+tensor blk.13.attn_q_norm.weight [128] F32(0) bytes=512 offset=261235200
+tensor blk.13.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=261235712
+tensor blk.13.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=261825536
+tensor blk.13.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=263988224
+tensor blk.13.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=265757696
+tensor blk.13.ffn_norm.weight [1024] F32(0) bytes=4096 offset=265888768
+tensor blk.13.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=265892864
+tensor blk.14.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=267662336
+tensor blk.14.attn_k_norm.weight [128] F32(0) bytes=512 offset=268252160
+tensor blk.14.attn_norm.weight [1024] F32(0) bytes=4096 offset=268252672
+tensor blk.14.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=268256768
+tensor blk.14.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=269436416
+tensor blk.14.attn_q_norm.weight [128] F32(0) bytes=512 offset=270616064
+tensor blk.14.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=270616576
+tensor blk.14.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=271476736
+tensor blk.14.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=274819072
+tensor blk.14.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=276588544
+tensor blk.14.ffn_norm.weight [1024] F32(0) bytes=4096 offset=276719616
+tensor blk.14.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=276723712
+tensor blk.15.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=278493184
+tensor blk.15.attn_k_norm.weight [128] F32(0) bytes=512 offset=279083008
+tensor blk.15.attn_norm.weight [1024] F32(0) bytes=4096 offset=279083520
+tensor blk.15.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=279087616
+tensor blk.15.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=280267264
+tensor blk.15.attn_q_norm.weight [128] F32(0) bytes=512 offset=281446912
+tensor blk.15.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=281447424
+tensor blk.15.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=282037248
+tensor blk.15.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=284199936
+tensor blk.15.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=285969408
+tensor blk.15.ffn_norm.weight [1024] F32(0) bytes=4096 offset=286100480
+tensor blk.15.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=286104576
+tensor blk.16.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=287874048
+tensor blk.16.attn_k_norm.weight [128] F32(0) bytes=512 offset=288463872
+tensor blk.16.attn_norm.weight [1024] F32(0) bytes=4096 offset=288464384
+tensor blk.16.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=288468480
+tensor blk.16.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=289648128
+tensor blk.16.attn_q_norm.weight [128] F32(0) bytes=512 offset=290827776
+tensor blk.16.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=290828288
+tensor blk.16.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=291418112
+tensor blk.16.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=293580800
+tensor blk.16.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=295350272
+tensor blk.16.ffn_norm.weight [1024] F32(0) bytes=4096 offset=295481344
+tensor blk.16.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=295485440
+tensor blk.17.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=297254912
+tensor blk.17.attn_k_norm.weight [128] F32(0) bytes=512 offset=297844736
+tensor blk.17.attn_norm.weight [1024] F32(0) bytes=4096 offset=297845248
+tensor blk.17.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=297849344
+tensor blk.17.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=299028992
+tensor blk.17.attn_q_norm.weight [128] F32(0) bytes=512 offset=300208640
+tensor blk.17.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=300209152
+tensor blk.17.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=301069312
+tensor blk.17.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=304411648
+tensor blk.17.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=306181120
+tensor blk.17.ffn_norm.weight [1024] F32(0) bytes=4096 offset=306312192
+tensor blk.17.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=306316288
+tensor blk.18.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=308085760
+tensor blk.18.attn_k_norm.weight [128] F32(0) bytes=512 offset=308675584
+tensor blk.18.attn_norm.weight [1024] F32(0) bytes=4096 offset=308676096
+tensor blk.18.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=308680192
+tensor blk.18.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=309859840
+tensor blk.18.attn_q_norm.weight [128] F32(0) bytes=512 offset=311039488
+tensor blk.18.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=311040000
+tensor blk.18.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=311629824
+tensor blk.18.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=313792512
+tensor blk.18.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=315561984
+tensor blk.18.ffn_norm.weight [1024] F32(0) bytes=4096 offset=315693056
+tensor blk.18.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=315697152
+tensor blk.19.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=317466624
+tensor blk.19.attn_k_norm.weight [128] F32(0) bytes=512 offset=318056448
+tensor blk.19.attn_norm.weight [1024] F32(0) bytes=4096 offset=318056960
+tensor blk.19.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=318061056
+tensor blk.19.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=319240704
+tensor blk.19.attn_q_norm.weight [128] F32(0) bytes=512 offset=320420352
+tensor blk.19.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=320420864
+tensor blk.19.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=321010688
+tensor blk.19.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=323173376
+tensor blk.19.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=324942848
+tensor blk.19.ffn_norm.weight [1024] F32(0) bytes=4096 offset=325073920
+tensor blk.19.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=325078016
+tensor blk.20.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=326847488
+tensor blk.20.attn_k_norm.weight [128] F32(0) bytes=512 offset=327437312
+tensor blk.20.attn_norm.weight [1024] F32(0) bytes=4096 offset=327437824
+tensor blk.20.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=327441920
+tensor blk.20.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=328621568
+tensor blk.20.attn_q_norm.weight [128] F32(0) bytes=512 offset=329801216
+tensor blk.20.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=329801728
+tensor blk.20.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=330661888
+tensor blk.20.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=334004224
+tensor blk.20.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=335773696
+tensor blk.20.ffn_norm.weight [1024] F32(0) bytes=4096 offset=335904768
+tensor blk.20.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=335908864
+tensor blk.21.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=337678336
+tensor blk.21.attn_k_norm.weight [128] F32(0) bytes=512 offset=338268160
+tensor blk.21.attn_norm.weight [1024] F32(0) bytes=4096 offset=338268672
+tensor blk.21.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=338272768
+tensor blk.21.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=339452416
+tensor blk.21.attn_q_norm.weight [128] F32(0) bytes=512 offset=340632064
+tensor blk.21.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=340632576
+tensor blk.21.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=341222400
+tensor blk.21.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=343385088
+tensor blk.21.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=345154560
+tensor blk.21.ffn_norm.weight [1024] F32(0) bytes=4096 offset=345285632
+tensor blk.21.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=345289728
+tensor blk.22.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=347059200
+tensor blk.22.attn_k_norm.weight [128] F32(0) bytes=512 offset=347649024
+tensor blk.22.attn_norm.weight [1024] F32(0) bytes=4096 offset=347649536
+tensor blk.22.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=347653632
+tensor blk.22.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=348833280
+tensor blk.22.attn_q_norm.weight [128] F32(0) bytes=512 offset=350012928
+tensor blk.22.attn_v.weight [1024,1024] Q4_K(12) bytes=589824 offset=350013440
+tensor blk.22.ffn_down_exps.weight [96,1024,32] Q5_0(6) bytes=2162688 offset=350603264
+tensor blk.22.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=352765952
+tensor blk.22.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=354535424
+tensor blk.22.ffn_norm.weight [1024] F32(0) bytes=4096 offset=354666496
+tensor blk.22.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=354670592
+tensor blk.23.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=356440064
+tensor blk.23.attn_k_norm.weight [128] F32(0) bytes=512 offset=357029888
+tensor blk.23.attn_norm.weight [1024] F32(0) bytes=4096 offset=357030400
+tensor blk.23.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=357034496
+tensor blk.23.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=358214144
+tensor blk.23.attn_q_norm.weight [128] F32(0) bytes=512 offset=359393792
+tensor blk.23.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=359394304
+tensor blk.23.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=360254464
+tensor blk.23.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=363596800
+tensor blk.23.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=365366272
+tensor blk.23.ffn_norm.weight [1024] F32(0) bytes=4096 offset=365497344
+tensor blk.23.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=365501440
+tensor blk.24.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=367270912
+tensor blk.24.attn_k_norm.weight [128] F32(0) bytes=512 offset=367860736
+tensor blk.24.attn_norm.weight [1024] F32(0) bytes=4096 offset=367861248
+tensor blk.24.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=367865344
+tensor blk.24.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=369044992
+tensor blk.24.attn_q_norm.weight [128] F32(0) bytes=512 offset=370224640
+tensor blk.24.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=370225152
+tensor blk.24.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=371085312
+tensor blk.24.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=374427648
+tensor blk.24.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=376197120
+tensor blk.24.ffn_norm.weight [1024] F32(0) bytes=4096 offset=376328192
+tensor blk.24.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=376332288
+tensor blk.25.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=378101760
+tensor blk.25.attn_k_norm.weight [128] F32(0) bytes=512 offset=378691584
+tensor blk.25.attn_norm.weight [1024] F32(0) bytes=4096 offset=378692096
+tensor blk.25.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=378696192
+tensor blk.25.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=379875840
+tensor blk.25.attn_q_norm.weight [128] F32(0) bytes=512 offset=381055488
+tensor blk.25.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=381056000
+tensor blk.25.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=381916160
+tensor blk.25.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=385258496
+tensor blk.25.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=387027968
+tensor blk.25.ffn_norm.weight [1024] F32(0) bytes=4096 offset=387159040
+tensor blk.25.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=387163136
+tensor blk.26.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=388932608
+tensor blk.26.attn_k_norm.weight [128] F32(0) bytes=512 offset=389522432
+tensor blk.26.attn_norm.weight [1024] F32(0) bytes=4096 offset=389522944
+tensor blk.26.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=389527040
+tensor blk.26.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=390706688
+tensor blk.26.attn_q_norm.weight [128] F32(0) bytes=512 offset=391886336
+tensor blk.26.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=391886848
+tensor blk.26.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=392747008
+tensor blk.26.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=396089344
+tensor blk.26.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=397858816
+tensor blk.26.ffn_norm.weight [1024] F32(0) bytes=4096 offset=397989888
+tensor blk.26.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=397993984
+tensor blk.27.attn_k.weight [1024,1024] Q4_K(12) bytes=589824 offset=399763456
+tensor blk.27.attn_k_norm.weight [128] F32(0) bytes=512 offset=400353280
+tensor blk.27.attn_norm.weight [1024] F32(0) bytes=4096 offset=400353792
+tensor blk.27.attn_output.weight [2048,1024] Q4_K(12) bytes=1179648 offset=400357888
+tensor blk.27.attn_q.weight [1024,2048] Q4_K(12) bytes=1179648 offset=401537536
+tensor blk.27.attn_q_norm.weight [128] F32(0) bytes=512 offset=402717184
+tensor blk.27.attn_v.weight [1024,1024] Q6_K(14) bytes=860160 offset=402717696
+tensor blk.27.ffn_down_exps.weight [96,1024,32] Q8_0(8) bytes=3342336 offset=403577856
+tensor blk.27.ffn_gate_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=406920192
+tensor blk.27.ffn_gate_inp.weight [1024,32] F32(0) bytes=131072 offset=408689664
+tensor blk.27.ffn_norm.weight [1024] F32(0) bytes=4096 offset=408820736
+tensor blk.27.ffn_up_exps.weight [1024,96,32] Q4_K(12) bytes=1769472 offset=408824832

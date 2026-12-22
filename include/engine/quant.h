@@ -24,8 +24,8 @@ bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_q4k_scales=false);
 // Convert a little-endian IEEE binary16 representation.
 float fp16_to_fp32(const std::uint8_t* bytes);
-// Decode one 256-element GGUF Q4_K/Q5_K/Q6_K block. Caller supplies
-// 144/176/210 bytes respectively and 256 output floats. Returns false for
+// Decode one 256-element GGUF Q4_K/Q5_K/Q6_K/IQ4_XS block. Caller supplies
+// 144/176/210/136 bytes respectively and 256 output floats. Returns false for
 // other types, without modifying output.
 bool dequant_k_block(std::uint32_t type, const std::uint8_t* bytes, float* output);
 // Decode a 32-value Q5_0, Q5_1 or IQ4_NL GGUF block.
@@ -34,6 +34,7 @@ bool dequant_32_block(std::uint32_t type, const std::uint8_t* bytes, float* outp
 // Matrix, x and y must not overlap. Returns false on unsupported column count.
 // Buffers must contain rows*(cols/32)*(18 or 34), cols, and rows elements.
 // Q3_K uses 256-element blocks of 110 bytes; cols must be divisible by 256.
+bool gemv_iq4_xs_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_q3_k_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 // Runtime-dispatched versions; AVX2/FMA on supported GCC/Clang x86,
 // otherwise scalar. Same buffer and column constraints as scalar variants.

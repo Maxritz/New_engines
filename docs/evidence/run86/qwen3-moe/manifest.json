@@ -1,0 +1,132 @@
+{
+  "file": "qwen3.gguf",
+  "bytes": 416548640,
+  "sha256": "4ad1de9e1dc20670fcc02491f4ebe84cfbde41d895d3120da79566b1e2e9afd7",
+  "md5": "ce7f3b350557241bd29b2ca43b4af589",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "affinity": [
+    0,
+    1
+  ],
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "reference_native": false,
+  "reference_openmp": false,
+  "rounds": 2,
+  "warmup": 2,
+  "page_cache": "uncontrolled",
+  "runs": [
+    {
+      "tag": "inspect",
+      "argv": [
+        "build/run86/gguf_inspect",
+        "build/models/qwen3.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.01
+    },
+    {
+      "tag": "A1",
+      "argv": [
+        "build/run86/llama_compare",
+        "build/models/qwen3.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "2",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 37.65
+    },
+    {
+      "tag": "B1",
+      "argv": [
+        "build/run86/llama_compare",
+        "build/models/qwen3.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "2",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 37.084
+    },
+    {
+      "tag": "B2",
+      "argv": [
+        "build/run86/llama_compare",
+        "build/models/qwen3.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "2",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 38.473
+    },
+    {
+      "tag": "A2",
+      "argv": [
+        "build/run86/llama_compare",
+        "build/models/qwen3.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "2",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 39.046
+    },
+    {
+      "tag": "auto-correct",
+      "argv": [
+        "build/run86/auto_prefill_model_test",
+        "build/models/qwen3.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 36.629
+    }
+  ],
+  "sha256_after": "4ad1de9e1dc20670fcc02491f4ebe84cfbde41d895d3120da79566b1e2e9afd7"
+}

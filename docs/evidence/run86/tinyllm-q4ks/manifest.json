@@ -1,0 +1,132 @@
+{
+  "file": "Tiny-LLM.Q4_K_S.gguf",
+  "bytes": 11937920,
+  "sha256": "8541831a6c60a91689dffe752e3cf6852519f3549a54a9c1908a920d610169ef",
+  "md5": "2270fd44a9359604ef5ca7b13acec39c",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "affinity": [
+    0,
+    1
+  ],
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "reference_native": false,
+  "reference_openmp": false,
+  "rounds": 4,
+  "warmup": 2,
+  "page_cache": "uncontrolled",
+  "runs": [
+    {
+      "tag": "inspect",
+      "argv": [
+        "build/run86/gguf_inspect",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.002
+    },
+    {
+      "tag": "A1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 0.485
+    },
+    {
+      "tag": "B1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 0.396
+    },
+    {
+      "tag": "B2",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048",
+        "--auto-ffn"
+      ],
+      "exit_code": 0,
+      "seconds": 0.411
+    },
+    {
+      "tag": "A2",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 0,
+      "seconds": 0.437
+    },
+    {
+      "tag": "auto-correct",
+      "argv": [
+        "build/run86/auto_prefill_model_test",
+        "google_drive/Tiny-LLM.Q4_K_S.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.292
+    }
+  ],
+  "sha256_after": "8541831a6c60a91689dffe752e3cf6852519f3549a54a9c1908a920d610169ef"
+}

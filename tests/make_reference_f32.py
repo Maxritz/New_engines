@@ -47,7 +47,7 @@ for _ in range(nt):
     name=string(); nd=number(4); dims=[number(8) for _ in range(nd)]
     typ=number(4); offset=number(8); info.append((name,dims,typ,offset))
 data_start=(pos+alignment-1)//alignment*alignment
-formats={6:('q5_0',32,22),7:('q5_1',32,24),8:('q8_0',32,34),12:('q4_K',256,144),13:('q5_K',256,176),14:('q6_K',256,210),20:('iq4_nl',32,18)}
+formats={6:('q5_0',32,22),7:('q5_1',32,24),8:('q8_0',32,34),12:('q4_K',256,144),13:('q5_K',256,176),14:('q6_K',256,210),20:('iq4_nl',32,18),23:('iq4_xs',256,136)}
 offsets=[]; off=0
 for name,dims,typ,old in info:
     count=1

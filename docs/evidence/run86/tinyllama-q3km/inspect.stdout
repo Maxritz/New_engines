@@ -1,0 +1,84 @@
+GGUF version=3 bytes=14028384 data_offset=727392
+meta general.architecture [8] = llama
+meta general.type [8] = model
+meta general.name [8] = ModelCloud Tinyllama 15M Stories
+meta general.finetune [8] = stories
+meta general.basename [8] = ModelCloud-tinyllama
+meta general.size_label [8] = 15M
+meta general.license [8] = mit
+meta llama.block_count [4] = 6
+meta llama.context_length [4] = 256
+meta llama.embedding_length [4] = 288
+meta llama.feed_forward_length [4] = 768
+meta llama.attention.head_count [4] = 6
+meta llama.attention.head_count_kv [4] = 6
+meta llama.rope.freq_base [6] = 10000
+meta llama.attention.layer_norm_rms_epsilon [6] = 9.99999975e-06
+meta general.file_type [4] = 12
+meta llama.vocab_size [4] = 32000
+meta llama.rope.dimension_count [4] = 48
+meta tokenizer.ggml.model [8] = llama
+meta tokenizer.ggml.pre [8] = default
+meta tokenizer.ggml.tokens [9] = array(type=8, count=32000)
+meta tokenizer.ggml.scores [9] = array(type=6, count=32000)
+meta tokenizer.ggml.token_type [9] = array(type=5, count=32000)
+meta tokenizer.ggml.bos_token_id [4] = 1
+meta tokenizer.ggml.eos_token_id [4] = 2
+meta tokenizer.ggml.unknown_token_id [4] = 0
+meta general.quantization_version [4] = 2
+tensor output_norm.weight [288] F32(0) bytes=1152 offset=0
+tensor token_embd.weight [288,32000] Q8_0(8) bytes=9792000 offset=1152
+tensor blk.0.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=9793152
+tensor blk.0.attn_norm.weight [288] F32(0) bytes=1152 offset=9839808
+tensor blk.0.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=9840960
+tensor blk.0.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=9897984
+tensor blk.0.attn_v.weight [288,288] Q5_1(7) bytes=62208 offset=9944640
+tensor blk.0.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=10006848
+tensor blk.0.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=10131264
+tensor blk.0.ffn_norm.weight [288] F32(0) bytes=1152 offset=10255680
+tensor blk.0.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=10256832
+tensor blk.1.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=10381248
+tensor blk.1.attn_norm.weight [288] F32(0) bytes=1152 offset=10427904
+tensor blk.1.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=10429056
+tensor blk.1.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=10486080
+tensor blk.1.attn_v.weight [288,288] Q5_1(7) bytes=62208 offset=10532736
+tensor blk.1.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=10594944
+tensor blk.1.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=10719360
+tensor blk.1.ffn_norm.weight [288] F32(0) bytes=1152 offset=10843776
+tensor blk.1.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=10844928
+tensor blk.2.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=10969344
+tensor blk.2.attn_norm.weight [288] F32(0) bytes=1152 offset=11016000
+tensor blk.2.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=11017152
+tensor blk.2.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=11074176
+tensor blk.2.attn_v.weight [288,288] Q5_0(6) bytes=57024 offset=11120832
+tensor blk.2.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=11177856
+tensor blk.2.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=11302272
+tensor blk.2.ffn_norm.weight [288] F32(0) bytes=1152 offset=11426688
+tensor blk.2.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=11427840
+tensor blk.3.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=11552256
+tensor blk.3.attn_norm.weight [288] F32(0) bytes=1152 offset=11598912
+tensor blk.3.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=11600064
+tensor blk.3.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=11657088
+tensor blk.3.attn_v.weight [288,288] Q5_0(6) bytes=57024 offset=11703744
+tensor blk.3.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=11760768
+tensor blk.3.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=11885184
+tensor blk.3.ffn_norm.weight [288] F32(0) bytes=1152 offset=12009600
+tensor blk.3.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=12010752
+tensor blk.4.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=12135168
+tensor blk.4.attn_norm.weight [288] F32(0) bytes=1152 offset=12181824
+tensor blk.4.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=12182976
+tensor blk.4.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=12240000
+tensor blk.4.attn_v.weight [288,288] Q5_0(6) bytes=57024 offset=12286656
+tensor blk.4.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=12343680
+tensor blk.4.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=12468096
+tensor blk.4.ffn_norm.weight [288] F32(0) bytes=1152 offset=12592512
+tensor blk.4.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=12593664
+tensor blk.5.attn_k.weight [288,288] IQ4_NL(20) bytes=46656 offset=12718080
+tensor blk.5.attn_norm.weight [288] F32(0) bytes=1152 offset=12764736
+tensor blk.5.attn_output.weight [288,288] Q5_0(6) bytes=57024 offset=12765888
+tensor blk.5.attn_q.weight [288,288] IQ4_NL(20) bytes=46656 offset=12822912
+tensor blk.5.attn_v.weight [288,288] Q5_0(6) bytes=57024 offset=12869568
+tensor blk.5.ffn_down.weight [768,288] Q4_K(12) bytes=124416 offset=12926592
+tensor blk.5.ffn_gate.weight [288,768] IQ4_NL(20) bytes=124416 offset=13051008
+tensor blk.5.ffn_norm.weight [288] F32(0) bytes=1152 offset=13175424
+tensor blk.5.ffn_up.weight [288,768] IQ4_NL(20) bytes=124416 offset=13176576

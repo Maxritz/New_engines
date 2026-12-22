@@ -1,0 +1,52 @@
+{
+  "file": "Bitnet-SmolLM-135M.Q3_K_M.gguf",
+  "bytes": 46639392,
+  "sha256": "00f66ea68ad42195ef48a60ee5f8f142c8a93a9b57b3c5fdb02a7f627b6c3298",
+  "md5": "b738552581f8a180605aa4c89818de84",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "affinity": [
+    0,
+    1
+  ],
+  "reference_commit": "b8d32bd4fb5af838843a6616776b9a44dc3ac0b3",
+  "reference_native": false,
+  "reference_openmp": false,
+  "rounds": 4,
+  "warmup": 2,
+  "page_cache": "uncontrolled",
+  "runs": [
+    {
+      "tag": "inspect",
+      "argv": [
+        "build/run86/gguf_inspect",
+        "google_drive/Bitnet-SmolLM-135M.Q3_K_M.gguf"
+      ],
+      "exit_code": 0,
+      "seconds": 0.005
+    },
+    {
+      "tag": "A1",
+      "argv": [
+        "build/run86/llama_compare",
+        "google_drive/Bitnet-SmolLM-135M.Q3_K_M.gguf",
+        "--no-flash",
+        "--strict-context",
+        "--threads",
+        "2",
+        "--rounds",
+        "4",
+        "--prefill",
+        "128",
+        "--decode",
+        "32",
+        "--context",
+        "256",
+        "--max-weight-mib",
+        "2048"
+      ],
+      "exit_code": 1,
+      "seconds": 0.03
+    }
+  ],
+  "sha256_after": "00f66ea68ad42195ef48a60ee5f8f142c8a93a9b57b3c5fdb02a7f627b6c3298"
+}

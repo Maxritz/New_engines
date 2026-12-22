@@ -38,7 +38,7 @@ Matrix::Matrix(gguf::TensorData data,std::shared_ptr<ExpertFileCache> cache,std:
     switch(d.type) { case 0: bytes=4; break; case 1: bytes=2; break;
         case 2: case 20: block=32; bytes=18; break; case 6: block=32; bytes=22; break;
         case 7: block=32; bytes=24; break; case 8: block=32; bytes=34; break;
-        case 11: block=256; bytes=110; break;
+        case 11: block=256; bytes=110; break; case 23: block=256; bytes=136; break;
         case 12: block=256; bytes=144; break; case 13: block=256; bytes=176; break;
         case 14: block=256; bytes=210; break;
         default: throw std::invalid_argument("unsupported matrix tensor type"); }
@@ -57,7 +57,7 @@ bool Matrix::prefetch_rows(std::size_t first,std::size_t count,bool priority) co
     return file_cache_ && file_cache_->prefetch(file_offset_+first*row_bytes_,count*row_bytes_,priority);
 }
 std::size_t Matrix::column_block() const {
-    const auto t=type();return (t>=11 && t<=14)?256:(t==2 || t==6 || t==7 || t==8 || t==20)?32:1;
+    const auto t=type();return ((t>=11 && t<=14) || t==23)?256:(t==2 || t==6 || t==7 || t==8 || t==20)?32:1;
 }
 void Matrix::prefetch_column_rows(std::size_t first,std::size_t rows,std::size_t col,std::size_t columns,bool priority) const {
     const auto block=column_block();
@@ -316,6 +316,7 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     case 2: gemv_q4_0(p,input,output,count,cols_); return;
     case 8: gemv_q8_0(p,input,output,count,cols_); return;
     case 11: gemv_q3_k_scalar(p,input,output,count,cols_); return;
+    case 23: gemv_iq4_xs_scalar(p,input,output,count,cols_); return;
     case 20: gemv_iq4_nl(p,input,output,count,cols_); return;
     case 6: gemv_q5_0(p,input,output,count,cols_); return;
     case 7: gemv_q5_1(p,input,output,count,cols_); return;
@@ -589,8 +590,8 @@ void Matrix::row(std::size_t index, float* output) const {
     } else if (type==6 || type==7 || type==20) {
         const auto bytes=type==6?22u:type==7?24u:18u;
         for (std::size_t b=0;b<cols_/32;++b) dequant_32_block(type,p+b*bytes,output+b*32);
-    } else if (type==12 || type==13 || type==14) {
-        const auto bytes=type==12?144u:type==13?176u:210u;
+    } else if (type==12 || type==13 || type==14 || type==23) {
+        const auto bytes=type==12?144u:type==13?176u:type==14?210u:136u;
         for (std::size_t b=0;b<cols_/256;++b) dequant_k_block(type,p+b*bytes,output+b*256);
     } else {
         for (std::size_t b=0;b<cols_/256;++b) {
