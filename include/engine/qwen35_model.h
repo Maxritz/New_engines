@@ -1,0 +1,44 @@
+#pragma once
+#include "engine/hybrid.h"
+#include "engine/llama_model.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace engine::cpu {
+// Native CPU dense Qwen3.5 text decoder. Restricted to separate QKV/SSM
+// tensors, ordinary text positions and unscaled RoPE. Supports explicit/identity Prism
+// input and tied-embedding transforms; no MoE, grouped-Prism GDN or MTP execution, multimodal input or continuous batching. Extra MTP
+// layers in the file are not executed. Single-submitter; token IDs are supplied
+// by the caller. Weights count against max_weight_bytes, KV/snapshots do not.
+class Qwen35Model {
+public:
+    class Snapshot {
+        friend class Qwen35Model;
+        std::shared_ptr<const int> owner_;
+        std::size_t position_=0;
+        std::vector<std::vector<float>> keys_,values_;
+        std::vector<HybridState::Snapshot> recurrent_;
+    };
+    Qwen35Model(const std::string& path,std::size_t context,std::uint64_t max_weight_bytes);
+    ~Qwen35Model();
+    Qwen35Model(Qwen35Model&&) noexcept;
+    Qwen35Model& operator=(Qwen35Model&&) noexcept;
+    Qwen35Model(const Qwen35Model&)=delete;
+    Qwen35Model& operator=(const Qwen35Model&)=delete;
+    std::size_t position() const noexcept;
+    std::size_t vocab_size() const noexcept;
+    // Both methods roll back all KV and recurrent state if an exception occurs.
+    std::vector<float> decode(std::int32_t token);
+    std::vector<float> prefill(const std::vector<std::int32_t>& tokens);
+    Snapshot snapshot() const;
+    // Snapshot is valid only for the originating live model. Restore is atomic.
+    void restore(const Snapshot& snapshot);
+    void reset() noexcept;
+    void set_tensor_observer(TensorObserver observer,void* user=nullptr) noexcept;
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+}

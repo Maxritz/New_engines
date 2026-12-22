@@ -1,0 +1,13 @@
+Test project /home/user/New_engines/build/sanitize
+    Start  8: ops_test
+1/4 Test  #8: ops_test .........................   Passed    0.29 sec
+    Start 10: qwen35_mixer_test
+2/4 Test #10: qwen35_mixer_test ................   Passed    0.02 sec
+    Start 11: hybrid_test
+3/4 Test #11: hybrid_test ......................   Passed    0.02 sec
+    Start 12: ptq1_test
+4/4 Test #12: ptq1_test ........................   Passed    0.02 sec
+
+100% tests passed out of 4
+
+Total Test time (real) =   0.35 sec

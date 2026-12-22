@@ -1,0 +1,2 @@
+prefill_vs_decode_max=0 threads_max=0
+GGML-Q8 prefill/decode, 1/2 threads and rewind passed

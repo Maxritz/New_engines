@@ -1,0 +1,20 @@
+mode=old
+round=0 tokens=4 ms=6220.27 checksum=-20.0371
+round=1 tokens=4 ms=6181.64 checksum=-20.0371
+round=2 tokens=4 ms=6340.4 checksum=-20.0371
+round=3 tokens=4 ms=6223.25 checksum=-20.0371
+mode=new
+round=0 tokens=4 ms=9682.67 checksum=-1.95159
+round=1 tokens=4 ms=9749.78 checksum=-1.95159
+round=2 tokens=4 ms=9675.56 checksum=-1.95159
+round=3 tokens=4 ms=9782.21 checksum=-1.95159
+mode=new
+round=0 tokens=4 ms=9666.06 checksum=-1.95159
+round=1 tokens=4 ms=9882.56 checksum=-1.95159
+round=2 tokens=4 ms=9745.17 checksum=-1.95159
+round=3 tokens=4 ms=9780.97 checksum=-1.95159
+mode=old
+round=0 tokens=4 ms=6150.3 checksum=-20.0371
+round=1 tokens=4 ms=6135.28 checksum=-20.0371
+round=2 tokens=4 ms=6085.66 checksum=-20.0371
+round=3 tokens=4 ms=6101.36 checksum=-20.0371

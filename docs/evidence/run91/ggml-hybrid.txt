@@ -1,0 +1,1 @@
+ggml hybrid values=97789 delta_out_max=5.96046e-08 state_max=2.38419e-07 conv_max=1.49012e-08

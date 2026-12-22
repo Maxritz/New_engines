@@ -136,6 +136,10 @@ public:
     // Diagnostic only: when enabled, prefill layer stages contain all tokens
     // in token-major order instead of the final token. Final norm/logits stay last-token.
     void set_observe_all_prefill_tokens(bool enabled);
+    // Experimental, default off: partition default-sequence decode history
+    // across CPU threads. Prefill/continuous-batch attention is unchanged.
+    void set_split_history_attention(bool enabled);
+
     // Copy committed, token-major KV state for a layer; diagnostics, not thread-safe.
     void copy_kv_cache(std::size_t layer, std::vector<float>& keys, std::vector<float>& values) const;
     // Persistent CPU workers including calling thread, 1..64. Model is not thread-safe.

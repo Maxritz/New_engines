@@ -1,0 +1,1 @@
+ggml PTQ1_0 values checked=1152000 exact_dequant=yes matrix_max_abs=0.000186067

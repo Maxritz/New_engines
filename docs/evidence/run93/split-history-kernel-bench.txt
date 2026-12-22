@@ -1,0 +1,12 @@
+threads=2 length=512 dim=128 mode=strided median_us=35.712 samples_us=36.161,40.78,35.694,35.725,35.599,35.657,35.576,36.1,35.712, max_abs=0
+threads=2 length=512 dim=128 mode=split median_us=48.654 samples_us=68.793,48.654,49.839,47.629,48.018,48.235,1083.27,55.38,48.401, max_abs=0
+threads=2 length=4096 dim=128 mode=strided median_us=311.172 samples_us=339.266,346.224,311.172,309.865,309.975,308.997,339.988,319.823,309.324, max_abs=0
+threads=2 length=4096 dim=128 mode=split median_us=376.647 samples_us=376.647,435.016,357.783,383.791,384.704,353.582,354.601,420.803,376.331, max_abs=0
+threads=2 length=16384 dim=128 mode=strided median_us=1359.83 samples_us=1385.36,1399.64,1384.24,1339.05,1359.83,1403.65,1298.58,1267.55,1276.52, max_abs=0
+threads=2 length=16384 dim=128 mode=split median_us=2226.7 samples_us=2226.7,4423.6,4560.58,1470.61,4950.19,2728.26,1440.73,1536.39,1333.97, max_abs=0
+threads=4 length=512 dim=128 mode=strided median_us=30.786 samples_us=31.605,30.625,36.272,30.719,30.786,30.756,30.362,35.806,36.416, max_abs=0
+threads=4 length=512 dim=128 mode=split median_us=48.076 samples_us=45.843,46.285,48.715,47.862,47.637,48.076,54.559,51.922,52.468, max_abs=0
+threads=4 length=4096 dim=128 mode=strided median_us=339.781 samples_us=350.058,342.243,311.223,374.43,363.173,322.289,327.171,339.781,315.687, max_abs=0
+threads=4 length=4096 dim=128 mode=split median_us=317.026 samples_us=322.804,317.026,346.736,438.101,312.589,292.563,300.065,299.013,327.793, max_abs=0
+threads=4 length=16384 dim=128 mode=strided median_us=1306.67 samples_us=1311.01,1356,1370.33,1143.63,1198.43,1284.88,1262.52,1306.67,1380.3, max_abs=0
+threads=4 length=16384 dim=128 mode=split median_us=1488.9 samples_us=4440.4,1317.38,8610.55,1073.27,1308.66,1348.21,11380.6,1519.2,1488.9, max_abs=0

@@ -1,0 +1,15 @@
+Test project /home/user/New_engines/build/scalar
+    Start  8: ops_test
+1/5 Test  #8: ops_test .........................   Passed    0.10 sec
+    Start 10: qwen35_model_test
+2/5 Test #10: qwen35_model_test ................   Passed    0.01 sec
+    Start 11: qwen35_mixer_test
+3/5 Test #11: qwen35_mixer_test ................   Passed    0.01 sec
+    Start 12: hybrid_test
+4/5 Test #12: hybrid_test ......................   Passed    0.01 sec
+    Start 13: ptq1_test
+5/5 Test #13: ptq1_test ........................   Passed    0.02 sec
+
+100% tests passed out of 5
+
+Total Test time (real) =   0.15 sec

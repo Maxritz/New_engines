@@ -1,14 +1,22 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace engine::cpu {
 // Contiguous scalar FP32 reference operators. Buffers must not overlap unless
 // stated. Return false for invalid dimensions/parameters, leaving outputs alone.
 bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, float epsilon);
+// ggml-compatible FP32-product RMS norm with float mean/scale.
+bool rms_norm_ggml(const float* x,const float* weight,float* out,std::size_t n,float epsilon);
 // Adjacent-pair RoPE convention: (0,1), (2,3), ...; not NeoX layout.
 // In-place operation is supported. No scaling extensions are applied.
 bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base);
+// Text-only Qwen3.5 IMRoPE: all four position axes are the same.
+// Split-half pairs rotate only the first rotary_dims; tail is unchanged.
+// No YaRN, per-frequency factors or multimodal positions are applied.
+bool rope_qwen35_text(float* x,std::size_t width,std::size_t rotary_dims,
+                      std::size_t position,float base,float frequency_scale);
 // out may equal gate or up exactly.
 void silu_multiply(const float* gate, const float* up, float* out, std::size_t n);
 // One query against a contiguous sequence of keys/values [length, width].
@@ -22,6 +30,15 @@ bool attention_strided(const float* query, const float* keys, const float* value
                        float* out, double* scores, std::size_t length,
                        std::size_t width, std::size_t stride);
 
+// Exact softmax over independent history ranges followed by a stable merge.
+// Scratch is internal and bounded by pool size * (width+2). pool is non-reentrant;
+// buffers must not overlap. Invalid arguments or non-finite scores return false
+// without modifying out. Visible causal/window ranges are selected by the caller.
+class ThreadPool;
+bool attention_split_history(const float* query,const float* keys,const float* values,
+                             float* out,std::size_t length,std::size_t width,
+                             std::size_t stride,ThreadPool& pool);
+
 // CPU FlashAttention-style causal online-softmax prefill, query tiles of 4 and
 // KV tiles of 32. q/out are token-major, keys/values are cache-token-major.
 // query j sees prefix+j+1 keys. Caller supplies 4*(width+2)+32 doubles of
@@ -31,6 +48,12 @@ bool attention_strided(const float* query, const float* keys, const float* value
 bool attention_tiled_causal(const float* q,const float* keys,const float* values,float* out,
                             double* scratch,std::size_t queries,std::size_t prefix,
                             std::size_t width,std::size_t q_stride,std::size_t kv_stride);
+
+// Normalized block Sylvester-Hadamard for Prism folded weights. Forward
+// applies H*D, inverse applies D*H. Optional signs is width values of +/-1;
+// nullptr means identity. In-place; invalid parameters leave values unchanged.
+bool prism_hadamard(float* values,std::size_t width,std::size_t block,
+                     const std::int32_t* signs,bool inverse);
 
 // Single sequence/layer/head. Storage is contiguous token-major FP32 and grows
 // on demand up to capacity; pointers may change after any append.

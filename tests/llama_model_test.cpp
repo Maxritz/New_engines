@@ -22,27 +22,30 @@ static void put(Bytes& b,std::uint64_t v,int n) { for(int i=0;i<n;++i) b.push_ba
 static void str(Bytes& b,const std::string& s) { put(b,s.size(),8); b.insert(b.end(),s.begin(),s.end()); }
 static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);put(b,4,4);put(b,v,4); }
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
-struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; };
+struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; std::uint32_t type=0; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8,bool reference_fixture=false) {
+static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8,bool reference_fixture=false,bool prism=false,bool quantized_moe=false) {
+    const std::uint32_t width=quantized_moe?32:4, hidden=quantized_moe?32:8;
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
-        for(std::size_t i=0;i<n;++i) { float v=norm?1.f:float(int((i*17+tensors.size()*7)%23)-11)/35.f; std::uint32_t bits; std::memcpy(&bits,&v,4);put(t.values,bits,4); }
+        if(quantized_moe && t.dims.size()==3){check(n%32==0);t.type=8;for(std::size_t b=0;b<n/32;++b){put(t.values,0x2000,2);for(std::size_t j=0;j<32;++j)put(t.values,std::uint8_t(int((b*11+j*7+tensors.size()*3)%23)-11),1);}}
+        else for(std::size_t i=0;i<n;++i) { float v=norm?1.f:float(int((i*17+tensors.size()*7)%23)-11)/35.f; std::uint32_t bits; std::memcpy(&bits,&v,4);put(t.values,bits,4); }
         tensors.push_back(std::move(t));
     };
-    add("token_embd.weight",{4,vocab}); add("output_norm.weight",{4},true);
+    add("token_embd.weight",{width,vocab}); add("output_norm.weight",{width},true);
     for(int i=0;i<2;++i) { auto p="blk."+std::to_string(i)+".";
-        add(p+"attn_norm.weight",{4},true); add(p+"ffn_norm.weight",{4},true);
-        add(p+"attn_q.weight",{4,qwen?8u:4u}); add(p+"attn_k.weight",{4,qwen?4u:2u}); add(p+"attn_v.weight",{4,qwen?4u:2u});
-        add(p+"attn_output.weight",{qwen?8u:4u,4});
-        if(qwen){add(p+"attn_q_norm.weight",{4},true);add(p+"attn_k_norm.weight",{4},true);}
-        if(moe){add(p+"ffn_gate_inp.weight",{4,experts});add(p+"ffn_gate_exps.weight",{4,8,experts});add(p+"ffn_up_exps.weight",{4,8,experts});add(p+"ffn_down_exps.weight",{8,4,experts});}
-        else {add(p+"ffn_gate.weight",{4,8}); add(p+"ffn_up.weight",{4,8}); add(p+"ffn_down.weight",{8,4});}
+        add(p+"attn_norm.weight",{width},true); add(p+"ffn_norm.weight",{width},true);
+        add(p+"attn_q.weight",{width,qwen?2*width:width}); add(p+"attn_k.weight",{width,qwen?width:width/2}); add(p+"attn_v.weight",{width,qwen?width:width/2});
+        add(p+"attn_output.weight",{qwen?2*width:width,width});
+        if(qwen){add(p+"attn_q_norm.weight",{width},true);add(p+"attn_k_norm.weight",{width},true);}
+        if(moe){add(p+"ffn_gate_inp.weight",{width,experts});add(p+"ffn_gate_exps.weight",{width,hidden,experts});add(p+"ffn_up_exps.weight",{width,hidden,experts});add(p+"ffn_down_exps.weight",{hidden,width,experts});}
+        else {add(p+"ffn_gate.weight",{width,hidden}); add(p+"ffn_up.weight",{width,hidden}); add(p+"ffn_down.weight",{hidden,width});}
     }
-    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,(qwen?15:moe?12:10)+(reference_fixture?4:0),8);
+    Bytes b{'G','G','U','F'};put(b,3,4);put(b,tensors.size(),8);put(b,(qwen?15:moe?12:10)+(reference_fixture?4:0)+(prism?1:0),8);
     const std::string arch=qwen?"qwen3moe":"llama", a=arch+".";
     str(b,"general.architecture");put(b,8,4);str(b,arch);
+    if(prism)u32meta(b,"prism.hadamard.version",2);
     if(reference_fixture){
         str(b,"tokenizer.ggml.model");put(b,8,4);str(b,"llama");
         str(b,"tokenizer.ggml.tokens");put(b,9,4);put(b,8,4);put(b,vocab,8);
@@ -50,13 +53,13 @@ static void make_model(const std::string& path,std::uint32_t context=8,bool moe=
         str(b,"tokenizer.ggml.scores");put(b,9,4);put(b,6,4);put(b,vocab,8);for(std::size_t i=0;i<vocab;++i)put(b,0,4);
         str(b,"tokenizer.ggml.token_type");put(b,9,4);put(b,5,4);put(b,vocab,8);for(std::size_t i=0;i<vocab;++i)put(b,i==0?2:i<3?3:1,4);
     }
-    u32meta(b,a+"embedding_length",4);u32meta(b,a+"feed_forward_length",8);u32meta(b,a+"attention.head_count",2);
+    u32meta(b,a+"embedding_length",width);u32meta(b,a+"feed_forward_length",hidden);u32meta(b,a+"attention.head_count",2);
     u32meta(b,a+"attention.head_count_kv",1);u32meta(b,a+"block_count",2);u32meta(b,a+"context_length",context);
-    u32meta(b,a+"rope.dimension_count",qwen?4:2);f32meta(b,a+"attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,a+"rope.freq_base",10000.f);
+    u32meta(b,a+"rope.dimension_count",qwen?width:width/2);f32meta(b,a+"attention.layer_norm_rms_epsilon",1e-5f);f32meta(b,a+"rope.freq_base",10000.f);
     if(moe){u32meta(b,a+"expert_count",experts);u32meta(b,a+"expert_used_count",used);}
     if(qwen){u32meta(b,a+"attention.key_length",4);u32meta(b,a+"attention.value_length",4);u32meta(b,a+"expert_feed_forward_length",8);}
     std::size_t offset=0;
-    for(auto& t:tensors) { t.offset=offset; str(b,t.name);put(b,t.dims.size(),4);for(auto d:t.dims)put(b,d,8);put(b,0,4);put(b,offset,8);offset=(offset+t.values.size()+31)/32*32; }
+    for(auto& t:tensors) { t.offset=offset; str(b,t.name);put(b,t.dims.size(),4);for(auto d:t.dims)put(b,d,8);put(b,t.type,4);put(b,offset,8);offset=(offset+t.values.size()+31)/32*32; }
     while(b.size()%32)b.push_back(0);auto start=b.size();
     for(const auto& t:tensors) { b.resize(start+t.offset); b.insert(b.end(),t.values.begin(),t.values.end()); }
     std::ofstream f(path,std::ios::binary);f.write(reinterpret_cast<const char*>(b.data()),b.size());check(bool(f));
@@ -643,6 +646,9 @@ int main(int argc,char** argv) {
     if(argc==3 && std::string(argv[1])=="--make-reference-fixture"){
         try{make_model(argv[2],256,false,2,2,false,256,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
+    if(argc==3 && std::string(argv[1])=="--make-quant-moe-fixture"){
+        try{make_model(argv[2],8,true,4,8,false,8,true,false,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     if(argc==3 && std::string(argv[1])=="--make-moe-fixture"){
         try{make_model(argv[2],256,true,4,8,true,256);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
@@ -652,6 +658,23 @@ int main(int argc,char** argv) {
     if(argc!=1){std::cerr<<"usage: llama_model_test [--make-sampler-fixture PATH | --make-moe-fixture PATH | --make-reference-fixture PATH]\n";return 2;}
     const std::string path="llama_model_fixture.tmp";
     try {
+        make_model(path);
+        { engine::cpu::LlamaModel split(path,8,1024*1024),reference(path,8,1024*1024);split.set_threads(2);split.set_split_history_attention(true);
+          for(int i=0;i<7;++i){auto a=split.decode(1+i%7),b=reference.decode(1+i%7);check(a.size()==b.size());for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);}
+          split.rewind(3);reference.rewind(3);auto a=split.decode(4),b=reference.decode(4);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
+          split.reset();reference.reset();a=split.decode(2);b=reference.decode(2);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
+        }
+        // Force the quantized general-top-k graph and its multi-worker path.
+        make_model(path,8,true,4,8,false,8,false,false,true);
+        {engine::cpu::LlamaModel serial(path,8,8<<20),parallel(path,8,8<<20),fp(path,8,8<<20);
+         serial.set_ggml_q8_activations(true);parallel.set_ggml_q8_activations(true);parallel.set_threads(4);
+         engine::cpu::Trace trace;parallel.set_trace(&trace);double max_diff_fp=0;
+         for(int t=0;t<5;++t){auto a=serial.decode(1+t),b=parallel.decode(1+t),c=fp.decode(1+t);for(std::size_t j=0;j<a.size();++j){check(std::abs(a[j]-b[j])<1e-6f);max_diff_fp=std::max(max_diff_fp,std::abs(double(a[j])-c[j]));}}
+         check(max_diff_fp>1e-7);
+         for(std::size_t budget:{std::size_t(0),std::size_t(1<<20)}){engine::cpu::LlamaModel cached(path,8,8<<20,engine::cpu::CpuExpertOffload{budget,false});cached.set_ggml_q8_activations(true);cached.set_threads(4);serial.reset();for(int token:{1,2,3,4}){auto a=serial.decode(token),b=cached.decode(token);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);}check(cached.expert_cache_stats().file_reads>0);}
+         serial.reset();parallel.reset();for(int token:{1,2,3,4,5}){serial.decode(token);parallel.decode(token);}serial.rewind(2);parallel.rewind(2);auto a=serial.decode(3),b=parallel.decode(3);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
+         serial.reset();parallel.reset();a=serial.prefill({1,2,3});b=parallel.prefill({1,2,3});for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
+        }
         make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
         check(!m.set_packed_q8_head(true));check(m.packed_q8_head_bytes()==0);check(m.set_packed_q8_head(false));
         check(m.activation_policy()==engine::cpu::ActivationPolicy::FP32);
@@ -727,6 +750,9 @@ int main(int argc,char** argv) {
          const std::string key="qwen3moe.rope.freq_base";auto it=std::search(bytes.begin(),bytes.end(),key.begin(),key.end());check(it!=bytes.end());
          *(it+key.size()-1)='x';std::ofstream out(path,std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());check(bool(out));}
         bool rejected_qwen=false;try{engine::cpu::LlamaModel bad_model(path,8,1024*1024);}catch(const std::runtime_error&){rejected_qwen=true;}check(rejected_qwen);
+        // Hadamard-folded GGUF must fail closed until basis transforms are wired.
+        make_model(path,8,false,2,2,false,8,false,true);
+        bool rejected_prism=false;try{engine::cpu::LlamaModel bad(path,8,1024*1024);}catch(const std::runtime_error& e){rejected_prism=std::string(e.what()).find("prism.hadamard")!=std::string::npos;}check(rejected_prism);
         // Synthetic long-context boundary test; this is not a trained 4096
         // model or an external llama.cpp quality/performance comparison.
         make_model(path,4128);engine::cpu::LlamaModel long_model(path,4128,1024*1024);

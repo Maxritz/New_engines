@@ -1,0 +1,10 @@
+2e6be46f6c8281f81a20d91de876a0ac  google_drive/Qwen3.5-0.8B-Q8_0.gguf.001
+3e2894ce187acef3c918af3065f1ccea  google_drive/Qwen3.5-0.8B-Q8_0.gguf.002
+5ab0a5713d992351d79232bee25ff0fb  google_drive/Qwen3.5-0.8B-Q8_0.gguf.003
+0851b81660821add7e8537f03ee7b3c0  google_drive/Qwen3.5-0.8B-Q8_0.gguf.004
+985d768d948c62d20b76497890ebef58  google_drive/Qwen3.5-0.8B-Q8_0.gguf.005
+e1807e97968a1af0acc14bbd5d951bd5  google_drive/Qwen3.5-0.8B-Q8_0.gguf.006
+835b25127ee4c63538c1e5e30fb5653e  google_drive/Qwen3.5-0.8B-Q8_0.gguf.007
+deb2f82eb45ca18b1c83362a5b7be258  google_drive/Qwen3.5-0.8B-Q8_0.gguf.008
+2ac91f40f6078e99eb916e6a12dce92d  google_drive/Qwen3.5-0.8B-Q8_0.gguf.009
+baf789e4b41fd207d8d5de08897d55d5  google_drive/Qwen3.5-0.8B-Q8_0.gguf.010

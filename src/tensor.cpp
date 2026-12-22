@@ -40,7 +40,7 @@ Matrix::Matrix(gguf::TensorData data,std::shared_ptr<ExpertFileCache> cache,std:
         case 7: block=32; bytes=24; break; case 8: block=32; bytes=34; break;
         case 11: block=256; bytes=110; break; case 23: block=256; bytes=136; break;
         case 12: block=256; bytes=144; break; case 13: block=256; bytes=176; break;
-        case 14: block=256; bytes=210; break;
+        case 14: block=256; bytes=210; break; case 143: block=128; bytes=28; break;
         default: throw std::invalid_argument("unsupported matrix tensor type"); }
     if (cols_ % block || cols_/block > std::numeric_limits<std::size_t>::max()/bytes)
         throw std::invalid_argument("invalid matrix row size");
@@ -57,7 +57,7 @@ bool Matrix::prefetch_rows(std::size_t first,std::size_t count,bool priority) co
     return file_cache_ && file_cache_->prefetch(file_offset_+first*row_bytes_,count*row_bytes_,priority);
 }
 std::size_t Matrix::column_block() const {
-    const auto t=type();return ((t>=11 && t<=14) || t==23)?256:(t==2 || t==6 || t==7 || t==8 || t==20)?32:1;
+    const auto t=type();return t==143?128:((t>=11 && t<=14) || t==23)?256:(t==2 || t==6 || t==7 || t==8 || t==20)?32:1;
 }
 void Matrix::prefetch_column_rows(std::size_t first,std::size_t rows,std::size_t col,std::size_t columns,bool priority) const {
     const auto block=column_block();
@@ -323,6 +323,7 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     case 12: gemv_q4_k(p,input,output,count,cols_); return;
     case 13: gemv_q5_k(p,input,output,count,cols_); return;
     case 14: gemv_q6_k(p,input,output,count,cols_); return;
+    case 143: if(!gemv_ptq1_0(p,input,output,count,cols_))throw std::runtime_error("invalid PTQ1_0 GEMV"); return;
     default:
         const bool is_f32=data_.descriptor.type==0; const std::size_t elem=is_f32?4:2;
         for (std::size_t r=0;r<count;++r) {
@@ -552,8 +553,19 @@ void Matrix::multiply_q8(const Q8ActivationBlock* packed,float* output,std::size
     multiply_q8_rows(packed,output,count,0,rows_);
 }
 void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const {
-    if(file_cache_)throw std::logic_error("operation unsupported for file-backed matrix");
     if(first_row>rows_ || row_count>rows_-first_row || !supports_q8_activations()) throw std::invalid_argument("invalid Q8 row range");
+    if(file_cache_) {
+        if((count && cols_ && !packed) || (count && row_count && !output) ||
+           (row_count && count>std::numeric_limits<std::size_t>::max()/row_count) ||
+           (cols_/32 && count>std::numeric_limits<std::size_t>::max()/(cols_/32)))
+            throw std::invalid_argument("invalid file-backed Q8 GEMM");
+        if(!count || !row_count)return;
+        gguf::TensorData slice; slice.descriptor=data_.descriptor;
+        slice.descriptor.dimensions={cols_,row_count};slice.descriptor.byte_size=row_count*row_bytes_;
+        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_);
+        Matrix resident(std::move(slice));resident.set_q4k_scale_cache(q4k_scale_cache_);
+        resident.multiply_q8_rows(packed,output,count,0,row_count);return;
+    }
 #ifdef ENGINE_TENSOR_X86
     if(!q8_rows8_.empty()) {
         if((count && cols_ && !packed) || (count && row_count && !output) || (row_count && count>std::numeric_limits<std::size_t>::max()/row_count) || (cols_/32 && count>std::numeric_limits<std::size_t>::max()/(cols_/32)))throw std::invalid_argument("invalid packed Q8 GEMM");
@@ -590,6 +602,8 @@ void Matrix::row(std::size_t index, float* output) const {
     } else if (type==6 || type==7 || type==20) {
         const auto bytes=type==6?22u:type==7?24u:18u;
         for (std::size_t b=0;b<cols_/32;++b) dequant_32_block(type,p+b*bytes,output+b*32);
+    } else if (type==143) {
+        for(std::size_t b=0;b<cols_/128;++b) dequant_ptq1_0_block(p+b*28,output+b*128);
     } else if (type==12 || type==13 || type==14 || type==23) {
         const auto bytes=type==12?144u:type==13?176u:type==14?210u:136u;
         for (std::size_t b=0;b<cols_/256;++b) dequant_k_block(type,p+b*bytes,output+b*256);

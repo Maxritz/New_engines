@@ -75,7 +75,7 @@ Layout layout(std::uint32_t t) {
     case 20: return {32,18}; case 23: return {256,136};
     case 24: return {1,1}; case 25: return {1,2};
     case 26: return {1,4}; case 27: case 28: return {1,8};
-    case 30: return {1,2}; default: return {0,0};
+    case 30: return {1,2}; case 143: return {128,28}; default: return {0,0};
     }
 }
 unsigned width(std::uint32_t type) {
@@ -269,7 +269,7 @@ std::vector<std::int32_t> read_int32_array(const std::string& path, const std::s
 const char* tensor_type_name(std::uint32_t t) {
     switch (t) { case 0:return "F32"; case 1:return "F16"; case 2:return "Q4_0"; case 3:return "Q4_1";
     case 6:return "Q5_0"; case 7:return "Q5_1"; case 8:return "Q8_0"; case 9:return "Q8_1";
-    case 10:return "Q2_K"; case 11:return "Q3_K"; case 12:return "Q4_K"; case 13:return "Q5_K"; case 14:return "Q6_K"; case 15:return "Q8_K"; case 20:return "IQ4_NL"; case 23:return "IQ4_XS";
+    case 10:return "Q2_K"; case 11:return "Q3_K"; case 12:return "Q4_K"; case 13:return "Q5_K"; case 14:return "Q6_K"; case 15:return "Q8_K"; case 20:return "IQ4_NL"; case 23:return "IQ4_XS"; case 143:return "PTQ1_0";
     default:return "unknown"; }
 }
 }

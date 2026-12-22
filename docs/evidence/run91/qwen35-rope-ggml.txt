@@ -1,0 +1,1 @@
+Qwen35 text RoPE vs ggml values=10752 max_abs=5.96046e-08
