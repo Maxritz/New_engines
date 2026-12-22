@@ -1,0 +1,8 @@
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Model name:                              Intel(R) Xeon(R) Processor @ 2.60GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+Socket(s):                               1
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0,1

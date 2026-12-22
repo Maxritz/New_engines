@@ -1,0 +1,12 @@
+mode=split-fp32 round=0 ms=369.166 checksum=-88.0895 reads=148010 hits=22 evictions=113722 resident=16776768
+mode=split-fp32 round=1 ms=364.861 checksum=-88.0895 reads=296042 hits=22 evictions=236794 resident=16776768
+mode=split-fp32 round=2 ms=412.48 checksum=-88.0895 reads=444074 hits=22 evictions=359866 resident=16776768
+mode=split-q8 round=0 ms=4978.21 checksum=-89.2802 reads=148010 hits=22 evictions=64708 resident=16662528
+mode=split-q8 round=1 ms=5022.29 checksum=-89.2802 reads=296042 hits=22 evictions=138628 resident=16662528
+mode=split-q8 round=2 ms=5014.55 checksum=-89.2802 reads=444074 hits=22 evictions=212548 resident=16662528
+mode=split-q8 round=0 ms=5038.83 checksum=-89.2802 reads=148010 hits=22 evictions=64708 resident=16662528
+mode=split-q8 round=1 ms=5016.44 checksum=-89.2802 reads=296042 hits=22 evictions=138628 resident=16662528
+mode=split-q8 round=2 ms=4988.66 checksum=-89.2802 reads=444074 hits=22 evictions=212548 resident=16662528
+mode=split-fp32 round=0 ms=371.351 checksum=-88.0895 reads=148010 hits=22 evictions=113722 resident=16776768
+mode=split-fp32 round=1 ms=353.842 checksum=-88.0895 reads=296042 hits=22 evictions=236794 resident=16776768
+mode=split-fp32 round=2 ms=346.165 checksum=-88.0895 reads=444074 hits=22 evictions=359866 resident=16776768

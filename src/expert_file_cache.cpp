@@ -30,41 +30,57 @@ std::vector<std::uint8_t> ExpertFileCache::read_file(std::uint64_t offset,std::s
         throw std::runtime_error("expert file read failed");
     ++stats_.file_reads;stats_.file_bytes+=size;return result;
 }
+void ExpertFileCache::touch(Location& location,bool priority) {
+    if(!location.priority && priority){
+        protected_bytes_+=location.node->bytes.size();location.node->priority=true;
+        protected_.splice(protected_.begin(),ordinary_,location.node);location.priority=true;
+    } else {auto& list=location.priority?protected_:ordinary_;list.splice(list.begin(),list,location.node);}
+}
 bool ExpertFileCache::insert(std::uint64_t offset,std::vector<std::uint8_t> data,bool priority) {
     const auto size=data.size();
-    if(!priority){std::size_t protected_bytes=0;for(const auto& entry:entries_)if(entry.priority)protected_bytes+=entry.bytes.size();
-        if(protected_bytes>budget_-size)return false;}
+    if(!priority && protected_bytes_>budget_-size)return false;
     while(stats_.resident_bytes>budget_-size) {
-        auto victim=entries_.end();
-        for(auto it=entries_.end();it!=entries_.begin();){--it;if(!it->priority){victim=it;break;}}
-        if(victim==entries_.end()){if(!priority)return false;victim=std::prev(entries_.end());}
-        stats_.resident_bytes-=victim->bytes.size();entries_.erase(victim);++stats_.evictions;
+        auto& list=ordinary_.empty()?protected_:ordinary_;
+        if(list.empty())throw std::logic_error("cache accounting error");
+        if(&list==&protected_ && !priority)return false;
+        auto victim=std::prev(list.end());
+        const auto bytes=victim->bytes.size();
+        index_.erase(Key{victim->offset,bytes});
+        if(victim->priority)protected_bytes_-=bytes;
+        stats_.resident_bytes-=bytes;list.erase(victim);++stats_.evictions;
     }
-    entries_.push_front({offset,std::move(data),priority});stats_.resident_bytes+=size;
+    auto& list=priority?protected_:ordinary_;
+    list.push_front({offset,std::move(data),priority});
+    try {auto result=index_.emplace(Key{offset,size},Location{priority,list.begin()});
+        if(!result.second)throw std::logic_error("duplicate cache range");
+    } catch(...) {list.pop_front();throw;}
+    stats_.resident_bytes+=size;if(priority)protected_bytes_+=size;
     if(stats_.resident_bytes>stats_.peak_resident_bytes)stats_.peak_resident_bytes=stats_.resident_bytes;
     return true;
 }
-std::vector<std::uint8_t> ExpertFileCache::read(std::uint64_t offset,std::size_t size,bool priority) {
+std::vector<std::uint8_t> ExpertFileCache::read(std::uint64_t offset,std::size_t size,bool priority,bool admit) {
     std::lock_guard<std::mutex> lock(mutex_);
     validate(offset,size);if(!size)return {};
-    for(auto it=entries_.begin();it!=entries_.end();++it)if(it->offset==offset && it->bytes.size()==size){
-        auto result=it->bytes;++stats_.hits;
-        if(phase_==ExpertCachePhase::Decode){it->priority|=priority;entries_.splice(entries_.begin(),entries_,it);}
+    auto it=index_.find(Key{offset,size});
+    if(it!=index_.end()){
+        auto result=it->second.node->bytes;++stats_.hits;
+        if(phase_==ExpertCachePhase::Decode)touch(it->second,priority);
         return result;
     }
     auto result=read_file(offset,size);++stats_.misses;
-    if(phase_==ExpertCachePhase::Decode && size<=budget_)insert(offset,result,priority);
+    if(admit && phase_==ExpertCachePhase::Decode && size<=budget_)insert(offset,result,priority);
     return result;
 }
 bool ExpertFileCache::prefetch(std::uint64_t offset,std::size_t size,bool priority) {
     std::lock_guard<std::mutex> lock(mutex_);
     validate(offset,size);if(!size)return true;
     if(phase_==ExpertCachePhase::Streaming || size>budget_)return false;
-    for(auto it=entries_.begin();it!=entries_.end();++it)if(it->offset==offset && it->bytes.size()==size){
-        ++stats_.prefetch_hits;it->priority|=priority;entries_.splice(entries_.begin(),entries_,it);return true;
+    auto it=index_.find(Key{offset,size});
+    if(it!=index_.end()){
+        ++stats_.prefetch_hits;touch(it->second,priority);return true;
     }
     auto data=read_file(offset,size);const bool kept=insert(offset,std::move(data),priority);++stats_.prefetch_reads;return kept;
 }
 ExpertFileCacheStats ExpertFileCache::stats() const {std::lock_guard<std::mutex> lock(mutex_);return stats_;}
-void ExpertFileCache::clear(){std::lock_guard<std::mutex> lock(mutex_);entries_.clear();stats_.resident_bytes=0;}
+void ExpertFileCache::clear(){std::lock_guard<std::mutex> lock(mutex_);ordinary_.clear();protected_.clear();index_.clear();protected_bytes_=0;stats_.resident_bytes=0;}
 }

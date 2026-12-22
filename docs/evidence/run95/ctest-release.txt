@@ -1,0 +1,57 @@
+Test project /home/user/New_engines/build/release
+      Start  1: chat_tools_test
+ 1/26 Test  #1: chat_tools_test ..................   Passed    0.19 sec
+      Start  2: cpu_reference_baseline_test
+ 2/26 Test  #2: cpu_reference_baseline_test ......   Passed    1.34 sec
+      Start  3: chat_loop_test
+ 3/26 Test  #3: chat_loop_test ...................   Passed    0.15 sec
+      Start  4: thread_pool_test
+ 4/26 Test  #4: thread_pool_test .................   Passed    0.55 sec
+      Start  5: cpu_test
+ 5/26 Test  #5: cpu_test .........................   Passed    0.02 sec
+      Start  6: quant_test
+ 6/26 Test  #6: quant_test .......................   Passed    0.08 sec
+      Start  7: loopres_test
+ 7/26 Test  #7: loopres_test .....................   Passed    0.01 sec
+      Start  8: ops_test
+ 8/26 Test  #8: ops_test .........................   Passed    0.10 sec
+      Start  9: decoder_test
+ 9/26 Test  #9: decoder_test .....................   Passed    0.02 sec
+      Start 10: falcon_h1_model_test
+10/26 Test #10: falcon_h1_model_test .............   Passed    0.02 sec
+      Start 11: qwen35_model_test
+11/26 Test #11: qwen35_model_test ................   Passed    0.02 sec
+      Start 12: qwen35_mixer_test
+12/26 Test #12: qwen35_mixer_test ................   Passed    0.01 sec
+      Start 13: hybrid_test
+13/26 Test #13: hybrid_test ......................   Passed    0.01 sec
+      Start 14: ptq1_test
+14/26 Test #14: ptq1_test ........................   Passed    0.01 sec
+      Start 15: tensor_test
+15/26 Test #15: tensor_test ......................   Passed    0.04 sec
+      Start 16: tokenizer_test
+16/26 Test #16: tokenizer_test ...................   Passed    0.02 sec
+      Start 17: llama_model_test
+17/26 Test #17: llama_model_test .................   Passed    7.97 sec
+      Start 18: prompt_lookup_test
+18/26 Test #18: prompt_lookup_test ...............   Passed    0.01 sec
+      Start 19: parallel_speculative_test
+19/26 Test #19: parallel_speculative_test ........   Passed    0.18 sec
+      Start 20: sampling_primitives_test
+20/26 Test #20: sampling_primitives_test .........   Passed    0.12 sec
+      Start 21: experimental_speculative_test
+21/26 Test #21: experimental_speculative_test ....   Passed    0.32 sec
+      Start 22: speculative_sampling_test
+22/26 Test #22: speculative_sampling_test ........   Passed    0.25 sec
+      Start 23: expert_file_cache_test
+23/26 Test #23: expert_file_cache_test ...........   Passed    0.01 sec
+      Start 24: gguf_test
+24/26 Test #24: gguf_test ........................   Passed    0.01 sec
+      Start 25: f16c_quant_test
+25/26 Test #25: f16c_quant_test ..................   Passed    0.05 sec
+      Start 26: paired_stats_test
+26/26 Test #26: paired_stats_test ................   Passed    0.02 sec
+
+100% tests passed out of 26
+
+Total Test time (real) =  11.55 sec

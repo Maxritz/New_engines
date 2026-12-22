@@ -1,0 +1,9 @@
+Test project /home/user/New_engines/build/asan
+    Start 15: tensor_test
+1/2 Test #15: tensor_test ......................   Passed    0.19 sec
+    Start 17: llama_model_test
+2/2 Test #17: llama_model_test .................   Passed    8.99 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   9.19 sec

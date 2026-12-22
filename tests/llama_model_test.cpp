@@ -24,8 +24,8 @@ static void u32meta(Bytes& b,const std::string& s,std::uint32_t v) { str(b,s);pu
 static void f32meta(Bytes& b,const std::string& s,float v) { str(b,s);put(b,6,4); std::uint32_t x; std::memcpy(&x,&v,4);put(b,x,4); }
 struct T { std::string name; std::vector<std::uint64_t> dims; Bytes values; std::size_t offset; std::uint32_t type=0; };
 static void check(bool v) { if(!v) throw std::runtime_error("llama model test failed"); }
-static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8,bool reference_fixture=false,bool prism=false,bool quantized_moe=false) {
-    const std::uint32_t width=quantized_moe?32:4, hidden=quantized_moe?32:8;
+static void make_model(const std::string& path,std::uint32_t context=8,bool moe=false,std::uint32_t used=2,std::uint32_t experts=2,bool qwen=false,std::uint32_t vocab=8,bool reference_fixture=false,bool prism=false,bool quantized_moe=false,bool split_fixture=false) {
+    const std::uint32_t width=quantized_moe?32:4, hidden=quantized_moe?(split_fixture?64:32):8;
     std::vector<T> tensors;
     auto add=[&](std::string name,std::vector<std::uint64_t> dims,bool norm=false) {
         T t{std::move(name),std::move(dims),{},0}; std::size_t n=1;for(auto d:t.dims)n*=d;
@@ -646,6 +646,9 @@ int main(int argc,char** argv) {
     if(argc==3 && std::string(argv[1])=="--make-reference-fixture"){
         try{make_model(argv[2],256,false,2,2,false,256,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
+    if(argc==3 && std::string(argv[1])=="--make-quant-split-moe-fixture"){
+        try{make_model(argv[2],8,true,4,8,false,8,true,false,true,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     if(argc==3 && std::string(argv[1])=="--make-quant-moe-fixture"){
         try{make_model(argv[2],8,true,4,8,false,8,true,false,true);return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
@@ -674,6 +677,19 @@ int main(int argc,char** argv) {
          for(std::size_t budget:{std::size_t(0),std::size_t(1<<20)}){engine::cpu::LlamaModel cached(path,8,8<<20,engine::cpu::CpuExpertOffload{budget,false});cached.set_ggml_q8_activations(true);cached.set_threads(4);serial.reset();for(int token:{1,2,3,4}){auto a=serial.decode(token),b=cached.decode(token);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);}check(cached.expert_cache_stats().file_reads>0);}
          serial.reset();parallel.reset();for(int token:{1,2,3,4,5}){serial.decode(token);parallel.decode(token);}serial.rewind(2);parallel.rewind(2);auto a=serial.decode(3),b=parallel.decode(3);for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
          serial.reset();parallel.reset();a=serial.prefill({1,2,3});b=parallel.prefill({1,2,3});for(std::size_t j=0;j<a.size();++j)check(std::abs(a[j]-b[j])<1e-6f);
+        }
+        // Split aligned Q8_0 experts: compare the exact same weights and
+        // activation policy against unsplit resident execution for both paths.
+        for(auto shape:{std::pair<unsigned,unsigned>{2,2},{8,4}}){
+            make_model(path,8,true,shape.second,shape.first,false,8,false,false,true,true);
+            for(std::size_t budget:{std::size_t(0),std::size_t(1<<20)}){
+                engine::cpu::LlamaModel reference(path,8,8<<20),split(path,8,8<<20,engine::cpu::CpuExpertOffload{budget,false,32}),fp(path,8,8<<20,engine::cpu::CpuExpertOffload{budget,false,32});
+                reference.set_ggml_q8_activations(true);split.set_ggml_q8_activations(true);split.set_threads(4);double changed=0;
+                for(int token:{1,2,3,4}){auto a=reference.decode(token),b=split.decode(token),c=fp.decode(token);for(std::size_t j=0;j<a.size();++j){check(a[j]==b[j]);changed=std::max(changed,std::abs(double(b[j])-c[j]));}}
+                check(changed>1e-7 && split.expert_cache_stats().file_reads>0);
+                reference.rewind(2);split.rewind(2);auto a=reference.decode(3),b=split.decode(3);for(std::size_t j=0;j<a.size();++j)check(a[j]==b[j]);
+                reference.reset();split.reset();a=reference.prefill({1,2,3});b=split.prefill({1,2,3});for(std::size_t j=0;j<a.size();++j)check(a[j]==b[j]);
+            }
         }
         make_model(path); scheduler_test(path); parallel_trace_test(path); q8_parallel_schedule_test(path); nonfinite_logits_test(path); engine::cpu::LlamaModel m(path,4,1024*1024); check(m.vocab_size()==8 && m.position()==0);
         check(!m.set_packed_q8_head(true));check(m.packed_q8_head_bytes()==0);check(m.set_packed_q8_head(false));

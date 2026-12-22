@@ -84,6 +84,50 @@ void Matrix::multiply_batch_column_rows(const float* input,float* output,std::si
     }
     Matrix part(std::move(slice));part.set_q4k_scale_cache(q4k_scale_cache_);part.multiply_batch(input,output,batch);
 }
+void Matrix::multiply_q8_column_rows(const Q8ActivationBlock* input,float* output,std::size_t batch,
+    std::size_t first,std::size_t rows,std::size_t col,std::size_t columns,bool priority) const {
+    const auto block=column_block();
+    if(!supports_q8_activations() || first>rows_ || rows>rows_-first || !rows || col>cols_ ||
+       columns>cols_-col || !columns || col%block || columns%block)
+        throw std::out_of_range("invalid Q8 matrix column slice");
+    if(!input || !output)throw std::invalid_argument("null Q8 matrix column slice");
+    const auto block_bytes=row_bytes_/(cols_/block),slice_bytes=columns/block*block_bytes,start_bytes=col/block*block_bytes;
+    if(rows>std::numeric_limits<std::size_t>::max()/slice_bytes)throw std::overflow_error("Q8 matrix slice overflow");
+    gguf::TensorData slice;slice.descriptor=data_.descriptor;slice.descriptor.dimensions={columns,rows};slice.descriptor.byte_size=rows*slice_bytes;
+    slice.bytes.resize(rows*slice_bytes);
+    for(std::size_t r=0;r<rows;++r){const auto off=(first+r)*row_bytes_+start_bytes;
+        if(file_cache_){auto bytes=file_cache_->read(file_offset_+off,slice_bytes,priority);std::copy(bytes.begin(),bytes.end(),slice.bytes.begin()+r*slice_bytes);}
+        else std::copy_n(data_.bytes.data()+off,slice_bytes,slice.bytes.data()+r*slice_bytes);
+    }
+    Matrix part(std::move(slice));part.set_q4k_scale_cache(q4k_scale_cache_);part.multiply_q8(input,output,batch);
+}
+void Matrix::multiply_q8_split_rows(const Q8ActivationBlock* input,float* output,std::size_t batch,
+    std::size_t first,std::size_t rows,std::size_t split) const {
+    const auto block=column_block();
+    if(!supports_q8_activations() || first>rows_ || rows>rows_-first || !rows ||
+       !split || split>=cols_ || split%block)
+        throw std::out_of_range("invalid Q8 split matrix rows");
+    if((batch && !input) || (batch && !output) || batch>std::numeric_limits<std::size_t>::max()/rows ||
+       (cols_/32 && batch>std::numeric_limits<std::size_t>::max()/(cols_/32)))
+        throw std::invalid_argument("invalid Q8 split input");
+    if(!batch)return;
+    constexpr std::size_t tile_limit=64;
+    const auto block_bytes=row_bytes_/(cols_/block),top_bytes=(split/block)*block_bytes,bottom_bytes=row_bytes_-top_bytes;
+    for(std::size_t begin=0;begin<rows;begin+=tile_limit){const auto nr=std::min(tile_limit,rows-begin);
+        if(nr>std::numeric_limits<std::size_t>::max()/row_bytes_)throw std::overflow_error("Q8 split tile overflow");
+        gguf::TensorData tile;tile.descriptor=data_.descriptor;tile.descriptor.dimensions={cols_,nr};
+        tile.descriptor.byte_size=nr*row_bytes_;tile.bytes.resize(nr*row_bytes_);
+        for(std::size_t r=0;r<nr;++r){const auto off=(first+begin+r)*row_bytes_;auto* dst=tile.bytes.data()+r*row_bytes_;
+            if(file_cache_){auto top=file_cache_->read(file_offset_+off,top_bytes,true);
+                auto bottom=file_cache_->read(file_offset_+off+top_bytes,bottom_bytes,false,false);
+                std::copy(top.begin(),top.end(),dst);std::copy(bottom.begin(),bottom.end(),dst+top_bytes);}
+            else std::copy_n(data_.bytes.data()+off,row_bytes_,dst);
+        }
+        Matrix part(std::move(tile));part.set_q4k_scale_cache(q4k_scale_cache_);
+        std::vector<float> tmp(batch*nr);part.multiply_q8(input,tmp.data(),batch);
+        for(std::size_t t=0;t<batch;++t)std::copy_n(tmp.data()+t*nr,nr,output+t*rows+begin);
+    }
+}
 bool Matrix::prepare_q8_fp32_rows8() {
     if(file_cache_)return false;
 #ifdef ENGINE_TENSOR_X86
@@ -552,7 +596,7 @@ void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t co
 void Matrix::multiply_q8(const Q8ActivationBlock* packed,float* output,std::size_t count) const {
     multiply_q8_rows(packed,output,count,0,rows_);
 }
-void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const {
+void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count,bool priority) const {
     if(first_row>rows_ || row_count>rows_-first_row || !supports_q8_activations()) throw std::invalid_argument("invalid Q8 row range");
     if(file_cache_) {
         if((count && cols_ && !packed) || (count && row_count && !output) ||
@@ -562,7 +606,7 @@ void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std:
         if(!count || !row_count)return;
         gguf::TensorData slice; slice.descriptor=data_.descriptor;
         slice.descriptor.dimensions={cols_,row_count};slice.descriptor.byte_size=row_count*row_bytes_;
-        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_);
+        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_,priority);
         Matrix resident(std::move(slice));resident.set_q4k_scale_cache(q4k_scale_cache_);
         resident.multiply_q8_rows(packed,output,count,0,row_count);return;
     }

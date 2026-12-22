@@ -9,7 +9,12 @@ This is a bibliographic inventory derived from the user-supplied `TODO.md`; it i
 - **SpecLA**, [2607.16673](https://arxiv.org/abs/2607.16673): speculative recurrent state needs ancestor-aware verification and accepted-state recovery; the paper describes retaining update factors (§3). Its H100 results and proposed kernels are not evidence of CPU performance, and a factor log must include or coordinate convolution and KV state. Abstract and selected paper passages reviewed.
 - **FlashDecoding++**, [2311.01282](https://arxiv.org/abs/2311.01282): parallel attention partitions and reduction scheduling motivate measured CPU experiments (§2). Its fixed shared softmax reference needs range checking and fallback; using ordinary per-partition maxima with stable merging is a separate conservative CPU design, not a claim to reproduce their algorithm. Selected paper passages reviewed.
 
-All remaining entries are **unreviewed in this pass**; next action is fetch the primary source, verify identity/date and assess applicability/requirements, then update the checklist and evidence. The reference register's last-updated date and performance figures are not independently verified. Papers proposing altered model/training semantics require explicit artifacts and accuracy gates; hardware-specific work requires appropriate hardware.
+- **Fast Inference of Mixture-of-Experts Language Models with Offloading**, [2312.17238v1](https://arxiv.org/html/2312.17238v1): selected methods and evaluation reviewed. Locality/LRU and next-layer routing-based speculative loading can inform CPU file cache scheduling (§5), but the evaluated transfer path is GPU offload and its mixed-bit HQQ choices require distinct artifacts and quality validation. An incorrect hint must never replace actual routing; contention and low recall can negate gains. Existing CPU prefetch is advisory and not the paper's implementation. Full review pending.
+- **MoE-Infinity**, [2401.14361v3](https://arxiv.org/html/2401.14361v3): selected sections 4.5–4.7 and evaluation reviewed. Sequence-conditioned expert reuse may inform bounded per-request cache/prefetch experiments (§5); its reported performance is GPU/PCIe-specific, and CPU disk/cache workloads require separate traces and benchmarks. Our split-activation work is not an implementation of its cache prediction method. Full review pending.
+
+- **GQA**, [2305.13245](https://arxiv.org/html/2305.13245): selected method and experimental setup reviewed. Groups of query heads share key/value heads; an inference implementation must honor checkpoint head counts and grouping rather than pool learned weights at runtime. The proposed MHA-to-GQA conversion includes further training, not an exact inference transformation (§2). T5 accelerator results are not CPU speed evidence. Full review pending.
+
+Except the seven partially reviewed entries above, entries are **unreviewed in this pass**; next action is fetch the primary source, verify identity/date and assess applicability/requirements, then update the checklist and evidence. The reference register's last-updated date and performance figures are not independently verified. Papers proposing altered model/training semantics require explicit artifacts and accuracy gates; hardware-specific work requires appropriate hardware.
 
 ## Source index — review outstanding
 
@@ -34,7 +39,7 @@ All remaining entries are **unreviewed in this pass**; next action is fetch the 
 
 - [ ] FlashAttention — <https://arxiv.org/abs/2205.14135> — not reviewed here
 - [ ] FlashAttention-2 — <https://arxiv.org/abs/2307.08691> — not reviewed here
-- [ ] GQA — <https://arxiv.org/abs/2305.13245> — not reviewed here
+- [ ] GQA — <https://arxiv.org/abs/2305.13245> — selected method/setup reviewed; full review pending
 - [ ] FlashDecoding++ — <https://arxiv.org/abs/2311.01282> — selected passages reviewed; full review pending
 - [ ] PagedAttention / vLLM — <https://arxiv.org/abs/2309.06180> — not reviewed here
 - [ ] KIVI — <https://arxiv.org/abs/2402.02750> — not reviewed here
@@ -70,8 +75,8 @@ All remaining entries are **unreviewed in this pass**; next action is fetch the 
 - [ ] DeepSeek-V3 Technical Report — <https://arxiv.org/abs/2412.19437> — not reviewed here
 - [ ] Pre-gated MoE — <https://arxiv.org/abs/2308.12066> — not reviewed here
 - [ ] PowerInfer — <https://arxiv.org/abs/2312.12456> — not reviewed here
-- [ ] Fast Inference of MoE with Offloading — <https://arxiv.org/abs/2312.17238> — not reviewed here
-- [ ] MoE-Infinity — <https://arxiv.org/abs/2401.14361> — not reviewed here
+- [ ] Fast Inference of MoE with Offloading — <https://arxiv.org/abs/2312.17238> — selected methods/evaluation reviewed; full review pending
+- [ ] MoE-Infinity — <https://arxiv.org/abs/2401.14361> — selected methods/evaluation reviewed; full review pending
 - [ ] Fiddler — <https://arxiv.org/abs/2402.07033> — not reviewed here
 - [ ] ExpertFlow — <https://arxiv.org/abs/2410.17954> — not reviewed here
 - [ ] AdapMoE — <https://arxiv.org/abs/2408.10284> — not reviewed here

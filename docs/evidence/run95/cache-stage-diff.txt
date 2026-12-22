@@ -1,0 +1,1 @@
+No differences in printed per-stage error and route diagnostics before versus after indexing.

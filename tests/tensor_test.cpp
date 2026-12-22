@@ -245,7 +245,7 @@ int main() {
         {std::mt19937 gen(731);for(int type:{2,6,7,8,11,12,13,14,20,23}){
             const std::size_t block=((type>=11 && type<=14) || type==23)?256:32;
             const std::size_t bs=type==2 || type==20?18:type==6?22:type==7?24:type==8?34:type==11?110:type==12?144:type==13?176:type==23?136:210;
-            const std::size_t cols=block*2,rows=5;Bytes raw(rows*2*bs);for(auto& b:raw)b=std::uint8_t(gen());
+            const std::size_t cols=block*2,rows=17;Bytes raw(rows*2*bs);for(auto& b:raw)b=std::uint8_t(gen());
             for(std::size_t b=0;b<rows*2;++b){auto* q=raw.data()+b*bs;
                 if(type==11){q[108]=0;q[109]=0x38;}else if(type==14){q[208]=0;q[209]=0x38;}
                 else {q[0]=0;q[1]=0x38;if(type==7 || type==12 || type==13){q[2]=0;q[3]=0x38;}}}
@@ -262,6 +262,23 @@ int main() {
              disk.prefetch_column_rows(1,3,0,block);disk.multiply_batch_column_rows(left.data(),a.data(),4,1,3,0,block);
              disk.multiply_batch_column_rows(right.data(),b.data(),4,1,3,block,block);
              for(std::size_t j=0;j<full.size();++j)check(std::isfinite(a[j]+b[j]) && std::abs((a[j]+b[j])-full[j])<0.01f+0.0002f*std::abs(full[j]));
+             if(type==6 || type==7 || type==8 || type==12 || type==14 || type==20){
+                 auto pack=[&](const std::vector<float>& v,std::size_t width){return type==7?engine::cpu::pack_ggml_q8_1_activations(v.data(),4,width):engine::cpu::pack_ggml_q8_activations(v.data(),4,width,type==12 || type==14);};
+                 auto all=pack(x,cols),l=pack(left,block),r=pack(right,block);
+                 resident.multiply_q8_rows(all.data(),full.data(),4,1,3);
+                 disk.multiply_q8_split_rows(all.data(),a.data(),4,1,3,block);
+                 for(std::size_t j=0;j<full.size();++j)check(a[j]==full[j]);
+                 std::vector<float> full16(4*16),split16(4*16);
+                 resident.multiply_q8_rows(all.data(),full16.data(),4,1,16);
+                 disk.multiply_q8_split_rows(all.data(),split16.data(),4,1,16,block);
+                 for(std::size_t j=0;j<full16.size();++j)check(split16[j]==full16[j]);
+                 disk.multiply_q8_column_rows(l.data(),a.data(),4,1,3,0,block,true);
+                 disk.multiply_q8_column_rows(r.data(),b.data(),4,1,3,block,block);
+                 for(std::size_t j=0;j<full.size();++j)check(std::isfinite(a[j]+b[j]) && std::abs(a[j]+b[j]-full[j])<0.02f+0.0002f*std::abs(full[j]));
+                 bool invalid_split=false;try{disk.multiply_q8_split_rows(all.data(),a.data(),4,1,3,block+1);}catch(const std::out_of_range&){invalid_split=true;}check(invalid_split);
+                 invalid_split=false;try{disk.multiply_q8_split_rows(nullptr,a.data(),4,1,3,block);}catch(const std::invalid_argument&){invalid_split=true;}check(invalid_split);
+                 bool bad=false;try{disk.multiply_q8_column_rows(l.data(),a.data(),4,1,3,1,block);}catch(const std::out_of_range&){bad=true;}check(bad);
+             }
              bool badalign=false;try{disk.multiply_batch_column_rows(left.data(),a.data(),4,1,3,1,block);}catch(const std::out_of_range&){badalign=true;}check(badalign);}
         }}
         bad=false; try { engine::cpu::Matrix invalid(make(8,31,1,Bytes(34))); } catch(const std::invalid_argument&) { bad=true; } check(bad);

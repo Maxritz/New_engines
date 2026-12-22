@@ -410,16 +410,38 @@ struct LlamaModel::Impl {
             });
         }catch(const std::system_error&){}
         std::vector<float> a(n*top),b(n*top),partial(n*width);
-        l.gate.multiply_batch_rows(input,a.data(),n,e*hidden,top,BatchConversion::Default,true);
-        l.up.multiply_batch_rows(input,b.data(),n,e*hidden,top,BatchConversion::Default,true);
-        silu_multiply(a.data(),b.data(),a.data(),n*top);
-        l.down.multiply_batch_column_rows(a.data(),out,n,e*width,width,0,top,true);
-        if(bottom_hint.valid())bottom_hint.get();
-        a.resize(n*bottom);b.resize(n*bottom);
-        l.gate.multiply_batch_rows(input,a.data(),n,e*hidden+top,bottom);
-        l.up.multiply_batch_rows(input,b.data(),n,e*hidden+top,bottom);
-        silu_multiply(a.data(),b.data(),a.data(),n*bottom);
-        l.down.multiply_batch_column_rows(a.data(),partial.data(),n,e*width,width,top,bottom);
+        // Both portions retain whole down-weight quantization blocks. Pack
+        // once per input for gate/up and once per intermediate slice for down.
+        const bool use_q8=ggml_q8_activations && l.gate.supports_q8_activations() &&
+            l.up.supports_q8_activations() && l.down.supports_q8_activations();
+        Packed input_pack;
+        if(use_q8)input_pack=pack_if(pack_need(l.gate)|pack_need(l.up),input,n,width,false);
+        const auto* gp=input_pack.for_matrix(l.gate);const auto* up=input_pack.for_matrix(l.up);
+        if(gp && up){
+            std::vector<float> intermediate(n*hidden);
+            auto gated=[&](std::size_t begin,std::size_t size,bool priority){
+                a.resize(n*size);b.resize(n*size);
+                l.gate.multiply_q8_rows(gp,a.data(),n,e*hidden+begin,size,priority);
+                l.up.multiply_q8_rows(up,b.data(),n,e*hidden+begin,size,priority);
+                silu_multiply(a.data(),b.data(),a.data(),n*size);
+                for(std::size_t t=0;t<n;++t)std::copy_n(a.data()+t*size,size,intermediate.data()+t*hidden+begin);
+            };
+            gated(0,top,true);if(bottom_hint.valid())bottom_hint.get();gated(top,bottom,false);
+            auto down=pack_if(pack_need(l.down),intermediate.data(),n,hidden,false);
+            if(const auto* dp=down.for_matrix(l.down)){
+                l.down.multiply_q8_split_rows(dp,out,n,e*width,width,top);return;
+            }
+            // An unsupported down pack must fall back to the existing split
+            // FP32 math, not silently change the selected expert.
+        }
+        auto part=[&](std::size_t begin,std::size_t size,float* dst,bool priority){
+            a.resize(n*size);b.resize(n*size);
+            l.gate.multiply_batch_rows(input,a.data(),n,e*hidden+begin,size,BatchConversion::Default,priority);
+            l.up.multiply_batch_rows(input,b.data(),n,e*hidden+begin,size,BatchConversion::Default,priority);
+            silu_multiply(a.data(),b.data(),a.data(),n*size);
+            l.down.multiply_batch_column_rows(a.data(),dst,n,e*width,width,begin,size,priority);
+        };
+        part(0,top,out,true);if(bottom_hint.valid())bottom_hint.get();part(top,bottom,partial.data(),false);
         for(std::size_t i=0;i<n*width;++i)out[i]+=partial[i];
     }
     void project_moe(Layer& l,const float* input,float* output,std::size_t n,std::size_t layer) {
@@ -462,7 +484,8 @@ struct LlamaModel::Impl {
         }
         if(route_observer){
             if(n>std::numeric_limits<std::size_t>::max()/2)throw std::overflow_error("MoE route observer size overflow");
-            std::vector<std::size_t> routes(n*2);for(std::size_t t=0;t<n;++t){routes[2*t]=0;routes[2*t+1]=1;}
+            std::vector<std::size_t> routes(n*2);
+            for(std::size_t t=0;t<n;++t){if(weights[2*t]>=weights[2*t+1]){routes[2*t]=0;routes[2*t+1]=1;}else{routes[2*t]=1;routes[2*t+1]=0;}}
             route_observer(route_observer_user,layer,routes.data(),n,2);
         }
         const bool packed_experts=ggml_q8_activations && !expert_split_hidden &&

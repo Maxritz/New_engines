@@ -37,6 +37,13 @@ public:
                               std::size_t first_column,std::size_t column_count,bool priority=false) const;
     void multiply_batch_column_rows(const float* input,float* output,std::size_t batch,
         std::size_t first_row,std::size_t row_count,std::size_t first_column,std::size_t column_count,bool priority=false) const;
+    // Same column slice with activations packed for the slice width.
+    void multiply_q8_column_rows(const Q8ActivationBlock* input,float* output,std::size_t batch,
+        std::size_t first_row,std::size_t row_count,std::size_t first_column,std::size_t column_count,bool priority=false) const;
+    // Read top/bottom column slices separately but reconstruct bounded row
+    // tiles before the dot, preserving the full-row Q8 reduction order.
+    void multiply_q8_split_rows(const Q8ActivationBlock* input,float* output,std::size_t batch,
+        std::size_t first_row,std::size_t row_count,std::size_t split_column) const;
     // Optional duplicate eight-row packed Q8_0 storage for FP32 GEMV.
     // Returns false on unsupported format/CPU. Allocation failure throws.
     bool prepare_q8_fp32_rows8();
@@ -75,7 +82,7 @@ public:
     // when paired with Q4_K or Q6_K weights.
     void multiply_q8(const Q8ActivationBlock* packed,float* output,std::size_t count) const;
     // Output is contiguous [count,row_count].
-    void multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count) const;
+    void multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std::size_t count,std::size_t first_row,std::size_t row_count,bool priority=false) const;
     // Dequantizes one row, e.g. an embedding vector.
     void row(std::size_t index, float* output) const;
 private:
