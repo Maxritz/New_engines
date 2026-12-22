@@ -1,0 +1,1459 @@
+llama_model_loader: loaded meta data with 47 key-value pairs and 123 tensors from google_drive/topk-3expert-fixture.Q4_K_M.gguf (version GGUF V3 (latest))
+llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+llama_model_loader: - kv   0:                       general.architecture str              = llama
+llama_model_loader: - kv   1:                               general.type str              = model
+llama_model_loader: - kv   2:                               general.name str              = Tiny_Test
+llama_model_loader: - kv   3:                       general.organization str              = Corianas
+llama_model_loader: - kv   4:                         general.size_label str              = 2x91M
+llama_model_loader: - kv   5:                            general.license str              = cc-by-nc-4.0
+llama_model_loader: - kv   6:                   general.base_model.count u32              = 2
+llama_model_loader: - kv   7:                  general.base_model.0.name str              = Tiny_Test
+llama_model_loader: - kv   8:          general.base_model.0.organization str              = Corianas
+llama_model_loader: - kv   9:              general.base_model.0.repo_url str              = https://huggingface.co/Corianas/Tiny_...
+llama_model_loader: - kv  10:                  general.base_model.1.name str              = TinyTask Minipaca
+llama_model_loader: - kv  11:          general.base_model.1.organization str              = Corianas
+llama_model_loader: - kv  12:              general.base_model.1.repo_url str              = https://huggingface.co/Corianas/TinyT...
+llama_model_loader: - kv  13:                               general.tags arr[str,7]       = ["moe", "frankenmoe", "merge", "merge...
+llama_model_loader: - kv  14:                          llama.block_count u32              = 12
+llama_model_loader: - kv  15:                       llama.context_length u32              = 2048
+llama_model_loader: - kv  16:                     llama.embedding_length u32              = 768
+llama_model_loader: - kv  17:                  llama.feed_forward_length u32              = 2048
+llama_model_loader: - kv  18:                 llama.attention.head_count u32              = 12
+llama_model_loader: - kv  19:              llama.attention.head_count_kv u32              = 12
+llama_model_loader: - kv  20:                       llama.rope.freq_base f32              = 10000.000000
+llama_model_loader: - kv  21:     llama.attention.layer_norm_rms_epsilon f32              = 0.000010
+llama_model_loader: - kv  22:                         llama.expert_count u32              = 3
+llama_model_loader: - kv  23:                    llama.expert_used_count u32              = 2
+llama_model_loader: - kv  24:                           llama.vocab_size u32              = 4096
+llama_model_loader: - kv  25:                 llama.rope.dimension_count u32              = 64
+llama_model_loader: - kv  26:                       tokenizer.ggml.model str              = llama
+llama_model_loader: - kv  27:                         tokenizer.ggml.pre str              = default
+llama_model_loader: - kv  28:                      tokenizer.ggml.tokens arr[str,4096]    = ["<unk>", "<s>", "</s>", "<0x00>", "<...
+llama_model_loader: - kv  29:                      tokenizer.ggml.scores arr[f32,4096]    = [-1000.000000, -1000.000000, -1000.00...
+llama_model_loader: - kv  30:                  tokenizer.ggml.token_type arr[i32,4096]    = [3, 3, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, ...
+llama_model_loader: - kv  31:                tokenizer.ggml.bos_token_id u32              = 1
+llama_model_loader: - kv  32:                tokenizer.ggml.eos_token_id u32              = 2
+llama_model_loader: - kv  33:            tokenizer.ggml.unknown_token_id u32              = 0
+llama_model_loader: - kv  34:            tokenizer.ggml.padding_token_id u32              = 1
+llama_model_loader: - kv  35:               tokenizer.ggml.add_bos_token bool             = true
+llama_model_loader: - kv  36:               tokenizer.ggml.add_eos_token bool             = false
+llama_model_loader: - kv  37:            tokenizer.ggml.add_space_prefix bool             = true
+llama_model_loader: - kv  38:               general.quantization_version u32              = 2
+llama_model_loader: - kv  39:                          general.file_type u32              = 15
+llama_model_loader: - kv  40:                                general.url str              = https://huggingface.co/mradermacher/T...
+llama_model_loader: - kv  41:              mradermacher.quantize_version str              = 2
+llama_model_loader: - kv  42:                  mradermacher.quantized_by str              = mradermacher
+llama_model_loader: - kv  43:                  mradermacher.quantized_at str              = 2025-03-31T15:08:13+02:00
+llama_model_loader: - kv  44:                  mradermacher.quantized_on str              = rich1
+llama_model_loader: - kv  45:                         general.source.url str              = https://huggingface.co/Corianas/Tiny-Moe
+llama_model_loader: - kv  46:                  mradermacher.convert_type str              = hf
+llama_model_loader: - type  f32:   37 tensors
+llama_model_loader: - type q4_K:   73 tensors
+llama_model_loader: - type q6_K:   13 tensors
+print_info: file format = GGUF V3 (latest)
+print_info: file type   = Q4_K - Medium
+print_info: file size   = 118.47 MiB (4.86 BPW) 
+init_tokenizer: initializing tokenizer for type 1
+load: 0 unused tokens
+load: control token:      1 '<s>' is not marked as EOG
+load: control token:      0 '<unk>' is not marked as EOG
+load: printing all EOG tokens:
+load:   - 2 ('</s>')
+load: special tokens cache size = 3
+load: token to piece cache size = 0.0198 MB
+print_info: arch                  = llama
+print_info: vocab_only            = 0
+print_info: no_alloc              = 0
+print_info: n_ctx_train           = 2048
+print_info: n_embd_inp            = 768
+print_info: n_embd                = 768
+print_info: n_embd_out            = 768
+print_info: n_layer               = 12
+print_info: n_layer_all           = 12
+print_info: n_head                = 12
+print_info: n_head_kv             = 12
+print_info: n_rot                 = 64
+print_info: n_swa                 = 0
+print_info: is_swa_any            = 0
+print_info: non_causal_type       = 0
+print_info: n_embd_head_k         = 64
+print_info: n_embd_head_v         = 64
+print_info: n_gqa                 = 1
+print_info: n_embd_k_gqa          = 768
+print_info: n_embd_v_gqa          = 768
+print_info: f_norm_eps            = 0.0e+00
+print_info: f_norm_rms_eps        = 1.0e-05
+print_info: f_clamp_kqv           = 0.0e+00
+print_info: f_max_alibi_bias      = 0.0e+00
+print_info: f_logit_scale         = 0.0e+00
+print_info: f_attn_scale          = 0.0e+00
+print_info: f_attn_value_scale    = 0.0000
+print_info: n_ff                  = 2048
+print_info: n_expert              = 3
+print_info: n_expert_used         = 2
+print_info: n_expert_groups       = 0
+print_info: n_group_used          = 0
+print_info: causal attn           = 1
+print_info: pooling type          = -1
+print_info: rope type             = 0
+print_info: rope scaling          = linear
+print_info: freq_base_train       = 10000.0
+print_info: freq_scale_train      = 1
+print_info: n_ctx_orig_yarn       = 2048
+print_info: rope_yarn_log_mul     = 0.0000
+print_info: rope_finetuned        = unknown
+print_info: model type            = ?B
+print_info: model params          = 204.52 M
+print_info: general.name          = Tiny_Test
+print_info: vocab type            = SPM
+print_info: n_vocab               = 4096
+print_info: n_merges              = 0
+print_info: BOS token             = 1 '<s>'
+print_info: EOS token             = 2 '</s>'
+print_info: UNK token             = 0 '<unk>'
+print_info: PAD token             = 1 '<s>'
+print_info: LF token              = 13 '<0x0A>'
+print_info: EOG token             = 2 '</s>'
+print_info: max token length      = 17
+load_tensors: loading model tensors, this can take a while... (load_mode = mmap)
+load_tensors: layer   0 assigned to device CPU, is_swa = 0
+load_tensors: layer   1 assigned to device CPU, is_swa = 0
+load_tensors: layer   2 assigned to device CPU, is_swa = 0
+load_tensors: layer   3 assigned to device CPU, is_swa = 0
+load_tensors: layer   4 assigned to device CPU, is_swa = 0
+load_tensors: layer   5 assigned to device CPU, is_swa = 0
+load_tensors: layer   6 assigned to device CPU, is_swa = 0
+load_tensors: layer   7 assigned to device CPU, is_swa = 0
+load_tensors: layer   8 assigned to device CPU, is_swa = 0
+load_tensors: layer   9 assigned to device CPU, is_swa = 0
+load_tensors: layer  10 assigned to device CPU, is_swa = 0
+load_tensors: layer  11 assigned to device CPU, is_swa = 0
+load_tensors: layer  12 assigned to device CPU, is_swa = 0
+create_tensor: loading tensor token_embd.weight
+create_tensor: loading tensor output_norm.weight
+create_tensor: loading tensor output.weight
+create_tensor: loading tensor blk.0.attn_norm.weight
+create_tensor: loading tensor blk.0.attn_qkv.weight
+create_tensor: loading tensor blk.0.attn_q.weight
+create_tensor: loading tensor blk.0.attn_k.weight
+create_tensor: loading tensor blk.0.attn_v.weight
+create_tensor: loading tensor blk.0.attn_q.bias
+create_tensor: loading tensor blk.0.attn_k.bias
+create_tensor: loading tensor blk.0.attn_v.bias
+create_tensor: loading tensor blk.0.attn_output.weight
+create_tensor: loading tensor blk.0.attn_output.bias
+create_tensor: loading tensor blk.0.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.0.ffn_gate_inp.weight
+create_tensor: loading tensor blk.0.ffn_gate_exps.weight
+create_tensor: loading tensor blk.0.ffn_down_exps.weight
+create_tensor: loading tensor blk.0.ffn_up_exps.weight
+create_tensor: loading tensor blk.1.attn_norm.weight
+create_tensor: loading tensor blk.1.attn_qkv.weight
+create_tensor: loading tensor blk.1.attn_q.weight
+create_tensor: loading tensor blk.1.attn_k.weight
+create_tensor: loading tensor blk.1.attn_v.weight
+create_tensor: loading tensor blk.1.attn_q.bias
+create_tensor: loading tensor blk.1.attn_k.bias
+create_tensor: loading tensor blk.1.attn_v.bias
+create_tensor: loading tensor blk.1.attn_output.weight
+create_tensor: loading tensor blk.1.attn_output.bias
+create_tensor: loading tensor blk.1.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.1.ffn_gate_inp.weight
+create_tensor: loading tensor blk.1.ffn_gate_exps.weight
+create_tensor: loading tensor blk.1.ffn_down_exps.weight
+create_tensor: loading tensor blk.1.ffn_up_exps.weight
+create_tensor: loading tensor blk.2.attn_norm.weight
+create_tensor: loading tensor blk.2.attn_qkv.weight
+create_tensor: loading tensor blk.2.attn_q.weight
+create_tensor: loading tensor blk.2.attn_k.weight
+create_tensor: loading tensor blk.2.attn_v.weight
+create_tensor: loading tensor blk.2.attn_q.bias
+create_tensor: loading tensor blk.2.attn_k.bias
+create_tensor: loading tensor blk.2.attn_v.bias
+create_tensor: loading tensor blk.2.attn_output.weight
+create_tensor: loading tensor blk.2.attn_output.bias
+create_tensor: loading tensor blk.2.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.2.ffn_gate_inp.weight
+create_tensor: loading tensor blk.2.ffn_gate_exps.weight
+create_tensor: loading tensor blk.2.ffn_down_exps.weight
+create_tensor: loading tensor blk.2.ffn_up_exps.weight
+create_tensor: loading tensor blk.3.attn_norm.weight
+create_tensor: loading tensor blk.3.attn_qkv.weight
+create_tensor: loading tensor blk.3.attn_q.weight
+create_tensor: loading tensor blk.3.attn_k.weight
+create_tensor: loading tensor blk.3.attn_v.weight
+create_tensor: loading tensor blk.3.attn_q.bias
+create_tensor: loading tensor blk.3.attn_k.bias
+create_tensor: loading tensor blk.3.attn_v.bias
+create_tensor: loading tensor blk.3.attn_output.weight
+create_tensor: loading tensor blk.3.attn_output.bias
+create_tensor: loading tensor blk.3.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.3.ffn_gate_inp.weight
+create_tensor: loading tensor blk.3.ffn_gate_exps.weight
+create_tensor: loading tensor blk.3.ffn_down_exps.weight
+create_tensor: loading tensor blk.3.ffn_up_exps.weight
+create_tensor: loading tensor blk.4.attn_norm.weight
+create_tensor: loading tensor blk.4.attn_qkv.weight
+create_tensor: loading tensor blk.4.attn_q.weight
+create_tensor: loading tensor blk.4.attn_k.weight
+create_tensor: loading tensor blk.4.attn_v.weight
+create_tensor: loading tensor blk.4.attn_q.bias
+create_tensor: loading tensor blk.4.attn_k.bias
+create_tensor: loading tensor blk.4.attn_v.bias
+create_tensor: loading tensor blk.4.attn_output.weight
+create_tensor: loading tensor blk.4.attn_output.bias
+create_tensor: loading tensor blk.4.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.4.ffn_gate_inp.weight
+create_tensor: loading tensor blk.4.ffn_gate_exps.weight
+create_tensor: loading tensor blk.4.ffn_down_exps.weight
+create_tensor: loading tensor blk.4.ffn_up_exps.weight
+create_tensor: loading tensor blk.5.attn_norm.weight
+create_tensor: loading tensor blk.5.attn_qkv.weight
+create_tensor: loading tensor blk.5.attn_q.weight
+create_tensor: loading tensor blk.5.attn_k.weight
+create_tensor: loading tensor blk.5.attn_v.weight
+create_tensor: loading tensor blk.5.attn_q.bias
+create_tensor: loading tensor blk.5.attn_k.bias
+create_tensor: loading tensor blk.5.attn_v.bias
+create_tensor: loading tensor blk.5.attn_output.weight
+create_tensor: loading tensor blk.5.attn_output.bias
+create_tensor: loading tensor blk.5.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.5.ffn_gate_inp.weight
+create_tensor: loading tensor blk.5.ffn_gate_exps.weight
+create_tensor: loading tensor blk.5.ffn_down_exps.weight
+create_tensor: loading tensor blk.5.ffn_up_exps.weight
+create_tensor: loading tensor blk.6.attn_norm.weight
+create_tensor: loading tensor blk.6.attn_qkv.weight
+create_tensor: loading tensor blk.6.attn_q.weight
+create_tensor: loading tensor blk.6.attn_k.weight
+create_tensor: loading tensor blk.6.attn_v.weight
+create_tensor: loading tensor blk.6.attn_q.bias
+create_tensor: loading tensor blk.6.attn_k.bias
+create_tensor: loading tensor blk.6.attn_v.bias
+create_tensor: loading tensor blk.6.attn_output.weight
+create_tensor: loading tensor blk.6.attn_output.bias
+create_tensor: loading tensor blk.6.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.6.ffn_gate_inp.weight
+create_tensor: loading tensor blk.6.ffn_gate_exps.weight
+create_tensor: loading tensor blk.6.ffn_down_exps.weight
+create_tensor: loading tensor blk.6.ffn_up_exps.weight
+create_tensor: loading tensor blk.7.attn_norm.weight
+create_tensor: loading tensor blk.7.attn_qkv.weight
+create_tensor: loading tensor blk.7.attn_q.weight
+create_tensor: loading tensor blk.7.attn_k.weight
+create_tensor: loading tensor blk.7.attn_v.weight
+create_tensor: loading tensor blk.7.attn_q.bias
+create_tensor: loading tensor blk.7.attn_k.bias
+create_tensor: loading tensor blk.7.attn_v.bias
+create_tensor: loading tensor blk.7.attn_output.weight
+create_tensor: loading tensor blk.7.attn_output.bias
+create_tensor: loading tensor blk.7.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.7.ffn_gate_inp.weight
+create_tensor: loading tensor blk.7.ffn_gate_exps.weight
+create_tensor: loading tensor blk.7.ffn_down_exps.weight
+create_tensor: loading tensor blk.7.ffn_up_exps.weight
+create_tensor: loading tensor blk.8.attn_norm.weight
+create_tensor: loading tensor blk.8.attn_qkv.weight
+create_tensor: loading tensor blk.8.attn_q.weight
+create_tensor: loading tensor blk.8.attn_k.weight
+create_tensor: loading tensor blk.8.attn_v.weight
+create_tensor: loading tensor blk.8.attn_q.bias
+create_tensor: loading tensor blk.8.attn_k.bias
+create_tensor: loading tensor blk.8.attn_v.bias
+create_tensor: loading tensor blk.8.attn_output.weight
+create_tensor: loading tensor blk.8.attn_output.bias
+create_tensor: loading tensor blk.8.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.8.ffn_gate_inp.weight
+create_tensor: loading tensor blk.8.ffn_gate_exps.weight
+create_tensor: loading tensor blk.8.ffn_down_exps.weight
+create_tensor: loading tensor blk.8.ffn_up_exps.weight
+create_tensor: loading tensor blk.9.attn_norm.weight
+create_tensor: loading tensor blk.9.attn_qkv.weight
+create_tensor: loading tensor blk.9.attn_q.weight
+create_tensor: loading tensor blk.9.attn_k.weight
+create_tensor: loading tensor blk.9.attn_v.weight
+create_tensor: loading tensor blk.9.attn_q.bias
+create_tensor: loading tensor blk.9.attn_k.bias
+create_tensor: loading tensor blk.9.attn_v.bias
+create_tensor: loading tensor blk.9.attn_output.weight
+create_tensor: loading tensor blk.9.attn_output.bias
+create_tensor: loading tensor blk.9.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.9.ffn_gate_inp.weight
+create_tensor: loading tensor blk.9.ffn_gate_exps.weight
+create_tensor: loading tensor blk.9.ffn_down_exps.weight
+create_tensor: loading tensor blk.9.ffn_up_exps.weight
+create_tensor: loading tensor blk.10.attn_norm.weight
+create_tensor: loading tensor blk.10.attn_qkv.weight
+create_tensor: loading tensor blk.10.attn_q.weight
+create_tensor: loading tensor blk.10.attn_k.weight
+create_tensor: loading tensor blk.10.attn_v.weight
+create_tensor: loading tensor blk.10.attn_q.bias
+create_tensor: loading tensor blk.10.attn_k.bias
+create_tensor: loading tensor blk.10.attn_v.bias
+create_tensor: loading tensor blk.10.attn_output.weight
+create_tensor: loading tensor blk.10.attn_output.bias
+create_tensor: loading tensor blk.10.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.10.ffn_gate_inp.weight
+create_tensor: loading tensor blk.10.ffn_gate_exps.weight
+create_tensor: loading tensor blk.10.ffn_down_exps.weight
+create_tensor: loading tensor blk.10.ffn_up_exps.weight
+create_tensor: loading tensor blk.11.attn_norm.weight
+create_tensor: loading tensor blk.11.attn_qkv.weight
+create_tensor: loading tensor blk.11.attn_q.weight
+create_tensor: loading tensor blk.11.attn_k.weight
+create_tensor: loading tensor blk.11.attn_v.weight
+create_tensor: loading tensor blk.11.attn_q.bias
+create_tensor: loading tensor blk.11.attn_k.bias
+create_tensor: loading tensor blk.11.attn_v.bias
+create_tensor: loading tensor blk.11.attn_output.weight
+create_tensor: loading tensor blk.11.attn_output.bias
+create_tensor: loading tensor blk.11.ffn_norm.weight
+create_tensor: loading tensor rope_freqs.weight
+create_tensor: loading tensor blk.11.ffn_gate_inp.weight
+create_tensor: loading tensor blk.11.ffn_gate_exps.weight
+create_tensor: loading tensor blk.11.ffn_down_exps.weight
+create_tensor: loading tensor blk.11.ffn_up_exps.weight
+create_tensor: loading tensor blk.0.attn_k.k_scale
+create_tensor: loading tensor blk.0.attn_v.v_scale
+create_tensor: loading tensor blk.1.attn_k.k_scale
+create_tensor: loading tensor blk.1.attn_v.v_scale
+create_tensor: loading tensor blk.2.attn_k.k_scale
+create_tensor: loading tensor blk.2.attn_v.v_scale
+create_tensor: loading tensor blk.3.attn_k.k_scale
+create_tensor: loading tensor blk.3.attn_v.v_scale
+create_tensor: loading tensor blk.4.attn_k.k_scale
+create_tensor: loading tensor blk.4.attn_v.v_scale
+create_tensor: loading tensor blk.5.attn_k.k_scale
+create_tensor: loading tensor blk.5.attn_v.v_scale
+create_tensor: loading tensor blk.6.attn_k.k_scale
+create_tensor: loading tensor blk.6.attn_v.v_scale
+create_tensor: loading tensor blk.7.attn_k.k_scale
+create_tensor: loading tensor blk.7.attn_v.v_scale
+create_tensor: loading tensor blk.8.attn_k.k_scale
+create_tensor: loading tensor blk.8.attn_v.v_scale
+create_tensor: loading tensor blk.9.attn_k.k_scale
+create_tensor: loading tensor blk.9.attn_v.v_scale
+create_tensor: loading tensor blk.10.attn_k.k_scale
+create_tensor: loading tensor blk.10.attn_v.v_scale
+create_tensor: loading tensor blk.11.attn_k.k_scale
+create_tensor: loading tensor blk.11.attn_v.v_scale
+done_getting_tensors: tensor 'token_embd.weight' (q4_K) (and 50 others) cannot be used with preferred buffer type CPU_REPACK, using CPU instead
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.00 MiB
+load_tensors:   CPU_Mapped model buffer size =     4.15 MiB
+load_tensors:   CPU_Mapped model buffer size =     0.01 MiB
+load_tensors:   CPU_REPACK model buffer size =    89.23 MiB
+.........repack: repack tensor blk.0.attn_q.weight with q4_K_8x8
+repack: repack tensor blk.0.attn_k.weight with q4_K_8x8
+.repack: repack tensor blk.0.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.0.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.0.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.1.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.1.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.1.attn_v.weight with q4_K_8x8
+repack: repack tensor blk.1.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.1.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.1.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.1.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.2.attn_q.weight with q4_K_8x8
+repack: repack tensor blk.2.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.2.attn_v.weight with q4_K_8x8
+.repack: repack tensor blk.2.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.2.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.2.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.2.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.3.attn_q.weight with q4_K_8x8
+repack: repack tensor blk.3.attn_k.weight with q4_K_8x8
+.repack: repack tensor blk.3.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.3.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.3.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.4.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.4.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.4.attn_v.weight with q4_K_8x8
+repack: repack tensor blk.4.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.4.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.4.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.4.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.5.attn_q.weight with q4_K_8x8
+repack: repack tensor blk.5.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.5.attn_v.weight with q4_K_8x8
+.repack: repack tensor blk.5.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.5.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.5.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.5.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.6.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.6.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.6.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.6.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.6.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.7.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.7.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.7.attn_v.weight with q4_K_8x8
+repack: repack tensor blk.7.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.7.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.7.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.7.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.8.attn_q.weight with q4_K_8x8
+repack: repack tensor blk.8.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.8.attn_v.weight with q4_K_8x8
+.repack: repack tensor blk.8.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.8.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.8.ffn_down_exps.weight with q4_K_8x8
+.repack: repack tensor blk.8.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.9.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.9.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.9.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.9.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.9.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.10.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.10.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.10.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.10.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.10.ffn_up_exps.weight with q4_K_8x8
+.repack: repack tensor blk.11.attn_q.weight with q4_K_8x8
+.repack: repack tensor blk.11.attn_k.weight with q4_K_8x8
+repack: repack tensor blk.11.attn_output.weight with q4_K_8x8
+repack: repack tensor blk.11.ffn_gate_exps.weight with q4_K_8x8
+.repack: repack tensor blk.11.ffn_up_exps.weight with q4_K_8x8
+.
+llama_context: constructing llama_context
+llama_context: n_seq_max             = 1
+llama_context: n_ctx                 = 256
+llama_context: n_ctx_seq             = 256
+llama_context: n_batch               = 64
+llama_context: n_ubatch              = 64
+llama_context: causal_attn           = 1
+llama_context: flash_attn            = disabled
+llama_context: kv_unified            = false
+llama_context: freq_base             = 10000.0
+llama_context: freq_scale            = 1
+llama_context: n_rs_seq              = 0
+llama_context: rs_replay             = false
+llama_context: n_outputs_max         = 64
+llama_context: n_outputs_max_per_seq = 1
+llama_context: n_ctx_seq (256) < n_ctx_train (2048) -- the full capacity of the model will not be utilized
+set_abort_callback: call
+llama_context:        CPU  output buffer size =     0.02 MiB
+llama_kv_cache: layer   0: dev = CPU
+llama_kv_cache: layer   1: dev = CPU
+llama_kv_cache: layer   2: dev = CPU
+llama_kv_cache: layer   3: dev = CPU
+llama_kv_cache: layer   4: dev = CPU
+llama_kv_cache: layer   5: dev = CPU
+llama_kv_cache: layer   6: dev = CPU
+llama_kv_cache: layer   7: dev = CPU
+llama_kv_cache: layer   8: dev = CPU
+llama_kv_cache: layer   9: dev = CPU
+llama_kv_cache: layer  10: dev = CPU
+llama_kv_cache: layer  11: dev = CPU
+llama_kv_cache:        CPU KV buffer size =    18.00 MiB
+llama_kv_cache: size =   18.00 MiB (   256 cells,  12 layers,  1/1 seqs), K (f32):    9.00 MiB, V (f32):    9.00 MiB
+llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 64
+llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 64
+llama_context: enumerating backends
+llama_context: backend_ptrs.size() = 1
+sched_reserve: reserving ...
+sched_reserve: max_nodes = 1024
+sched_reserve: reserving full memory module
+sched_reserve: worst-case: n_tokens = 64, n_seqs = 1, n_outputs = 1
+resolve_fused_ops: resolving fused DeepSeek V4 HC support:
+graph_reserve: reserving a graph for ubatch with n_tokens =    1, n_seqs =  1, n_outputs =    1
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {     1,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,     1,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+resolve_fused_ops: fused DeepSeek V4 HC pre enabled
+graph_reserve: reserving a graph for ubatch with n_tokens =    1, n_seqs =  1, n_outputs =    1
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {     1,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,     1,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+resolve_fused_ops: fused DeepSeek V4 HC comb enabled
+graph_reserve: reserving a graph for ubatch with n_tokens =    1, n_seqs =  1, n_outputs =    1
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {     1,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,     1,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+resolve_fused_ops: fused DeepSeek V4 HC post enabled
+graph_reserve: reserving a graph for ubatch with n_tokens =   64, n_seqs =  1, n_outputs =   64
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {    64,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,    64,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {    64,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+graph_reserve: reserving a graph for ubatch with n_tokens =    1, n_seqs =  1, n_outputs =    1
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,     1,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = {   768,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {     1,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {     1,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {     1,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,     1,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {     1,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {     1,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+graph_reserve: reserving a graph for ubatch with n_tokens =   64, n_seqs =  1, n_outputs =   64
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-0' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-1' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-2' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-3' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-4' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-5' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-6' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-7' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-8' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-9' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-10' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                attn_inp_kq_mask' [f32, ne = {   256,    64,     1,     1 }] is used by node 'kq_soft_max-11' (SOFT_MAX)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l0 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l1 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l2 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l3 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l4 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l5 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l6 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l7 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l8 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l9 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l10 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_v_idxs' [i64, ne = { 49152,     1,     1,     1 }] is used by node 'cache_v_l11 (reshaped) (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l0 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l1 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l2 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l3 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l4 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l5 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l6 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l7 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l8 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l9 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l10 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                 attn_inp_k_idxs' [i64, ne = {    64,     1,     1,     1 }] is used by node 'cache_k_l11 (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-0' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-1' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-2' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-3' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-4' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-5' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-6' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-7' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-8' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-9' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-10' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Qcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                         inp_pos' [i32, ne = {    64,     1,     1,     1 }] is used by node 'Kcur-11' (ROPE)
+llama_graph_n_input_tensors: input tensor '                 inp_mixed_slots' [i64, ne = {    64,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)
+llama_graph_n_input_tensors: input tensor '                  inp_mixed_embd' [f32, ne = {   768,    64,     1,     1 }] is used by node 'node_2' (DUP)
+llama_graph_n_input_tensors: input tensor '                inp_mixed_tokens' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_604' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                         out_ids' [i32, ne = {    64,     1,     1,     1 }] is used by node 'node_605' (GET_ROWS)
+llama_graph_n_input_tensors: input tensor '                      inp_tokens' [i32, ne = {    64,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)
+sched_reserve:        CPU compute buffer size =     4.38 MiB
+sched_reserve: graph: nodes = 633, splits = 1, input objects = 4, input tensors = 9
+sched_reserve: reserve took 3.56 ms, sched copies = 1
+activation=partial-ggml-q8
+token=0 native_ms=1277.3 ref_instrumented_ms=20.3601
+token=0 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=8.82339e-08
+token=0 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.48954e-07
+token=0 stage=Kcur-10 n=768 max_abs=1.43051e-06 rel_rms=1.70718e-07
+token=0 stage=Kcur-11 n=768 max_abs=2.38419e-06 rel_rms=1.92658e-07
+token=0 stage=Kcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.01851e-07
+token=0 stage=Kcur-3 n=768 max_abs=9.53674e-07 rel_rms=1.77625e-07
+token=0 stage=Kcur-4 n=768 max_abs=9.53674e-07 rel_rms=1.98234e-07
+token=0 stage=Kcur-5 n=768 max_abs=1.43051e-06 rel_rms=2.13463e-07
+token=0 stage=Kcur-6 n=768 max_abs=2.38419e-06 rel_rms=2.24491e-07
+token=0 stage=Kcur-7 n=768 max_abs=1.43051e-06 rel_rms=1.97215e-07
+token=0 stage=Kcur-8 n=768 max_abs=1.19209e-06 rel_rms=1.70403e-07
+token=0 stage=Kcur-9 n=768 max_abs=1.66893e-06 rel_rms=1.68173e-07
+token=0 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=9.88383e-08
+token=0 stage=Qcur-1 n=768 max_abs=8.34465e-07 rel_rms=2.79315e-07
+token=0 stage=Qcur-10 n=768 max_abs=1.01328e-06 rel_rms=1.59155e-07
+token=0 stage=Qcur-11 n=768 max_abs=1.43051e-06 rel_rms=1.74712e-07
+token=0 stage=Qcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.39613e-07
+token=0 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.14239e-07
+token=0 stage=Qcur-4 n=768 max_abs=1.19209e-06 rel_rms=2.10437e-07
+token=0 stage=Qcur-5 n=768 max_abs=1.19209e-06 rel_rms=2.00837e-07
+token=0 stage=Qcur-6 n=768 max_abs=1.90735e-06 rel_rms=2.19298e-07
+token=0 stage=Qcur-7 n=768 max_abs=1.43051e-06 rel_rms=1.84504e-07
+token=0 stage=Qcur-8 n=768 max_abs=1.90735e-06 rel_rms=1.89729e-07
+token=0 stage=Qcur-9 n=768 max_abs=1.19209e-06 rel_rms=1.79476e-07
+token=0 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=1.1084e-07
+token=0 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=4.97186e-07
+token=0 stage=Vcur-10 n=768 max_abs=5.06639e-07 rel_rms=5.04978e-07
+token=0 stage=Vcur-11 n=768 max_abs=6.85453e-07 rel_rms=4.44123e-07
+token=0 stage=Vcur-2 n=768 max_abs=4.76837e-07 rel_rms=3.02085e-07
+token=0 stage=Vcur-3 n=768 max_abs=2.10479e-07 rel_rms=3.7941e-07
+token=0 stage=Vcur-4 n=768 max_abs=3.8743e-07 rel_rms=7.84361e-07
+token=0 stage=Vcur-5 n=768 max_abs=4.76837e-07 rel_rms=7.62266e-07
+token=0 stage=Vcur-6 n=768 max_abs=3.8743e-07 rel_rms=5.29745e-07
+token=0 stage=Vcur-7 n=768 max_abs=9.23872e-07 rel_rms=8.20028e-07
+token=0 stage=Vcur-8 n=768 max_abs=9.83477e-07 rel_rms=1.05585e-06
+token=0 stage=Vcur-9 n=768 max_abs=6.48201e-07 rel_rms=6.76029e-07
+token=0 stage=attn_norm-0 n=768 max_abs=0 rel_rms=0
+token=0 stage=attn_norm-1 n=768 max_abs=1.43051e-06 rel_rms=2.12049e-07
+token=0 stage=attn_norm-10 n=768 max_abs=1.66893e-06 rel_rms=2.01941e-07
+token=0 stage=attn_norm-11 n=768 max_abs=9.53674e-07 rel_rms=1.97056e-07
+token=0 stage=attn_norm-2 n=768 max_abs=7.15256e-07 rel_rms=2.75893e-07
+token=0 stage=attn_norm-3 n=768 max_abs=1.90735e-06 rel_rms=2.3496e-07
+token=0 stage=attn_norm-4 n=768 max_abs=4.91738e-07 rel_rms=2.05998e-07
+token=0 stage=attn_norm-5 n=768 max_abs=1.90735e-06 rel_rms=2.13487e-07
+token=0 stage=attn_norm-6 n=768 max_abs=1.90735e-06 rel_rms=2.04051e-07
+token=0 stage=attn_norm-7 n=768 max_abs=1.90735e-06 rel_rms=1.8531e-07
+token=0 stage=attn_norm-8 n=768 max_abs=1.43051e-06 rel_rms=1.94042e-07
+token=0 stage=attn_norm-9 n=768 max_abs=1.43051e-06 rel_rms=2.01302e-07
+token=0 stage=attn_out-0 n=768 max_abs=2.98023e-07 rel_rms=2.81211e-07
+token=0 stage=attn_out-1 n=768 max_abs=1.3411e-07 rel_rms=3.13104e-07
+token=0 stage=attn_out-10 n=768 max_abs=4.76837e-07 rel_rms=3.16939e-07
+token=0 stage=attn_out-11 n=768 max_abs=2.98023e-07 rel_rms=2.00948e-07
+token=0 stage=attn_out-2 n=768 max_abs=4.76837e-07 rel_rms=3.18682e-07
+token=0 stage=attn_out-3 n=768 max_abs=1.78814e-07 rel_rms=3.1554e-07
+token=0 stage=attn_out-4 n=768 max_abs=1.19209e-07 rel_rms=2.85234e-07
+token=0 stage=attn_out-5 n=768 max_abs=2.38419e-07 rel_rms=3.55368e-07
+token=0 stage=attn_out-6 n=768 max_abs=1.78814e-07 rel_rms=3.00422e-07
+token=0 stage=attn_out-7 n=768 max_abs=2.98023e-07 rel_rms=3.21148e-07
+token=0 stage=attn_out-8 n=768 max_abs=2.98023e-07 rel_rms=4.7472e-07
+token=0 stage=attn_out-9 n=768 max_abs=4.76837e-07 rel_rms=2.53827e-07
+token=0 stage=ffn_inp-0 n=768 max_abs=2.98023e-07 rel_rms=2.73475e-07
+token=0 stage=ffn_inp-1 n=768 max_abs=5.96046e-07 rel_rms=2.40201e-07
+token=0 stage=ffn_inp-10 n=768 max_abs=3.05176e-05 rel_rms=2.54154e-07
+token=0 stage=ffn_inp-11 n=768 max_abs=3.05176e-05 rel_rms=2.61758e-07
+token=0 stage=ffn_inp-2 n=768 max_abs=9.53674e-07 rel_rms=3.18859e-07
+token=0 stage=ffn_inp-3 n=768 max_abs=3.05176e-05 rel_rms=2.60426e-07
+token=0 stage=ffn_inp-4 n=768 max_abs=3.05176e-05 rel_rms=2.57915e-07
+token=0 stage=ffn_inp-5 n=768 max_abs=3.05176e-05 rel_rms=2.56274e-07
+token=0 stage=ffn_inp-6 n=768 max_abs=3.05176e-05 rel_rms=2.5537e-07
+token=0 stage=ffn_inp-7 n=768 max_abs=3.05176e-05 rel_rms=2.54223e-07
+token=0 stage=ffn_inp-8 n=768 max_abs=3.05176e-05 rel_rms=2.53206e-07
+token=0 stage=ffn_inp-9 n=768 max_abs=3.05176e-05 rel_rms=2.54504e-07
+token=0 stage=ffn_moe_out-0 n=768 max_abs=2.38419e-07 rel_rms=1.5495e-07
+token=0 stage=ffn_moe_out-1 n=768 max_abs=5.96046e-07 rel_rms=3.28817e-07
+token=0 stage=ffn_moe_out-10 n=768 max_abs=2.08616e-07 rel_rms=2.65413e-07
+token=0 stage=ffn_moe_out-11 n=768 max_abs=7.62939e-06 rel_rms=2.03379e-07
+token=0 stage=ffn_moe_out-2 n=768 max_abs=3.05176e-05 rel_rms=2.75467e-07
+token=0 stage=ffn_moe_out-3 n=768 max_abs=4.76837e-07 rel_rms=1.48092e-07
+token=0 stage=ffn_moe_out-4 n=768 max_abs=3.57628e-07 rel_rms=3.36422e-07
+token=0 stage=ffn_moe_out-5 n=768 max_abs=1.19209e-07 rel_rms=4.98635e-07
+token=0 stage=ffn_moe_out-6 n=768 max_abs=3.57628e-07 rel_rms=5.05187e-07
+token=0 stage=ffn_moe_out-7 n=768 max_abs=9.49949e-08 rel_rms=5.15498e-07
+token=0 stage=ffn_moe_out-8 n=768 max_abs=9.68575e-08 rel_rms=4.20565e-07
+token=0 stage=ffn_moe_out-9 n=768 max_abs=1.49012e-07 rel_rms=3.45447e-07
+token=0 stage=ffn_norm-0 n=768 max_abs=5.43892e-07 rel_rms=2.56253e-07
+token=0 stage=ffn_norm-1 n=768 max_abs=4.76837e-07 rel_rms=2.42778e-07
+token=0 stage=ffn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=2.28668e-07
+token=0 stage=ffn_norm-11 n=768 max_abs=1.90735e-06 rel_rms=1.91736e-07
+token=0 stage=ffn_norm-2 n=768 max_abs=1.90735e-06 rel_rms=2.7916e-07
+token=0 stage=ffn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=2.62198e-07
+token=0 stage=ffn_norm-4 n=768 max_abs=9.53674e-07 rel_rms=3.43313e-07
+token=0 stage=ffn_norm-5 n=768 max_abs=4.61936e-07 rel_rms=2.94654e-07
+token=0 stage=ffn_norm-6 n=768 max_abs=9.53674e-07 rel_rms=3.08756e-07
+token=0 stage=ffn_norm-7 n=768 max_abs=9.53674e-07 rel_rms=3.06728e-07
+token=0 stage=ffn_norm-8 n=768 max_abs=5.02681e-07 rel_rms=2.88071e-07
+token=0 stage=ffn_norm-9 n=768 max_abs=5.96046e-07 rel_rms=2.36614e-07
+token=0 stage=l_out-0 n=768 max_abs=4.76837e-07 rel_rms=1.94347e-07
+token=0 stage=l_out-1 n=768 max_abs=5.36442e-07 rel_rms=2.64543e-07
+token=0 stage=l_out-10 n=768 max_abs=3.05176e-05 rel_rms=2.55517e-07
+token=0 stage=l_out-11 n=768 max_abs=3.05176e-05 rel_rms=3.39494e-07
+token=0 stage=l_out-2 n=768 max_abs=3.05176e-05 rel_rms=2.61276e-07
+token=0 stage=l_out-3 n=768 max_abs=3.05176e-05 rel_rms=2.58594e-07
+token=0 stage=l_out-4 n=768 max_abs=3.05176e-05 rel_rms=2.57727e-07
+token=0 stage=l_out-5 n=768 max_abs=3.05176e-05 rel_rms=2.56515e-07
+token=0 stage=l_out-6 n=768 max_abs=3.05176e-05 rel_rms=2.55415e-07
+token=0 stage=l_out-7 n=768 max_abs=3.05176e-05 rel_rms=2.54477e-07
+token=0 stage=l_out-8 n=768 max_abs=3.05176e-05 rel_rms=2.53616e-07
+token=0 stage=l_out-9 n=768 max_abs=3.05176e-05 rel_rms=2.54927e-07
+token=0 stage=result_norm n=768 max_abs=3.8147e-06 rel_rms=2.78051e-07
+token=0 stage=result_output n=4096 max_abs=2.86102e-06 rel_rms=1.33788e-07
+token=0 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=0 q_replay_input_effect=0 k_replay_input_effect=0 v_replay_input_effect=0
+token=0 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.19209e-06 k_replay_input_effect=9.53674e-07 v_replay_input_effect=4.17233e-07
+token=0 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=7.15256e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=5.96046e-07
+token=0 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=4.76837e-07 v_replay_input_effect=1.78814e-07
+token=0 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=4.76837e-07 v_replay_input_effect=2.5332e-07
+token=0 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=3.72529e-07
+token=0 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.43051e-06 v_replay_input_effect=2.38419e-07
+token=0 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=5.96046e-07
+token=0 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=7.15256e-07 k_replay_input_effect=4.76837e-07 v_replay_input_effect=4.17233e-07
+token=0 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.43051e-06 k_replay_input_effect=7.15256e-07 v_replay_input_effect=1.78814e-07
+token=0 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=7.15256e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=1.49012e-07
+token=0 threshold_layer=11 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=3.57628e-07
+token=0 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=0 route_weight=ffn_moe_weights-0 n=2 max_abs=1.49012e-08 rel_rms=1.87194e-08
+token=0 route_weight=ffn_moe_weights-1 n=2 max_abs=5.96046e-08 rel_rms=7.55842e-08
+token=0 route_weight=ffn_moe_weights-10 n=2 max_abs=0 rel_rms=0
+token=0 route_weight=ffn_moe_weights-11 n=2 max_abs=3.49246e-09 rel_rms=3.4988e-09
+token=0 route_weight=ffn_moe_weights-2 n=2 max_abs=5.96046e-08 rel_rms=6.77841e-08
+token=0 route_weight=ffn_moe_weights-3 n=2 max_abs=5.96046e-08 rel_rms=6.58066e-08
+token=0 route_weight=ffn_moe_weights-4 n=2 max_abs=5.96046e-08 rel_rms=7.27335e-08
+token=0 route_weight=ffn_moe_weights-5 n=2 max_abs=7.45058e-09 rel_rms=7.97542e-09
+token=0 route_weight=ffn_moe_weights-6 n=2 max_abs=1.49012e-08 rel_rms=1.59209e-08
+token=0 route_weight=ffn_moe_weights-7 n=2 max_abs=2.98023e-08 rel_rms=3.19169e-08
+token=0 route_weight=ffn_moe_weights-8 n=2 max_abs=2.6077e-08 rel_rms=2.74846e-08
+token=0 route_weight=ffn_moe_weights-9 n=2 max_abs=5.58794e-09 rel_rms=5.69758e-09
+token=0 route_weight_layers=12 ref_weight_layers=12 missing=0 over_1e-6=0
+token=0 logits_max_abs=2.86102e-06 logits_rel_rms=1.33788e-07 native_argmax=262 ref_argmax=262
+token=1 native_ms=1228.39 ref_instrumented_ms=19.4325
+token=1 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.35403e-07
+token=1 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.06449e-07
+token=1 stage=Kcur-10 n=768 max_abs=4.29153e-06 rel_rms=2.91652e-07
+token=1 stage=Kcur-11 n=768 max_abs=5.24521e-06 rel_rms=6.63361e-07
+token=1 stage=Kcur-2 n=768 max_abs=1.43051e-06 rel_rms=1.88756e-07
+token=1 stage=Kcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.65111e-07
+token=1 stage=Kcur-4 n=768 max_abs=1.90735e-06 rel_rms=2.16454e-07
+token=1 stage=Kcur-5 n=768 max_abs=3.8147e-06 rel_rms=2.61809e-07
+token=1 stage=Kcur-6 n=768 max_abs=2.86102e-06 rel_rms=2.81731e-07
+token=1 stage=Kcur-7 n=768 max_abs=2.38419e-06 rel_rms=2.82289e-07
+token=1 stage=Kcur-8 n=768 max_abs=2.38419e-06 rel_rms=2.60643e-07
+token=1 stage=Kcur-9 n=768 max_abs=1.90735e-06 rel_rms=2.4154e-07
+token=1 stage=Qcur-0 n=768 max_abs=3.57628e-07 rel_rms=1.22173e-07
+token=1 stage=Qcur-1 n=768 max_abs=7.7486e-07 rel_rms=1.76346e-07
+token=1 stage=Qcur-10 n=768 max_abs=1.90735e-06 rel_rms=3.03831e-07
+token=1 stage=Qcur-11 n=768 max_abs=3.33786e-06 rel_rms=7.65638e-07
+token=1 stage=Qcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.01655e-07
+token=1 stage=Qcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.33351e-07
+token=1 stage=Qcur-4 n=768 max_abs=1.43051e-06 rel_rms=2.33851e-07
+token=1 stage=Qcur-5 n=768 max_abs=1.90735e-06 rel_rms=2.64293e-07
+token=1 stage=Qcur-6 n=768 max_abs=1.43051e-06 rel_rms=2.82994e-07
+token=1 stage=Qcur-7 n=768 max_abs=2.14577e-06 rel_rms=2.76123e-07
+token=1 stage=Qcur-8 n=768 max_abs=2.14577e-06 rel_rms=3.54529e-07
+token=1 stage=Qcur-9 n=768 max_abs=1.60933e-06 rel_rms=2.88609e-07
+token=1 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=2.02558e-07
+token=1 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=3.57967e-07
+token=1 stage=Vcur-10 n=768 max_abs=5.36442e-07 rel_rms=4.0195e-07
+token=1 stage=Vcur-11 n=768 max_abs=3.12924e-06 rel_rms=1.30873e-06
+token=1 stage=Vcur-2 n=768 max_abs=6.10948e-07 rel_rms=3.8196e-07
+token=1 stage=Vcur-3 n=768 max_abs=2.98023e-07 rel_rms=2.65345e-07
+token=1 stage=Vcur-4 n=768 max_abs=5.06639e-07 rel_rms=5.76352e-07
+token=1 stage=Vcur-5 n=768 max_abs=6.55651e-07 rel_rms=6.61043e-07
+token=1 stage=Vcur-6 n=768 max_abs=4.61936e-07 rel_rms=4.22307e-07
+token=1 stage=Vcur-7 n=768 max_abs=8.9407e-07 rel_rms=1.16402e-06
+token=1 stage=Vcur-8 n=768 max_abs=1.43051e-06 rel_rms=1.50466e-06
+token=1 stage=Vcur-9 n=768 max_abs=5.51343e-07 rel_rms=6.19015e-07
+token=1 stage=attn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=8.76476e-08
+token=1 stage=attn_norm-1 n=768 max_abs=3.57628e-07 rel_rms=1.92707e-07
+token=1 stage=attn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=1.76606e-07
+token=1 stage=attn_norm-11 n=768 max_abs=6.58929e-05 rel_rms=1.78724e-05
+token=1 stage=attn_norm-2 n=768 max_abs=5.36442e-07 rel_rms=2.47399e-07
+token=1 stage=attn_norm-3 n=768 max_abs=1.90735e-06 rel_rms=3.16651e-07
+token=1 stage=attn_norm-4 n=768 max_abs=1.43051e-06 rel_rms=2.68685e-07
+token=1 stage=attn_norm-5 n=768 max_abs=1.90735e-06 rel_rms=2.54292e-07
+token=1 stage=attn_norm-6 n=768 max_abs=1.90735e-06 rel_rms=2.55152e-07
+token=1 stage=attn_norm-7 n=768 max_abs=1.90735e-06 rel_rms=1.78026e-07
+token=1 stage=attn_norm-8 n=768 max_abs=1.90735e-06 rel_rms=2.104e-07
+token=1 stage=attn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=1.77252e-07
+token=1 stage=attn_out-0 n=768 max_abs=1.19209e-07 rel_rms=2.40309e-07
+token=1 stage=attn_out-1 n=768 max_abs=1.63913e-07 rel_rms=3.52683e-07
+token=1 stage=attn_out-10 n=768 max_abs=4.76837e-07 rel_rms=4.15414e-07
+token=1 stage=attn_out-11 n=768 max_abs=1.71661e-05 rel_rms=9.4448e-07
+token=1 stage=attn_out-2 n=768 max_abs=7.15256e-07 rel_rms=3.21469e-07
+token=1 stage=attn_out-3 n=768 max_abs=2.38419e-07 rel_rms=3.97849e-07
+token=1 stage=attn_out-4 n=768 max_abs=1.49012e-07 rel_rms=4.46729e-07
+token=1 stage=attn_out-5 n=768 max_abs=1.78814e-07 rel_rms=4.64344e-07
+token=1 stage=attn_out-6 n=768 max_abs=2.98023e-07 rel_rms=4.38366e-07
+token=1 stage=attn_out-7 n=768 max_abs=2.38419e-07 rel_rms=5.32987e-07
+token=1 stage=attn_out-8 n=768 max_abs=2.98023e-07 rel_rms=6.32978e-07
+token=1 stage=attn_out-9 n=768 max_abs=1.19209e-07 rel_rms=1.9443e-07
+token=1 stage=ffn_inp-0 n=768 max_abs=1.19209e-07 rel_rms=2.07983e-07
+token=1 stage=ffn_inp-1 n=768 max_abs=2.38419e-07 rel_rms=3.33915e-07
+token=1 stage=ffn_inp-10 n=768 max_abs=1.52588e-05 rel_rms=2.48323e-07
+token=1 stage=ffn_inp-11 n=768 max_abs=0.000143647 rel_rms=2.23248e-05
+token=1 stage=ffn_inp-2 n=768 max_abs=3.09944e-06 rel_rms=5.60977e-07
+token=1 stage=ffn_inp-3 n=768 max_abs=2.86102e-06 rel_rms=3.21655e-07
+token=1 stage=ffn_inp-4 n=768 max_abs=1.43051e-06 rel_rms=2.39531e-07
+token=1 stage=ffn_inp-5 n=768 max_abs=1.43051e-06 rel_rms=2.35517e-07
+token=1 stage=ffn_inp-6 n=768 max_abs=3.8147e-06 rel_rms=2.89592e-07
+token=1 stage=ffn_inp-7 n=768 max_abs=1.14441e-05 rel_rms=2.27089e-07
+token=1 stage=ffn_inp-8 n=768 max_abs=1.14441e-05 rel_rms=2.08901e-07
+token=1 stage=ffn_inp-9 n=768 max_abs=1.52588e-05 rel_rms=2.38677e-07
+token=1 stage=ffn_moe_out-0 n=768 max_abs=8.19564e-08 rel_rms=2.2847e-07
+token=1 stage=ffn_moe_out-1 n=768 max_abs=1.90735e-06 rel_rms=3.82783e-07
+token=1 stage=ffn_moe_out-10 n=768 max_abs=0.000143893 rel_rms=0.000109844
+token=1 stage=ffn_moe_out-11 n=768 max_abs=0.0229641 rel_rms=0.00404079
+token=1 stage=ffn_moe_out-2 n=768 max_abs=9.53674e-07 rel_rms=2.01665e-07
+token=1 stage=ffn_moe_out-3 n=768 max_abs=1.90735e-06 rel_rms=4.81274e-07
+token=1 stage=ffn_moe_out-4 n=768 max_abs=4.76837e-07 rel_rms=3.79163e-07
+token=1 stage=ffn_moe_out-5 n=768 max_abs=2.86102e-06 rel_rms=6.41435e-07
+token=1 stage=ffn_moe_out-6 n=768 max_abs=7.62939e-06 rel_rms=2.47006e-07
+token=1 stage=ffn_moe_out-7 n=768 max_abs=9.53674e-07 rel_rms=3.26603e-07
+token=1 stage=ffn_moe_out-8 n=768 max_abs=2.16067e-07 rel_rms=4.75916e-07
+token=1 stage=ffn_moe_out-9 n=768 max_abs=7.15256e-07 rel_rms=3.75954e-07
+token=1 stage=ffn_norm-0 n=768 max_abs=2.98023e-07 rel_rms=1.9751e-07
+token=1 stage=ffn_norm-1 n=768 max_abs=7.15256e-07 rel_rms=3.06057e-07
+token=1 stage=ffn_norm-10 n=768 max_abs=9.53674e-07 rel_rms=2.9547e-07
+token=1 stage=ffn_norm-11 n=768 max_abs=8.99583e-05 rel_rms=3.22269e-05
+token=1 stage=ffn_norm-2 n=768 max_abs=7.7486e-07 rel_rms=4.26463e-07
+token=1 stage=ffn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=3.60582e-07
+token=1 stage=ffn_norm-4 n=768 max_abs=1.43051e-06 rel_rms=3.90292e-07
+token=1 stage=ffn_norm-5 n=768 max_abs=1.43051e-06 rel_rms=3.78583e-07
+token=1 stage=ffn_norm-6 n=768 max_abs=9.53674e-07 rel_rms=3.6732e-07
+token=1 stage=ffn_norm-7 n=768 max_abs=4.76837e-07 rel_rms=2.80496e-07
+token=1 stage=ffn_norm-8 n=768 max_abs=7.15256e-07 rel_rms=2.96823e-07
+token=1 stage=ffn_norm-9 n=768 max_abs=9.53674e-07 rel_rms=2.83125e-07
+token=1 stage=l_out-0 n=768 max_abs=1.19209e-07 rel_rms=2.35493e-07
+token=1 stage=l_out-1 n=768 max_abs=2.38419e-06 rel_rms=4.00891e-07
+token=1 stage=l_out-10 n=768 max_abs=0.000143409 rel_rms=1.60835e-05
+token=1 stage=l_out-11 n=768 max_abs=0.0229939 rel_rms=0.00811423
+token=1 stage=l_out-2 n=768 max_abs=2.86102e-06 rel_rms=3.08822e-07
+token=1 stage=l_out-3 n=768 max_abs=1.43051e-06 rel_rms=2.40681e-07
+token=1 stage=l_out-4 n=768 max_abs=1.43051e-06 rel_rms=2.19579e-07
+token=1 stage=l_out-5 n=768 max_abs=3.8147e-06 rel_rms=2.8441e-07
+token=1 stage=l_out-6 n=768 max_abs=1.14441e-05 rel_rms=2.26275e-07
+token=1 stage=l_out-7 n=768 max_abs=1.14441e-05 rel_rms=2.07066e-07
+token=1 stage=l_out-8 n=768 max_abs=1.14441e-05 rel_rms=2.08875e-07
+token=1 stage=l_out-9 n=768 max_abs=1.52588e-05 rel_rms=2.48814e-07
+token=1 stage=result_norm n=768 max_abs=0.0766125 rel_rms=0.00885874
+token=1 stage=result_output n=4096 max_abs=0.142377 rel_rms=0.00732805
+token=1 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=5.96046e-07 k_replay_input_effect=3.57628e-07 v_replay_input_effect=2.98023e-08
+token=1 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=5.96046e-07 k_replay_input_effect=5.96046e-07 v_replay_input_effect=2.98023e-07
+token=1 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=5.96046e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=2.98023e-07
+token=1 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=1.78814e-07
+token=1 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.19209e-06 k_replay_input_effect=9.53674e-07 v_replay_input_effect=5.36442e-07
+token=1 threshold_layer=5 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.90735e-06 k_replay_input_effect=2.86102e-06 v_replay_input_effect=5.96046e-07
+token=1 threshold_layer=6 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.90735e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=1.78814e-07
+token=1 threshold_layer=7 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=7.15256e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=7.15256e-07
+token=1 threshold_layer=8 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.90735e-06 v_replay_input_effect=9.53674e-07
+token=1 threshold_layer=9 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=2.38419e-07
+token=1 threshold_layer=10 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=9.53674e-07 k_replay_input_effect=9.53674e-07 v_replay_input_effect=2.38419e-07
+token=1 threshold_layer=11 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=4.29153e-06 k_replay_input_effect=6.19888e-06 v_replay_input_effect=3.15905e-06
+token=1 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=1 route_weight=ffn_moe_weights-0 n=2 max_abs=5.96046e-08 rel_rms=8.0745e-08
+token=1 route_weight=ffn_moe_weights-1 n=2 max_abs=5.96046e-08 rel_rms=9.3838e-08
+token=1 route_weight=ffn_moe_weights-10 n=2 max_abs=4.47035e-08 rel_rms=5.57883e-08
+token=1 route_weight=ffn_moe_weights-11 n=2 max_abs=5.84126e-06 rel_rms=1.00957e-05
+token=1 route_weight=ffn_moe_weights-2 n=2 max_abs=1.19209e-07 rel_rms=1.83004e-07
+token=1 route_weight=ffn_moe_weights-3 n=2 max_abs=5.96046e-08 rel_rms=8.27322e-08
+token=1 route_weight=ffn_moe_weights-4 n=2 max_abs=4.47035e-08 rel_rms=5.57872e-08
+token=1 route_weight=ffn_moe_weights-5 n=2 max_abs=5.96046e-08 rel_rms=7.71664e-08
+token=1 route_weight=ffn_moe_weights-6 n=2 max_abs=5.96046e-08 rel_rms=7.43189e-08
+token=1 route_weight=ffn_moe_weights-7 n=2 max_abs=5.96046e-08 rel_rms=7.86212e-08
+token=1 route_weight=ffn_moe_weights-8 n=2 max_abs=5.96046e-08 rel_rms=8.82672e-08
+token=1 route_weight=ffn_moe_weights-9 n=2 max_abs=7.45058e-08 rel_rms=1.20347e-07
+token=1 route_weight_layers=12 ref_weight_layers=12 missing=0 over_1e-6=1
+token=1 logits_max_abs=0.142377 logits_rel_rms=0.00732805 native_argmax=265 ref_argmax=265
+token=2 native_ms=1236.42 ref_instrumented_ms=19.675
+token=2 stage=Kcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.44481e-07
+token=2 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.70663e-07
+token=2 stage=Kcur-10 n=768 max_abs=0.0515144 rel_rms=0.0101628
+token=2 stage=Kcur-11 n=768 max_abs=0.0769029 rel_rms=0.0117277
+token=2 stage=Kcur-2 n=768 max_abs=1.43051e-06 rel_rms=2.04714e-07
+token=2 stage=Kcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.23562e-07
+token=2 stage=Kcur-4 n=768 max_abs=0.0163953 rel_rms=0.00246143
+token=2 stage=Kcur-5 n=768 max_abs=0.0413283 rel_rms=0.0066984
+token=2 stage=Kcur-6 n=768 max_abs=0.0584593 rel_rms=0.00935848
+token=2 stage=Kcur-7 n=768 max_abs=0.0463426 rel_rms=0.00938008
+token=2 stage=Kcur-8 n=768 max_abs=0.0337314 rel_rms=0.00619841
+token=2 stage=Kcur-9 n=768 max_abs=0.0568101 rel_rms=0.00855726
+token=2 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.4014e-07
+token=2 stage=Qcur-1 n=768 max_abs=1.43051e-06 rel_rms=2.58916e-07
+token=2 stage=Qcur-10 n=768 max_abs=0.0598633 rel_rms=0.0117953
+token=2 stage=Qcur-11 n=768 max_abs=0.0566053 rel_rms=0.0128691
+token=2 stage=Qcur-2 n=768 max_abs=1.19209e-06 rel_rms=2.38266e-07
+token=2 stage=Qcur-3 n=768 max_abs=1.43051e-06 rel_rms=2.38252e-07
+token=2 stage=Qcur-4 n=768 max_abs=0.0128397 rel_rms=0.00287948
+token=2 stage=Qcur-5 n=768 max_abs=0.0449131 rel_rms=0.00931166
+token=2 stage=Qcur-6 n=768 max_abs=0.0560104 rel_rms=0.0109422
+token=2 stage=Qcur-7 n=768 max_abs=0.0469141 rel_rms=0.0107375
+token=2 stage=Qcur-8 n=768 max_abs=0.0436087 rel_rms=0.00950509
+token=2 stage=Qcur-9 n=768 max_abs=0.0445677 rel_rms=0.0108844
+token=2 stage=Vcur-0 n=768 max_abs=5.96046e-08 rel_rms=2.11029e-07
+token=2 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=3.83077e-07
+token=2 stage=Vcur-10 n=768 max_abs=0.0600451 rel_rms=0.0423574
+token=2 stage=Vcur-11 n=768 max_abs=0.0790967 rel_rms=0.0327981
+token=2 stage=Vcur-2 n=768 max_abs=4.02331e-07 rel_rms=4.10412e-07
+token=2 stage=Vcur-3 n=768 max_abs=2.38419e-07 rel_rms=2.25614e-07
+token=2 stage=Vcur-4 n=768 max_abs=0.00696862 rel_rms=0.00714257
+token=2 stage=Vcur-5 n=768 max_abs=0.0271659 rel_rms=0.0258556
+token=2 stage=Vcur-6 n=768 max_abs=0.0357293 rel_rms=0.0383316
+token=2 stage=Vcur-7 n=768 max_abs=0.041921 rel_rms=0.0476028
+token=2 stage=Vcur-8 n=768 max_abs=0.0358988 rel_rms=0.0413169
+token=2 stage=Vcur-9 n=768 max_abs=0.0526863 rel_rms=0.0601477
+token=2 stage=attn_norm-0 n=768 max_abs=1.19209e-07 rel_rms=7.52541e-08
+token=2 stage=attn_norm-1 n=768 max_abs=1.43051e-06 rel_rms=2.14357e-07
+token=2 stage=attn_norm-10 n=768 max_abs=0.0143412 rel_rms=0.00459693
+token=2 stage=attn_norm-11 n=768 max_abs=0.0234561 rel_rms=0.00605512
+token=2 stage=attn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=2.36714e-07
+token=2 stage=attn_norm-3 n=768 max_abs=6.85453e-07 rel_rms=2.61884e-07
+token=2 stage=attn_norm-4 n=768 max_abs=1.90735e-06 rel_rms=2.49888e-07
+token=2 stage=attn_norm-5 n=768 max_abs=0.00854111 rel_rms=0.00332635
+token=2 stage=attn_norm-6 n=768 max_abs=0.0143171 rel_rms=0.00503894
+token=2 stage=attn_norm-7 n=768 max_abs=0.00868788 rel_rms=0.00273267
+token=2 stage=attn_norm-8 n=768 max_abs=0.0139361 rel_rms=0.00354904
+token=2 stage=attn_norm-9 n=768 max_abs=0.0129938 rel_rms=0.00387587
+token=2 stage=attn_out-0 n=768 max_abs=5.96046e-08 rel_rms=1.97819e-07
+token=2 stage=attn_out-1 n=768 max_abs=4.76837e-07 rel_rms=3.25326e-07
+token=2 stage=attn_out-10 n=768 max_abs=0.0557815 rel_rms=0.0233249
+token=2 stage=attn_out-11 n=768 max_abs=0.0659113 rel_rms=0.00947417
+token=2 stage=attn_out-2 n=768 max_abs=2.68221e-07 rel_rms=2.6305e-07
+token=2 stage=attn_out-3 n=768 max_abs=3.57628e-07 rel_rms=3.86826e-07
+token=2 stage=attn_out-4 n=768 max_abs=0.00262506 rel_rms=0.00781999
+token=2 stage=attn_out-5 n=768 max_abs=0.00587821 rel_rms=0.0145848
+token=2 stage=attn_out-6 n=768 max_abs=0.00697514 rel_rms=0.0179868
+token=2 stage=attn_out-7 n=768 max_abs=0.0142475 rel_rms=0.0302753
+token=2 stage=attn_out-8 n=768 max_abs=0.00820327 rel_rms=0.0187834
+token=2 stage=attn_out-9 n=768 max_abs=0.0125054 rel_rms=0.018488
+token=2 stage=ffn_inp-0 n=768 max_abs=5.96046e-08 rel_rms=1.68576e-07
+token=2 stage=ffn_inp-1 n=768 max_abs=2.98023e-07 rel_rms=2.892e-07
+token=2 stage=ffn_inp-10 n=768 max_abs=0.0357636 rel_rms=0.00438433
+token=2 stage=ffn_inp-11 n=768 max_abs=0.114014 rel_rms=0.00891484
+token=2 stage=ffn_inp-2 n=768 max_abs=9.53674e-07 rel_rms=3.42487e-07
+token=2 stage=ffn_inp-3 n=768 max_abs=4.76837e-07 rel_rms=2.50867e-07
+token=2 stage=ffn_inp-4 n=768 max_abs=0.00262499 rel_rms=0.00136144
+token=2 stage=ffn_inp-5 n=768 max_abs=0.0155258 rel_rms=0.00392542
+token=2 stage=ffn_inp-6 n=768 max_abs=0.0157149 rel_rms=0.00539229
+token=2 stage=ffn_inp-7 n=768 max_abs=0.067028 rel_rms=0.00334195
+token=2 stage=ffn_inp-8 n=768 max_abs=0.0509758 rel_rms=0.00341682
+token=2 stage=ffn_inp-9 n=768 max_abs=0.0401154 rel_rms=0.00362783
+token=2 stage=ffn_moe_out-0 n=768 max_abs=1.19209e-07 rel_rms=1.91755e-07
+token=2 stage=ffn_moe_out-1 n=768 max_abs=9.53674e-07 rel_rms=2.22961e-07
+token=2 stage=ffn_moe_out-10 n=768 max_abs=0.0358009 rel_rms=0.020819
+token=2 stage=ffn_moe_out-11 n=768 max_abs=0.0776663 rel_rms=0.0156449
+token=2 stage=ffn_moe_out-2 n=768 max_abs=2.38419e-07 rel_rms=1.60207e-07
+token=2 stage=ffn_moe_out-3 n=768 max_abs=4.76837e-07 rel_rms=1.85958e-07
+token=2 stage=ffn_moe_out-4 n=768 max_abs=0.0176528 rel_rms=0.0133367
+token=2 stage=ffn_moe_out-5 n=768 max_abs=0.0167089 rel_rms=0.0133397
+token=2 stage=ffn_moe_out-6 n=768 max_abs=0.0587463 rel_rms=0.00318136
+token=2 stage=ffn_moe_out-7 n=768 max_abs=0.0152925 rel_rms=0.0100875
+token=2 stage=ffn_moe_out-8 n=768 max_abs=0.0103128 rel_rms=0.0258697
+token=2 stage=ffn_moe_out-9 n=768 max_abs=0.0182103 rel_rms=0.0245653
+token=2 stage=ffn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=1.86879e-07
+token=2 stage=ffn_norm-1 n=768 max_abs=3.27826e-07 rel_rms=2.65034e-07
+token=2 stage=ffn_norm-10 n=768 max_abs=0.0158584 rel_rms=0.00814042
+token=2 stage=ffn_norm-11 n=768 max_abs=0.0459608 rel_rms=0.0130135
+token=2 stage=ffn_norm-2 n=768 max_abs=5.36442e-07 rel_rms=3.353e-07
+token=2 stage=ffn_norm-3 n=768 max_abs=7.15256e-07 rel_rms=3.24924e-07
+token=2 stage=ffn_norm-4 n=768 max_abs=0.00357649 rel_rms=0.00211864
+token=2 stage=ffn_norm-5 n=768 max_abs=0.0109502 rel_rms=0.00597739
+token=2 stage=ffn_norm-6 n=768 max_abs=0.0153983 rel_rms=0.00824871
+token=2 stage=ffn_norm-7 n=768 max_abs=0.00935224 rel_rms=0.00542716
+token=2 stage=ffn_norm-8 n=768 max_abs=0.0101922 rel_rms=0.00651981
+token=2 stage=ffn_norm-9 n=768 max_abs=0.0110822 rel_rms=0.00682085
+token=2 stage=l_out-0 n=768 max_abs=1.78814e-07 rel_rms=2.09984e-07
+token=2 stage=l_out-1 n=768 max_abs=9.53674e-07 rel_rms=2.25135e-07
+token=2 stage=l_out-10 n=768 max_abs=0.0481033 rel_rms=0.00548924
+token=2 stage=l_out-11 n=768 max_abs=0.105392 rel_rms=0.0288262
+token=2 stage=l_out-2 n=768 max_abs=4.76837e-07 rel_rms=2.26156e-07
+token=2 stage=l_out-3 n=768 max_abs=9.53674e-07 rel_rms=2.12302e-07
+token=2 stage=l_out-4 n=768 max_abs=0.0154972 rel_rms=0.00302748
+token=2 stage=l_out-5 n=768 max_abs=0.0139802 rel_rms=0.00483968
+token=2 stage=l_out-6 n=768 max_abs=0.0703354 rel_rms=0.00313889
+token=2 stage=l_out-7 n=768 max_abs=0.0554962 rel_rms=0.00325495
+token=2 stage=l_out-8 n=768 max_abs=0.0526199 rel_rms=0.00350452
+token=2 stage=l_out-9 n=768 max_abs=0.0434761 rel_rms=0.00422341
+token=2 stage=result_norm n=768 max_abs=0.247277 rel_rms=0.0331798
+token=2 stage=result_output n=4096 max_abs=0.354783 rel_rms=0.0135473
+token=2 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=4.76837e-07 k_replay_input_effect=7.15256e-07 v_replay_input_effect=1.19209e-07
+token=2 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_blocks_changed=8 q_replay_input_effect=1.43051e-06 k_replay_input_effect=1.19209e-06 v_replay_input_effect=2.98023e-07
+token=2 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.43051e-06 v_replay_input_effect=3.8743e-07
+token=2 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=16 q_replay_input_effect=1.07288e-06 k_replay_input_effect=1.07288e-06 v_replay_input_effect=1.3411e-07
+token=2 threshold_layer=4 changed_codes=1 max_code_delta=1 scale_blocks_changed=16 q_replay_input_effect=0.012913 k_replay_input_effect=0.0163938 v_replay_input_effect=0.00696874
+token=2 threshold_layer=5 changed_codes=50 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0449023 k_replay_input_effect=0.0412343 v_replay_input_effect=0.0271662
+token=2 threshold_layer=6 changed_codes=45 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0561891 k_replay_input_effect=0.0583556 v_replay_input_effect=0.0357293
+token=2 threshold_layer=7 changed_codes=32 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0469689 k_replay_input_effect=0.0463409 v_replay_input_effect=0.0419207
+token=2 threshold_layer=8 changed_codes=36 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0436032 k_replay_input_effect=0.0336204 v_replay_input_effect=0.0358988
+token=2 threshold_layer=9 changed_codes=40 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0445283 k_replay_input_effect=0.0568302 v_replay_input_effect=0.0526862
+token=2 threshold_layer=10 changed_codes=50 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0598812 k_replay_input_effect=0.0514339 v_replay_input_effect=0.0600449
+token=2 threshold_layer=11 changed_codes=77 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0566206 k_replay_input_effect=0.0769176 v_replay_input_effect=0.0790966
+token=2 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=2 route_weight=ffn_moe_weights-0 n=2 max_abs=1.19209e-07 rel_rms=1.67398e-07
+token=2 route_weight=ffn_moe_weights-1 n=2 max_abs=5.96046e-08 rel_rms=8.39546e-08
+token=2 route_weight=ffn_moe_weights-10 n=2 max_abs=0.000573039 rel_rms=0.00103867
+token=2 route_weight=ffn_moe_weights-11 n=2 max_abs=0.000511408 rel_rms=0.000944811
+token=2 route_weight=ffn_moe_weights-2 n=2 max_abs=5.96046e-08 rel_rms=8.22277e-08
+token=2 route_weight=ffn_moe_weights-3 n=2 max_abs=5.96046e-08 rel_rms=8.58529e-08
+token=2 route_weight=ffn_moe_weights-4 n=2 max_abs=0.000120759 rel_rms=0.000214058
+token=2 route_weight=ffn_moe_weights-5 n=2 max_abs=0.000759661 rel_rms=0.00137367
+token=2 route_weight=ffn_moe_weights-6 n=2 max_abs=0.00166726 rel_rms=0.00301435
+token=2 route_weight=ffn_moe_weights-7 n=2 max_abs=7.40886e-05 rel_rms=0.000140372
+token=2 route_weight=ffn_moe_weights-8 n=2 max_abs=0.000271827 rel_rms=0.000516457
+token=2 route_weight=ffn_moe_weights-9 n=2 max_abs=0.000348568 rel_rms=0.000634259
+token=2 route_weight_layers=12 ref_weight_layers=12 missing=0 over_1e-6=8
+token=2 logits_max_abs=0.354783 logits_rel_rms=0.0135473 native_argmax=4036 ref_argmax=4036
+token=3 native_ms=1250.05 ref_instrumented_ms=20.1633
+token=3 stage=Kcur-0 n=768 max_abs=9.53674e-07 rel_rms=1.87938e-07
+token=3 stage=Kcur-1 n=768 max_abs=9.53674e-07 rel_rms=2.39518e-07
+token=3 stage=Kcur-10 n=768 max_abs=0.0585926 rel_rms=0.0136408
+token=3 stage=Kcur-11 n=768 max_abs=0.102317 rel_rms=0.0154507
+token=3 stage=Kcur-2 n=768 max_abs=9.53674e-07 rel_rms=2.14994e-07
+token=3 stage=Kcur-3 n=768 max_abs=1.90735e-06 rel_rms=2.97861e-07
+token=3 stage=Kcur-4 n=768 max_abs=1.90735e-06 rel_rms=2.6014e-07
+token=3 stage=Kcur-5 n=768 max_abs=0.0409578 rel_rms=0.00692492
+token=3 stage=Kcur-6 n=768 max_abs=0.0446649 rel_rms=0.00921913
+token=3 stage=Kcur-7 n=768 max_abs=0.103799 rel_rms=0.0119874
+token=3 stage=Kcur-8 n=768 max_abs=0.052 rel_rms=0.00934432
+token=3 stage=Kcur-9 n=768 max_abs=0.0533066 rel_rms=0.0097014
+token=3 stage=Qcur-0 n=768 max_abs=4.76837e-07 rel_rms=1.75925e-07
+token=3 stage=Qcur-1 n=768 max_abs=1.19209e-06 rel_rms=2.05683e-07
+token=3 stage=Qcur-10 n=768 max_abs=0.0629771 rel_rms=0.0160114
+token=3 stage=Qcur-11 n=768 max_abs=0.0900602 rel_rms=0.0169833
+token=3 stage=Qcur-2 n=768 max_abs=1.43051e-06 rel_rms=2.61699e-07
+token=3 stage=Qcur-3 n=768 max_abs=2.38419e-06 rel_rms=3.04444e-07
+token=3 stage=Qcur-4 n=768 max_abs=1.90735e-06 rel_rms=3.18163e-07
+token=3 stage=Qcur-5 n=768 max_abs=0.0536437 rel_rms=0.0100596
+token=3 stage=Qcur-6 n=768 max_abs=0.0435535 rel_rms=0.0113586
+token=3 stage=Qcur-7 n=768 max_abs=0.0637197 rel_rms=0.0125694
+token=3 stage=Qcur-8 n=768 max_abs=0.0578222 rel_rms=0.014332
+token=3 stage=Qcur-9 n=768 max_abs=0.0599198 rel_rms=0.0123874
+token=3 stage=Vcur-0 n=768 max_abs=1.19209e-07 rel_rms=2.36836e-07
+token=3 stage=Vcur-1 n=768 max_abs=3.57628e-07 rel_rms=3.8128e-07
+token=3 stage=Vcur-10 n=768 max_abs=0.0775151 rel_rms=0.0572122
+token=3 stage=Vcur-11 n=768 max_abs=0.0861671 rel_rms=0.0387357
+token=3 stage=Vcur-2 n=768 max_abs=4.17233e-07 rel_rms=4.83069e-07
+token=3 stage=Vcur-3 n=768 max_abs=2.98023e-07 rel_rms=3.04055e-07
+token=3 stage=Vcur-4 n=768 max_abs=8.34465e-07 rel_rms=7.07043e-07
+token=3 stage=Vcur-5 n=768 max_abs=0.0243562 rel_rms=0.0248321
+token=3 stage=Vcur-6 n=768 max_abs=0.0414262 rel_rms=0.0387204
+token=3 stage=Vcur-7 n=768 max_abs=0.0599866 rel_rms=0.0552302
+token=3 stage=Vcur-8 n=768 max_abs=0.0707818 rel_rms=0.0647367
+token=3 stage=Vcur-9 n=768 max_abs=0.0787575 rel_rms=0.070067
+token=3 stage=attn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=9.03637e-08
+token=3 stage=attn_norm-1 n=768 max_abs=3.05474e-07 rel_rms=1.96382e-07
+token=3 stage=attn_norm-10 n=768 max_abs=0.0312227 rel_rms=0.00764062
+token=3 stage=attn_norm-11 n=768 max_abs=0.0374378 rel_rms=0.0100387
+token=3 stage=attn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=2.39237e-07
+token=3 stage=attn_norm-3 n=768 max_abs=2.86102e-06 rel_rms=3.52049e-07
+token=3 stage=attn_norm-4 n=768 max_abs=1.90735e-06 rel_rms=3.49748e-07
+token=3 stage=attn_norm-5 n=768 max_abs=0.0131792 rel_rms=0.00383874
+token=3 stage=attn_norm-6 n=768 max_abs=0.0202141 rel_rms=0.00596352
+token=3 stage=attn_norm-7 n=768 max_abs=0.0221915 rel_rms=0.00600835
+token=3 stage=attn_norm-8 n=768 max_abs=0.0198943 rel_rms=0.00672532
+token=3 stage=attn_norm-9 n=768 max_abs=0.0246806 rel_rms=0.00699247
+token=3 stage=attn_out-0 n=768 max_abs=8.9407e-08 rel_rms=2.12733e-07
+token=3 stage=attn_out-1 n=768 max_abs=2.38419e-07 rel_rms=2.80113e-07
+token=3 stage=attn_out-10 n=768 max_abs=0.0690777 rel_rms=0.0276801
+token=3 stage=attn_out-11 n=768 max_abs=0.0248944 rel_rms=0.010016
+token=3 stage=attn_out-2 n=768 max_abs=9.53674e-07 rel_rms=3.07191e-07
+token=3 stage=attn_out-3 n=768 max_abs=7.15256e-07 rel_rms=5.23743e-07
+token=3 stage=attn_out-4 n=768 max_abs=0.00416553 rel_rms=0.00719232
+token=3 stage=attn_out-5 n=768 max_abs=0.00524557 rel_rms=0.0137442
+token=3 stage=attn_out-6 n=768 max_abs=0.00895342 rel_rms=0.0191801
+token=3 stage=attn_out-7 n=768 max_abs=0.0236288 rel_rms=0.0302576
+token=3 stage=attn_out-8 n=768 max_abs=0.0121818 rel_rms=0.0290812
+token=3 stage=attn_out-9 n=768 max_abs=0.0307845 rel_rms=0.0225086
+token=3 stage=ffn_inp-0 n=768 max_abs=8.9407e-08 rel_rms=1.83811e-07
+token=3 stage=ffn_inp-1 n=768 max_abs=2.38419e-07 rel_rms=2.93655e-07
+token=3 stage=ffn_inp-10 n=768 max_abs=0.0700405 rel_rms=0.00722924
+token=3 stage=ffn_inp-11 n=768 max_abs=0.0716598 rel_rms=0.0137675
+token=3 stage=ffn_inp-2 n=768 max_abs=3.8147e-06 rel_rms=5.2648e-07
+token=3 stage=ffn_inp-3 n=768 max_abs=2.38419e-06 rel_rms=3.9201e-07
+token=3 stage=ffn_inp-4 n=768 max_abs=0.00416183 rel_rms=0.00144345
+token=3 stage=ffn_inp-5 n=768 max_abs=0.0110903 rel_rms=0.00429703
+token=3 stage=ffn_inp-6 n=768 max_abs=0.0191507 rel_rms=0.00643324
+token=3 stage=ffn_inp-7 n=768 max_abs=0.0463408 rel_rms=0.00625033
+token=3 stage=ffn_inp-8 n=768 max_abs=0.125301 rel_rms=0.00633564
+token=3 stage=ffn_inp-9 n=768 max_abs=0.0910721 rel_rms=0.00639352
+token=3 stage=ffn_moe_out-0 n=768 max_abs=1.19209e-07 rel_rms=2.37381e-07
+token=3 stage=ffn_moe_out-1 n=768 max_abs=1.90735e-06 rel_rms=2.56365e-07
+token=3 stage=ffn_moe_out-10 n=768 max_abs=0.0369013 rel_rms=0.0336623
+token=3 stage=ffn_moe_out-11 n=768 max_abs=0.0634507 rel_rms=0.0189108
+token=3 stage=ffn_moe_out-2 n=768 max_abs=2.86102e-06 rel_rms=6.15165e-07
+token=3 stage=ffn_moe_out-3 n=768 max_abs=2.6226e-06 rel_rms=8.35858e-07
+token=3 stage=ffn_moe_out-4 n=768 max_abs=0.00752658 rel_rms=0.0147288
+token=3 stage=ffn_moe_out-5 n=768 max_abs=0.0135126 rel_rms=0.0161917
+token=3 stage=ffn_moe_out-6 n=768 max_abs=0.0519028 rel_rms=0.00849354
+token=3 stage=ffn_moe_out-7 n=768 max_abs=0.11332 rel_rms=0.018288
+token=3 stage=ffn_moe_out-8 n=768 max_abs=0.0120222 rel_rms=0.0316724
+token=3 stage=ffn_moe_out-9 n=768 max_abs=0.0199632 rel_rms=0.0283368
+token=3 stage=ffn_norm-0 n=768 max_abs=2.38419e-07 rel_rms=1.80663e-07
+token=3 stage=ffn_norm-1 n=768 max_abs=4.17233e-07 rel_rms=2.65681e-07
+token=3 stage=ffn_norm-10 n=768 max_abs=0.0336582 rel_rms=0.0135037
+token=3 stage=ffn_norm-11 n=768 max_abs=0.0544988 rel_rms=0.0206625
+token=3 stage=ffn_norm-2 n=768 max_abs=9.53674e-07 rel_rms=4.02946e-07
+token=3 stage=ffn_norm-3 n=768 max_abs=9.53674e-07 rel_rms=4.31999e-07
+token=3 stage=ffn_norm-4 n=768 max_abs=0.0042401 rel_rms=0.00216707
+token=3 stage=ffn_norm-5 n=768 max_abs=0.0142355 rel_rms=0.00649602
+token=3 stage=ffn_norm-6 n=768 max_abs=0.0191871 rel_rms=0.0098155
+token=3 stage=ffn_norm-7 n=768 max_abs=0.0187622 rel_rms=0.0111753
+token=3 stage=ffn_norm-8 n=768 max_abs=0.019619 rel_rms=0.0120391
+token=3 stage=ffn_norm-9 n=768 max_abs=0.0236472 rel_rms=0.012109
+token=3 stage=l_out-0 n=768 max_abs=8.9407e-08 rel_rms=2.37859e-07
+token=3 stage=l_out-1 n=768 max_abs=2.86102e-06 rel_rms=3.09325e-07
+token=3 stage=l_out-10 n=768 max_abs=0.0704749 rel_rms=0.00910256
+token=3 stage=l_out-11 n=768 max_abs=0.0895208 rel_rms=0.0305858
+token=3 stage=l_out-2 n=768 max_abs=2.38419e-06 rel_rms=3.34053e-07
+token=3 stage=l_out-3 n=768 max_abs=3.33786e-06 rel_rms=3.82352e-07
+token=3 stage=l_out-4 n=768 max_abs=0.00924751 rel_rms=0.00343874
+token=3 stage=l_out-5 n=768 max_abs=0.0181427 rel_rms=0.0056167
+token=3 stage=l_out-6 n=768 max_abs=0.0469112 rel_rms=0.00599594
+token=3 stage=l_out-7 n=768 max_abs=0.129665 rel_rms=0.00621106
+token=3 stage=l_out-8 n=768 max_abs=0.121857 rel_rms=0.00640382
+token=3 stage=l_out-9 n=768 max_abs=0.0977211 rel_rms=0.00703547
+token=3 stage=result_norm n=768 max_abs=0.23956 rel_rms=0.0372114
+token=3 stage=result_output n=4096 max_abs=0.38459 rel_rms=0.0188832
+token=3 threshold_layer=0 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=5.96046e-07 v_replay_input_effect=2.38419e-07
+token=3 threshold_layer=1 changed_codes=0 max_code_delta=0 scale_bl~llama_context:        CPU compute buffer size is   4.3770 MiB, matches expectation of   4.3770 MiB
+ocks_changed=16 q_replay_input_effect=1.19209e-06 k_replay_input_effect=9.53674e-07 v_replay_input_effect=4.17233e-07
+token=3 threshold_layer=2 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=9.53674e-07 k_replay_input_effect=1.43051e-06 v_replay_input_effect=5.96046e-07
+token=3 threshold_layer=3 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=2.38419e-06 k_replay_input_effect=3.33786e-06 v_replay_input_effect=2.38419e-07
+token=3 threshold_layer=4 changed_codes=0 max_code_delta=0 scale_blocks_changed=24 q_replay_input_effect=1.66893e-06 k_replay_input_effect=2.38419e-06 v_replay_input_effect=8.34465e-07
+token=3 threshold_layer=5 changed_codes=56 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0536572 k_replay_input_effect=0.040926 v_replay_input_effect=0.0243559
+token=3 threshold_layer=6 changed_codes=66 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0429833 k_replay_input_effect=0.0446596 v_replay_input_effect=0.0414261
+token=3 threshold_layer=7 changed_codes=61 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0636373 k_replay_input_effect=0.103731 v_replay_input_effect=0.0599871
+token=3 threshold_layer=8 changed_codes=71 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0578189 k_replay_input_effect=0.0519853 v_replay_input_effect=0.0707816
+token=3 threshold_layer=9 changed_codes=78 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.059914 k_replay_input_effect=0.0533419 v_replay_input_effect=0.0787572
+token=3 threshold_layer=10 changed_codes=93 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0629795 k_replay_input_effect=0.0576613 v_replay_input_effect=0.0775151
+token=3 threshold_layer=11 changed_codes=134 max_code_delta=1 scale_blocks_changed=24 q_replay_input_effect=0.0901241 k_replay_input_effect=0.102286 v_replay_input_effect=0.0861669
+token=3 native_route_layers=12 ref_route_layers=12 set_mismatches=0 order_mismatches=0
+token=3 route_weight=ffn_moe_weights-0 n=2 max_abs=1.19209e-07 rel_rms=1.6771e-07
+token=3 route_weight=ffn_moe_weights-1 n=2 max_abs=2.98023e-08 rel_rms=4.20086e-08
+token=3 route_weight=ffn_moe_weights-10 n=2 max_abs=0.000374138 rel_rms=0.000680712
+token=3 route_weight=ffn_moe_weights-11 n=2 max_abs=0.00015977 rel_rms=0.000300514
+token=3 route_weight=ffn_moe_weights-2 n=2 max_abs=5.96046e-08 rel_rms=8.17349e-08
+token=3 route_weight=ffn_moe_weights-3 n=2 max_abs=1.78814e-07 rel_rms=2.59022e-07
+token=3 route_weight=ffn_moe_weights-4 n=2 max_abs=9.37283e-06 rel_rms=1.64214e-05
+token=3 route_weight=ffn_moe_weights-5 n=2 max_abs=0.000501066 rel_rms=0.000901798
+token=3 route_weight=ffn_moe_weights-6 n=2 max_abs=0.00199315 rel_rms=0.00360037
+token=3 route_weight=ffn_moe_weights-7 n=2 max_abs=0.000396609 rel_rms=0.000751682
+token=3 route_weight=ffn_moe_weights-8 n=2 max_abs=0.000662625 rel_rms=0.0012598
+token=3 route_weight=ffn_moe_weights-9 n=2 max_abs=0.000969112 rel_rms=0.0017668
+token=3 route_weight_layers=12 ref_weight_layers=12 missing=0 over_1e-6=8
+token=3 logits_max_abs=0.38459 logits_rel_rms=0.0188832 native_argmax=4036 ref_argmax=4036
