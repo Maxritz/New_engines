@@ -45,3 +45,13 @@ Nothing: every fresh result reproduced the previously recorded Run 92/99 evidenc
 ## Local copies
 
 All local copies (falcon, Qwen3.5, Bonsai, Tiny-Moe, Bitnet) were deleted after verification. Drive originals were never modified.
+
+## Run 104: faithful RMS norm restoration (2026-12-23)
+
+`llama_model.cpp` now routes its 11 `rms_norm` call sites through `rms_norm_ggml`, matching the pinned reference `ggml_rms_norm` semantics exactly (fp32 squares + double accumulate + float mean via double divide + fp32 `1/sqrtf(mean+eps)` + fp32 `(x*scale)*w` multiply — same op sequence/association as the reference's unfused `ggml_vec_scale_f32` + separate `ggml_mul`). `decoder.cpp` (legacy full-double baseline) intentionally unchanged. This is the same faithful path already used by `falcon_h1_model.cpp` and `qwen35_model.cpp`/`qwen35_mixer.cpp`.
+
+An all-fp32 variant (float sum/mean/scale) was tried earlier and gave flatter logits — rejected as a threshold-luck artifact, not a correctness improvement; the faithful semantics is kept and re-captured here (evidence: `tiny-moe-trace-q8-faithful.txt`, `tiny-moe-real-ggml-q8-faithful.txt`, `falcon-real-faithful.txt`).
+
+- Tiny-MoE (`--ggml-q8`, MD5 `42686b87…` verified): token 0 **3.8147e-06**, token 1 **0.536536**, token 2 **0.380495**, token 3 **0.387768**; argmaxes all match (262/265/4036/4036). Layer-0 input diffs zero; layer-11 `attn_norm-11` diffs 0.030509/0.0381602/0.0334832 (tokens 1/2/3) — documented layer-10/11 Q4_K threshold-amplification chain. Tokens 1–2 slightly larger than the committed native baseline (0.296113/0.203306) — different side of the threshold, not a correctness regression; no parity claimed.
+- Falcon-H1 (Q4_K_M, MD5 `09d6bcff…` verified): token 0 **0.00244141** (731/731), token 1 **25.7255** (535/535), token 2 **37.5165** (614/614), token 3 **49.449** (586/586) — identical to Run 103. Snapshot/replay/injected-failure/reset: **passed** (`falcon-real-faithful-state.txt`).
+- ctest 38/38 PASS post-change (reference-linked).
