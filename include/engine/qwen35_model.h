@@ -21,7 +21,9 @@ public:
         std::vector<std::vector<float>> keys_,values_;
         std::vector<HybridState::Snapshot> recurrent_;
     };
-    Qwen35Model(const std::string& path,std::size_t context,std::uint64_t max_weight_bytes);
+    // q8_activations: pack activations with the Q8_0/ggml-Q8 path for matrices whose cols are 32-aligned (default on).
+    // Pass false for the lossless FP32-activation path (reference-matching).
+    Qwen35Model(const std::string& path,std::size_t context,std::uint64_t max_weight_bytes,bool q8_activations=true);
     ~Qwen35Model();
     Qwen35Model(Qwen35Model&&) noexcept;
     Qwen35Model& operator=(Qwen35Model&&) noexcept;

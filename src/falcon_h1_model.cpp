@@ -23,10 +23,11 @@ struct Layer {
 };
 }
 struct FalconH1Model::Impl {
+ bool q8_activations=true;
  std::size_t width=0,hidden=0,heads=0,kvheads=0,dim=0,qwidth=0,kvwidth=0,inner=0,sd=0,sh=0,groups=0,kernel=0,channels=0,context=0,vocab=0,pos=0;float eps=0,base=0;
  std::shared_ptr<const int> identity=std::make_shared<const int>(0);std::unique_ptr<Matrix> embedding,output;std::vector<float> outnorm;std::vector<Layer> layers;TensorObserver observer=nullptr;void* user=nullptr;
  void observe(const char* n,std::size_t i,const std::vector<float>& v){if(observer)observer(user,n,i,v.data(),v.size());}
- Impl(const std::string& path,std::size_t ctx,std::uint64_t limit){gguf::TensorFile source(path);const auto& m=source.model();auto* arch=meta(m,"general.architecture");if(!arch||arch->type!=8||arch->value!="falcon-h1")throw std::runtime_error("expected falcon-h1 architecture");
+ Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){gguf::TensorFile source(path);const auto& m=source.model();auto* arch=meta(m,"general.architecture");if(!arch||arch->type!=8||arch->value!="falcon-h1")throw std::runtime_error("expected falcon-h1 architecture");
   const std::string a="falcon-h1.";const std::unordered_set<std::string> supported={"context_length","embedding_length","feed_forward_length","attention.head_count","attention.head_count_kv","attention.key_length","attention.value_length","attention.layer_norm_rms_epsilon","block_count","ssm.conv_kernel","ssm.inner_size","ssm.state_size","ssm.time_step_rank","ssm.group_count","vocab_size","rope.freq_base","rope.dimension_count"};
   for(const auto& p:m.metadata){if(p.key.rfind("prism.hadamard.",0)==0)throw std::runtime_error("unsupported Falcon Prism");if(p.key.rfind(a,0)==0&&!supported.count(p.key.substr(a.size())))throw std::runtime_error("unsupported Falcon H1 metadata: "+p.key);}
   width=num(m,a+"embedding_length");hidden=num(m,a+"feed_forward_length");heads=num(m,a+"attention.head_count");kvheads=num(m,a+"attention.head_count_kv");dim=num(m,a+"attention.key_length");inner=num(m,a+"ssm.inner_size");sd=num(m,a+"ssm.state_size");sh=num(m,a+"ssm.time_step_rank");groups=num(m,a+"ssm.group_count");kernel=num(m,a+"ssm.conv_kernel");auto count=num(m,a+"block_count"),train=num(m,a+"context_length");eps=real(m,a+"attention.layer_norm_rms_epsilon");base=real(m,a+"rope.freq_base",10000);
@@ -43,7 +44,7 @@ struct FalconH1Model::Impl {
   }
   for(const auto& t:m.tensors)if(!used.count(t.name))throw std::runtime_error("unsupported extra Falcon H1 tensor: "+t.name);
  }
- void project(const Matrix& m,const float* x,float* y){if((m.type()==12||m.type()==14)&&m.cols()%256==0){auto p=pack_ggml_q8_activations(x,1,m.cols(),true);m.multiply_q8(p.data(),y,1);}else if(m.type()==8&&m.cols()%32==0){auto p=pack_ggml_cpu_q8_activations(x,1,m.cols());m.multiply_q8(p.data(),y,1);}else m.multiply(x,y);}
+ void project(const Matrix& m,const float* x,float* y){if(q8_activations==false){m.multiply(x,y);return;}if((m.type()==12||m.type()==14)&&m.cols()%256==0){auto p=pack_ggml_q8_activations(x,1,m.cols(),true);m.multiply_q8(p.data(),y,1);}else if(m.type()==8&&m.cols()%32==0){auto p=pack_ggml_cpu_q8_activations(x,1,m.cols());m.multiply_q8(p.data(),y,1);}else m.multiply(x,y);}
  struct Transaction {Impl& m;std::size_t pos;std::vector<std::vector<float>> conv,state;bool commit=false;explicit Transaction(Impl& m_):m(m_),pos(m.pos){for(auto& l:m.layers){conv.push_back(l.history);state.push_back(l.state);}}~Transaction(){if(commit)return;for(std::size_t i=0;i<m.layers.size();++i){m.layers[i].history.swap(conv[i]);m.layers[i].state.swap(state[i]);m.layers[i].cache.rewind(pos);}m.pos=pos;}};
  std::vector<float> step(std::int32_t tok){if(tok<0||std::size_t(tok)>=vocab)throw std::out_of_range("Falcon token out of range");if(pos>=context)throw std::out_of_range("Falcon context exceeded");
   std::vector<float>x(width),n(width),q(qwidth),k(kvwidth),v(kvwidth),attention(qwidth),attnout(width),mout(width),zx(inner+channels+sh),bc(channels),y(inner),g(hidden),up(hidden),down(width),logits(vocab);std::vector<double> scores(context+dim);embedding->row(tok,x.data());
@@ -55,7 +56,7 @@ struct FalconH1Model::Impl {
   rms_norm_ggml(x.data(),outnorm.data(),n.data(),width,eps);observe("result_norm",std::size_t(-1),n);project(output?*output:*embedding,n.data(),logits.data());for(auto v:logits)if(!std::isfinite(v))throw std::runtime_error("non-finite Falcon logits");observe("result_output",std::size_t(-1),logits);++pos;return logits;
  }
 };
-FalconH1Model::FalconH1Model(const std::string& p,std::size_t c,std::uint64_t n):impl_(std::make_unique<Impl>(p,c,n)){} FalconH1Model::~FalconH1Model()=default;FalconH1Model::FalconH1Model(FalconH1Model&&) noexcept=default;FalconH1Model& FalconH1Model::operator=(FalconH1Model&&) noexcept=default;
+FalconH1Model::FalconH1Model(const std::string& p,std::size_t c,std::uint64_t n,bool q8a):impl_(std::make_unique<Impl>(p,c,n,q8a)){} FalconH1Model::~FalconH1Model()=default;FalconH1Model::FalconH1Model(FalconH1Model&&) noexcept=default;FalconH1Model& FalconH1Model::operator=(FalconH1Model&&) noexcept=default;
 std::size_t FalconH1Model::position()const noexcept{return impl_->pos;}std::size_t FalconH1Model::vocab_size()const noexcept{return impl_->vocab;}
 std::vector<float> FalconH1Model::decode(std::int32_t t){Impl::Transaction tx(*impl_);auto result=impl_->step(t);tx.commit=true;return result;}
 std::vector<float> FalconH1Model::prefill(const std::vector<std::int32_t>& t){if(t.empty()||t.size()>impl_->context-impl_->pos)throw std::invalid_argument("invalid Falcon prefill");Impl::Transaction tx(*impl_);std::vector<float> out;for(auto tok:t)out=impl_->step(tok);tx.commit=true;return out;}

@@ -27,6 +27,7 @@ struct Layer {
 };
 }
 struct Qwen35Model::Impl {
+    bool q8_activations=true;
     std::size_t width=0,hidden=0,heads=0,kvheads=0,dim=0,rdim=0,qwidth=0,kvwidth=0,context=0,vocab=0,pos=0;
     float eps=0,base=0;
     std::unique_ptr<Matrix> embedding,output;
@@ -41,7 +42,7 @@ struct Qwen35Model::Impl {
     std::shared_ptr<const int> identity=std::make_shared<const int>(0);
     TensorObserver observer=nullptr;void* observer_user=nullptr;
     void observe(const char* name,std::size_t layer,const std::vector<float>& v){if(observer)observer(observer_user,name,layer,v.data(),v.size());}
-    Impl(const std::string& path,std::size_t ctx,std::uint64_t limit){
+    Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){
         gguf::TensorFile file(path);const auto& m=file.model();auto* arch=meta(m,"general.architecture");
         if(!arch||arch->type!=8||arch->value!="qwen35")throw std::runtime_error("expected dense qwen35 architecture");
         if(auto* version=meta(m,"prism.hadamard.version")){
@@ -82,7 +83,7 @@ struct Qwen35Model::Impl {
             l.gate=matrix(n+"ffn_gate.weight",width,hidden);l.up=matrix(n+"ffn_up.weight",width,hidden);l.down=matrix(n+"ffn_down.weight",hidden,width);
             if((i+1)%interval){auto cm=read(n+"ssm_conv1d.weight",{kernel,channels});if(cm.descriptor.type!=0&&cm.descriptor.type!=1)throw std::runtime_error("unsupported convolution type");Matrix convmat(std::move(cm));std::vector<float> conv(mul(kernel,channels));for(std::size_t r=0;r<channels;++r)convmat.row(r,conv.data()+r*kernel);
                 Qwen35LinearMixer::Weights w{mixer_matrix(n+"attn_qkv.weight",width,channels),mixer_matrix(n+"attn_gate.weight",width,val),mixer_matrix(n+"ssm_beta.weight",width,vh),mixer_matrix(n+"ssm_alpha.weight",width,vh),mixer_matrix(n+"ssm_out.weight",val,width),std::move(conv),vec(n+"ssm_dt.bias",vh),vec(n+"ssm_a",vh),vec(n+"ssm_norm.weight",sd)};
-                l.mixer=std::make_unique<Qwen35LinearMixer>(width,sd,kh,vh,kernel,eps,std::move(w));l.mixer->set_ggml_q8_activations(true);
+                l.mixer=std::make_unique<Qwen35LinearMixer>(width,sd,kh,vh,kernel,eps,std::move(w));l.mixer->set_ggml_q8_activations(q8_activations);
                 if(prism_block)l.mixer->set_prism(prism_block,signs(width),signs(val),prism_names.count(n+"attn_qkv.weight"),prism_names.count(n+"attn_gate.weight"),prism_names.count(n+"ssm_beta.weight"),prism_names.count(n+"ssm_alpha.weight"),prism_names.count(n+"ssm_out.weight"));
             }else{l.q=matrix(n+"attn_q.weight",width,mul(2,qwidth));l.k=matrix(n+"attn_k.weight",width,kvwidth);l.v=matrix(n+"attn_v.weight",width,kvwidth);l.o=matrix(n+"attn_output.weight",qwidth,width);l.qn=vec(n+"attn_q_norm.weight",dim);l.kn=vec(n+"attn_k_norm.weight",dim);}
         }
@@ -98,7 +99,7 @@ struct Qwen35Model::Impl {
     };
     void project(const Matrix& m,const float* x,float* y){
         std::vector<float> transformed;if(prism_matrices.count(&m)){transformed.assign(x,x+m.cols());rotate(transformed,false);x=transformed.data();}
-        if((m.type()==8 || m.type()==143) && m.cols()%32==0){auto packed=pack_ggml_cpu_q8_activations(x,1,m.cols());m.multiply_q8(packed.data(),y,1);}else m.multiply(x,y);
+        if(q8_activations && (m.type()==8 || m.type()==143) && m.cols()%32==0){auto packed=pack_ggml_cpu_q8_activations(x,1,m.cols());m.multiply_q8(packed.data(),y,1);}else m.multiply(x,y);
     }
     std::vector<float> step(std::int32_t token){
         if(token<0||std::size_t(token)>=vocab)throw std::out_of_range("token out of range");if(pos>=context)throw std::out_of_range("context exceeded");
@@ -118,7 +119,7 @@ struct Qwen35Model::Impl {
         rms_norm_ggml(x.data(),outnorm.data(),n.data(),width,eps);observe("result_norm",std::size_t(-1),n);project(output?*output:*embedding,n.data(),logits.data());for(float f:logits)if(!std::isfinite(f))throw std::runtime_error("non-finite logits");observe("result_output",std::size_t(-1),logits);++pos;return logits;
     }
 };
-Qwen35Model::Qwen35Model(const std::string& p,std::size_t c,std::uint64_t n):impl_(std::make_unique<Impl>(p,c,n)){}
+Qwen35Model::Qwen35Model(const std::string& p,std::size_t c,std::uint64_t n,bool q8a):impl_(std::make_unique<Impl>(p,c,n,q8a)){}
 Qwen35Model::~Qwen35Model()=default;Qwen35Model::Qwen35Model(Qwen35Model&&) noexcept=default;Qwen35Model& Qwen35Model::operator=(Qwen35Model&&) noexcept=default;
 std::size_t Qwen35Model::position()const noexcept{return impl_->pos;}std::size_t Qwen35Model::vocab_size()const noexcept{return impl_->vocab;}
 Qwen35Model::Snapshot Qwen35Model::snapshot() const {Snapshot s;s.owner_=impl_->identity;s.position_=impl_->pos;for(const auto& l:impl_->layers){if(l.mixer){s.recurrent_.push_back(l.mixer->snapshot());s.keys_.emplace_back();s.values_.emplace_back();}else{auto count=l.cache.size()*impl_->kvwidth;s.keys_.emplace_back();s.values_.emplace_back();if(count){s.keys_.back().assign(l.cache.keys(),l.cache.keys()+count);s.values_.back().assign(l.cache.values(),l.cache.values()+count);}}}return s;}
