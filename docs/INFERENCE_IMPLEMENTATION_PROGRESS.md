@@ -119,3 +119,8 @@ and ASan/UBSan 3/3 each, reference fixture 4/4 passed. Run 96 found and fixed
 the split/unsplit reduction-order mismatch; split/unsplit logits are exact after
 the fix, but reference later-token divergence remains. Details, limitations,
 and raw data: `docs/SHERLOCK_RUN95_SPLIT_Q8_CACHE.md`.
+
+### Run 100: full checklist + reference-register audit pass
+- [x] Walked `docs/CPU_EXECUTION_CHECKLIST.md` §1–§7 item by item. Builds/tests 37/37 green (Release `build/ref-tests`). No new features implemented; no new artifacts downloaded; GPU items blocked (no hardware); missing-artifact items blocked and recorded inline in the checklist's new Run 100 section.
+- [x] Walked `docs/CPU_REFERENCE_REGISTER.md`: **44 entries re-verified this pass** (identity/date/abstract from the primary source, classification + checklist link recorded in the register appendix). The remainder (63 entries) are honestly left as "not reviewed here" — classified from titles + domain knowledge only, not from a primary-source read; full reviews remain pending everywhere.
+- [x] Evidence: `docs/evidence/run100-checklist-register-audit.txt`. See also `docs/CPU_REFERENCE_REGISTER.md` Run 100 appendix.

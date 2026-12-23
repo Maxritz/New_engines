@@ -1,0 +1,42 @@
+Run 100 — CPU-execution checklist + CPU reference-register audit pass (2026-12-22)
+Branch: arena/f9e79b0b-new-engines (PR #24 context)
+Method: walked checklist + register item by item; completeness evidence captured.
+
+BUILD/TEST
+- Pinned llama.cpp/ggml de66854b clone + rebuilt this session (Release, -O3 default).
+- build/ref-tests ctest: 37/37 passed (~1.5 s). Includes the quantized-fixture gates
+  (moe_q8_fixture_reference, moe_q8_split_fixture_reference, falcon_h1_fixture_reference,
+  qwen35_fixture_reference, qwen35_prism_fixture_reference) and decoder/prompt_lookup
+  /speculative smoke tests.
+- AVX2/FMA present (Xeon, flags confirmed); scalar reference + runtime dispatch only;
+  no arch-flags baked in.
+
+CHECKLIST STATUS (see docs/CPU_EXECUTION_CHECKLIST.md Run 100 section for the full table)
+- §1: [x] build/reference setup verified (37/37). [ ] Tiny-MoE comparison: tokens 1–3 still
+  differ (token 0 perfect, fresh-build); evidence run99-tiny-moe-fresh.txt. [ ] Qwen3.5/Bonsai:
+  BLOCKED — no checkpoint (artifact/scope decision; no download). [ ] Falcon-H1: fixture gates pass;
+  real-weights snapshots blocked. [ ] Qwen3.5+Falcon reachability through scheduler: not complete.
+  [ ] BitNet: BLOCKED — no checkpoint/tensors. [ ] Quantization extremes: PARTIAL — scalar/optimized
+  parity, signed/subnormal/zero bin16 scales, unaligned rows, tails, overflow, Q8 pack + border
+  handled in tests/quant_test.cpp; NO FP64 or independent ggml-dot oracle (gap).
+- §2: GDN/DeltaNet/GLA chunks, Mamba-2/SSD, paged KV/radix/CoW, KIVI/KVQuant/rotations,
+  batch-invariance audit — NOT implemented/verified here (no artifact or construction).
+  Tiled prefill/split-history: PARTIAL (opt-in split-history + FP64 oracle exists; no sweep).
+  HybridState workspace: [x] carried over.
+- §3: MTP/EAGLE/Medusa, tree verifier (exhaustive), SpecLA factor log, prefix snapshots —
+  NOT implemented or verified. Greedy/stochastic + retrieval-style primitives: PARTIAL.
+- §4: LUT/low-bit GEMM, activation scaling/telemetry, QuIP#/NVFP4, prefill tiling — NOT implemented.
+  Quantization extremes covered by tests (see §1 partial above); FP64/ggml oracle absent.
+- §5: MoE split/caching/route-observer — PARTIAL (integrated, fixture-tested; later-token
+  >1e-4 differences documented; no replay-harness/policy work). LRU/heat replay, vertical
+  splitting, grouping, roofline — NOT done. Approximate pruning — correctly NOT present
+  (must stay default-off).
+- §6: formats/container v3/v4, model matrix (no artifacts), per-model geometry (only fixtures),
+  LooM/DeepSeek replay, server protocol, GPU tiers — NOT implemented; BLOCKED (no artifact/hardware).
+- §7: register — 43 entries re-verified from primary source (identity/date/abstract),
+  classified and linked to checklist items in the register's Run 100 appendix. The remainder
+  (63 entries) are explicitly left "not reviewed here" — classified from titles + domain
+  knowledge only, NOT from primary-source reads. JEPA entries class: not applicable as engine code.
+
+NO CHANGES to engine/kernel code in this pass. All gates remain unchecked without evidence;
+the two existing [x] items in the checklist are unchanged.

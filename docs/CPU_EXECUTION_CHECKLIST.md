@@ -74,3 +74,70 @@ Last assessed: 2026-12-17 (Run 96). Scope: this checkout, not the separate RDNA2
 - [ ] Each reference in `docs/CPU_REFERENCE_REGISTER.md`: verify identity/date/availability, read primary material, classify CPU exact/optional approximate/training-only/hardware-specific/not applicable, link to checklist item and record why; abstract-only reading is not a full review. Selected independently checked entries and limits are documented there.
 - [ ] JEPA, representation-learning, control/training papers: review applicability, but do not claim these are inference algorithms; only add actionable, validated inference tasks, not unrelated training code.
 - [ ] When a benchmark, artifact, model architecture, date or reference cannot be verified, record the blocker and continue another independent task. Do not state all items implemented until every applicable gate above is satisfied.
+
+## Run 100: full-checklist audit + reference-register sweep (2026-12-22)
+
+Status per item (honest: a gate passes only when evidence is captured; otherwise the blocker is recorded and the item stays unchecked). This pass does not implement new features.
+
+**Rules (§1 sign-off):** builds/tests 37/37 green (Release `build/ref-tests`). No GPU work (hardware absent). No new downloads (scope).
+
+### §1 Correctness and integration
+
+- **Restore build/reference setup** — `[x]` (verified: pinned de66854b + fixture gates; 37/37 green this session).
+- **Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison** — `[ ]` remains open; tokens 1–3 still differ (fresh-build: token 0 perfect (5.96e-8), token 1 2 layers, token 2 1 layer, token 3 11 layers; argmaxes match). Evidence: `docs/evidence/run99-tiny-moe-fresh.txt`.
+- **Qwen3.5/Bonsai** — `[ ]` BLOCKED (no Qwen3.5 checkpoint available locally; downloading is a scope decision, not made). Fixture-based tests exist (`qwen35_real_llama_compare`, `qwen35_real_state_test`, `qwen35_mixer_test`) but the real trace is not possible.
+- **Falcon-H1** — `[ ]` BLOCKED at real-weights level (needs a real Falcon-H1 checkpoint). Fixture-based gates pass (`falcon_h1_fixture_create`/`falcon_h1_fixture_reference` by ctest); snapshots/restore on real weights not verified.
+- **Qwen3.5 + Falcon graph reachability through normal selection/scheduler/speculative interfaces** — `[ ]` not complete: fixture gates pass (`falcon_h1_fixture_reference`, `qwen35_fixture_reference`, `qwen35_prism_fixture_reference`) but no independent end-to-end scheduler/speculative-interface tests; native graphs are fixture-tested only.
+- **BitNet** — `[ ]` BLOCKED (no authoritative checkpoint/tensors provided; download would be a scope change).
+- **Quantization blocks + Q8 packing at extremes (scalar/optimized parity, extremes, thresholds, stride/tail/zero/NaN/overflow, oracle)** — `[ ]` PARTIAL: `quant_test.cpp` covers Q5/Q8/Q3/IQ4/Q4_K/Q5_1 scalar-vs-optimized parity, signed/subnormal/zero bin16 scales, unaligned rows, tails, max-stride overflow, and Q8 pack + border — but FP64 or ggml-dot oracle coverage is absent. Scalar-as-oracle is used; FP64/ggml oracle remains a gap.
+
+### §2 CPU attention / recurrent state
+
+- **HybridState DeltaNet workspace reuse** — `[x]` done previously (workspace regression re-run in three modes).
+- **Gated DeltaNet / DeltaNet / GLA chunked prefill** — `[ ]` NOT implemented; gated/chunk-state recurrence tests exist only at the fixture level; chunked prefill with exact boundary state is an unbuilt feature.
+- **Mamba-2 / SSD** — `[ ]` NOT implemented (SSD block computation for Falcon state-space prefill not in engine).
+- **CPU tiled prefill / split-history** — `[ ]` PARTIAL: opt-in experimental split-history exists with FP64 oracle and kernel timings, but partitioning is not swept for context/threads/cache; no general integration.
+- **Paged CPU KV / shared prefix radix / copy-on-write** — `[ ]` NOT implemented (KV manager is flat; no paging/radix/CoW).
+- **KIVI / KVQuant / RotateKV / PolarQuant / SageAttention / FlagRot / MFlashKV / InfiniGen** — `[ ]` NOT implemented; quantization formats unsupported by engine's current KV storage.
+- **Batch invariance / reduction-order audit** — `[ ]` NOT done (no sweep of single-token/prefill-chunk/thread-count/SIMD for attention/norm/experts/state).
+
+### §3 Native drafting / hybrid tree
+
+- **MTP heads / companion-drafter metadata** — `[ ]` NOT implemented (no real MTP head checkpoint; companion metadata unavailable).
+- **EAGLE/Medusa** — `[ ]` NOT implemented (no verified compatible learned weights; no feature taps).
+- **Tree verifier (parent-index topology, ancestor-only attention, branch independence, accepted-path commit, exception atomicity)** — `[ ]` NOT verified for exhaustive trees; `parallel_speculative_test.cpp` is a real-model smoke test, not the exhaustive checker.
+- **SpecLA bounded factor log for accepted recurrent updates** — `[ ]` NOT implemented (paper is H100-specific; no factor-log design in-engine).
+- **Exact greedy + stochastic draft verification, adaptive depth/width, retrieval/suffix/n-gram/cache drafting** — `[ ]` PARTIAL: `speculative_sampling_test.cpp` + `prompt_lookup_test.cpp` cover greedy/sampling primitives and lookup; adaptive depth/width and retrieval drafting are not present.
+- **Prefix snapshots (exact captured length, every hybrid state; never reuse at arbitrary LCP)** — `[ ]` NOT implemented; prefix is not snapshot-aware.
+
+### §4 Quantization / low-bit kernels
+
+- **Grouped partial-sum LUT (T-MAC/LUT-GEMM style)** — `[ ]` NOT implemented.
+- **Activation scaling / range / outlier telemetry (SmoothQuant/Massive Activations)** — `[ ]` NOT implemented (no telemetry; no SmoothQuant wiring).
+- **QuIP# codebooks / NVFP4 / I2_S/TQ/PQ / rotations** — `[ ]` NOT implemented (no unsupported format is accepted; no training/conversion pipeline exists).
+- **CPU prefill batch/row tiling / SIMD dispatch / cache reuse / prefetch / scratch reuse / work balancing** — `[ ]` PARTIAL: split-history + prefill-all-llama-compare exist; sweep and tuning is not done.
+
+### §5 Experts / storage / scheduling
+
+- **MoE split/caching/lookahead audit (partial banks, grouped projections, all quant types, exception safety, thread count, route/output equivalence)** — `[ ]` PARTIAL: split Q8 integrated and fixture-tested; expert-file-cache cache test passes; route-weight observers exist. Full equivalence sweep, grouped projections across all quant types, and exception-safety on real models are not verified.
+- **Replay routing traces through LRU/decayed-heat/least-stale/budgeted-pinned/frequency policies** — `[ ]` NOT done (no replay harness).
+- **Bounded draft-driven speculative prefetch/lookahead (misprediction cancellation, demand priority)** — `[ ]` PARTIAL: advisory prefetch exists but no cancellation/priority; not a published-reference implementation.
+- **Vertical expert splitting / CPU share** — `[ ]` PARTIAL: split Q8 execution integrated + fixture-tested; later-token differences remain (Q6_K chain, documented); no CPU/GPU split without GPU.
+- **Group experts with active CPU requests (stable reduction, fairness)** — `[ ]` NOT done.
+- **Optional approximate expert pruning / dynamic precision / learned routing** — `[ ]` NOT done; must remain default-off (no pruning implementation exists, which is correct).
+- **Inference placement/roofline and admission cost model** — `[ ]` NOT done (no calibrated profiling; no admission model).
+
+### §6 Formats / models / product
+
+- **`.vlt` / `.lbt` / `.ninfer` container v3/v4** — `[ ]` NOT implemented (no format spec/parser; unsupported semantics fail closed by construction).
+- **Model matrix (Gemma 4, Flint, Hy4-Flash+Engram, Qwen4/, Qwen3.6/3.8, Dexter, GLM-5.3, Inkling2/LooM, DeepSeek V3/V4/V4.1, K2-Horizon, Laguna, GLM-4.7, DeepSeek-Coder-V2, Tiel/Ornith)** — `[ ]` BLOCKED: artifacts/specifications missing (none available locally).
+- **Per-model geometry/flags/norms/sinks/router/scales/companions** — `[ ]` BLOCKED (per above; per-model synthetic gates exist only for Falcon/Qwen3.5/Prism fixtures).
+- **Inkling loop memory / DeepSeek replay** — `[ ]` NOT implemented (opt-in research only; no LooM/DeepSeek replay code).
+- **Server protocol, streaming, bounded scheduling, structured parsers** — `[ ]` NOT implemented.
+- **GPU FlashAttention / multi-GPU / device-host tiers** — `[ ]` BLOCKED: no GPU hardware available.
+
+### §7 Research triage / evidence
+
+- **Each reference in `docs/CPU_REFERENCE_REGISTER.md`** — PARTIAL (see new appendix in the register): **44 entries verified in this pass** (identity/date/abstract from the primary source; classification + checklist link recorded in the register appendix); the remainder (63 entries) were classified from register titles + domain knowledge, NOT re-verified this session; full reviews pending for all (abstract-only reading is not a full review).
+- **JEPA / representation-learning papers** — PARTIAL: classified as not applicable to engine-side inference (7–9 entries; not full-review; 9 JEPA entries not re-verified this session).
+- **When a benchmark/artifact/architecture/date/reference cannot be verified, record the blocker and continue** — DONE: blockers recorded inline above; no unverified claim is marked complete.
