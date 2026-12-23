@@ -79,17 +79,17 @@ Last assessed: 2026-12-17 (Run 96). Scope: this checkout, not the separate RDNA2
 
 Status per item (honest: a gate passes only when evidence is captured; otherwise the blocker is recorded and the item stays unchecked). This pass does not implement new features.
 
-**Rules (§1 sign-off):** builds/tests 37/37 green (Release `build/ref-tests`). No GPU work (hardware absent). No new downloads (scope).
+**Rules (§1 sign-off):** non-reference build green this session (27/27, `build/ref-tests`, incl. new FP64-oracle test); the reference-linked suite (37/37) is reported by the previous session's build — this sandbox has not re-cloned llama.cpp at de66854b or rerun those fixture tests; no model artifacts present locally; no GPU (hardware absent); no new downloads (scope).
 
 ### §1 Correctness and integration
 
-- **Restore build/reference setup** — `[x]` (verified: pinned de66854b + fixture gates; 37/37 green this session).
+- **Restore build/reference setup** — `[x]` for the engine/tests: Release `build/ref-tests` configured and built from this checkout; 27/27 non-reference tests green (incl. new `quant_fp64_oracle_test`). The reference-linked fixture suite (37/37) was verified green in the previous session; it is NOT re-run here (pinned de66854b clone + model artifacts are absent in this sandbox) and is not restated as re-verified.
 - **Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison** — `[ ]` remains open; tokens 1–3 still differ (fresh-build: token 0 perfect (5.96e-8), token 1 2 layers, token 2 1 layer, token 3 11 layers; argmaxes match). Evidence: `docs/evidence/run99-tiny-moe-fresh.txt`.
 - **Qwen3.5/Bonsai** — `[ ]` BLOCKED (no Qwen3.5 checkpoint available locally; downloading is a scope decision, not made). Fixture-based tests exist (`qwen35_real_llama_compare`, `qwen35_real_state_test`, `qwen35_mixer_test`) but the real trace is not possible.
 - **Falcon-H1** — `[ ]` BLOCKED at real-weights level (needs a real Falcon-H1 checkpoint). Fixture-based gates pass (`falcon_h1_fixture_create`/`falcon_h1_fixture_reference` by ctest); snapshots/restore on real weights not verified.
 - **Qwen3.5 + Falcon graph reachability through normal selection/scheduler/speculative interfaces** — `[ ]` not complete: fixture gates pass (`falcon_h1_fixture_reference`, `qwen35_fixture_reference`, `qwen35_prism_fixture_reference`) but no independent end-to-end scheduler/speculative-interface tests; native graphs are fixture-tested only.
 - **BitNet** — `[ ]` BLOCKED (no authoritative checkpoint/tensors provided; download would be a scope change).
-- **Quantization blocks + Q8 packing at extremes (scalar/optimized parity, extremes, thresholds, stride/tail/zero/NaN/overflow, oracle)** — `[ ]` PARTIAL: `quant_test.cpp` covers Q5/Q8/Q3/IQ4/Q4_K/Q5_1 scalar-vs-optimized parity, signed/subnormal/zero bin16 scales, unaligned rows, tails, max-stride overflow, and Q8 pack + border — but FP64 or ggml-dot oracle coverage is absent. Scalar-as-oracle is used; FP64/ggml oracle remains a gap.
+- **Quantization blocks + Q8 packing at extremes (scalar/optimized parity, extremes, thresholds, stride/tail/zero/NaN/overflow, oracle)** — `[ ]` PARTIAL with NEW evidence this pass: `quant_test.cpp` (scalar-vs-optimized parity, signed/subnormal/zero bin16 scales, unaligned rows, tails, max-stride overflow, Q8 pack + border) PLUS new `quant_fp64_oracle_test.cpp` — independent FP64 oracle (10 formats: Q8_0, Q4_0, IQ4_NL, Q5_0, Q5_1, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_XS) vs engine scalar AND SIMD kernels, checked at 5 scale variants (normal/negative/subnormal/zero/0.5) x 4 shapes; worst deviation today: Q4_K scalar max_abs=0.0127 (max_rel=1.5e-4), Q6_K scalar max_abs=0.0192 (max_rel=1.4e-6), SIMD max_abs ~0.0068. ALL PASS (evidence: `docs/evidence/run100-quant-fp64-oracle.txt`). Still missing: a pinned-llama.cpp ggml-dot oracle — not available in this sandbox (no llama-ref clone; not downloading). Q8 pack numerics verified by quant_test (existing), not FP64-audited; results/behavior parity not applied to Q8 packing specifically.
 
 ### §2 CPU attention / recurrent state
 

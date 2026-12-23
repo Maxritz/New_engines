@@ -1,0 +1,15 @@
+== FP64 oracle vs engine scalar/SIMD ==
+note: FP64 oracle is independent double-precision math from the block layouts,
+      not a re-run of the engine's own kernels. Tolerances are sized for float
+      accumulation; exact bit-parity is not the claim.
+  Q8_0  scalar max_abs=0.00240035 max_rel=2.72235e-06  simd max_abs=0.000315 max_rel=0.000001
+  Q4_0  scalar max_abs=0.000169814 max_rel=4.09165e-06  simd max_abs=0.000052 max_rel=0.000001
+  IQ4_NL  scalar max_abs=0.00263348 max_rel=1.4323e-06  simd max_abs=0.000506 max_rel=0.000000
+  Q5_0  scalar max_abs=0.000201687 max_rel=1.00665e-05  simd max_abs=0.000047 max_rel=0.000007
+  Q5_1  scalar max_abs=0.00112442 max_rel=8.67254e-06  simd max_abs=0.000139 max_rel=0.000012
+  Q3_K  scalar max_abs=0.000923783 max_rel=0.00010228  (scalar only)
+  Q4_K  scalar max_abs=0.0127138 max_rel=0.000148996  simd max_abs=0.003617 max_rel=0.000267
+  Q5_K  scalar max_abs=0.0149143 max_rel=6.77299e-05  simd max_abs=0.003312 max_rel=0.000025
+  Q6_K  scalar max_abs=0.0191611 max_rel=1.44984e-06  simd max_abs=0.006769 max_rel=0.000001
+  IQ4_XS  scalar max_abs=0.0226094 max_rel=2.09317e-06  (scalar only)
+quantized GEMV FP64 oracle tests passed
