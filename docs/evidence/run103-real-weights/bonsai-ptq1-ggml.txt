@@ -1,0 +1,1 @@
+real PTQ tensors=150 sampled_values=1622016 exact_dequant=yes dots=600 max_abs_vs_f64_dequant_dot=1.93285e-06

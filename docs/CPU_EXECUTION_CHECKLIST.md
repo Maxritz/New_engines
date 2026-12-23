@@ -1,6 +1,6 @@
 # CPU-first execution checklist
 
-Last assessed: 2026-12-23 (Run 101). Scope unchanged. Scope: this checkout, not the separate RDNA2/HIP tree described in the attached `TODO.md` (dated 2026-12-22). Its completion and benchmark claims are **unverified here**; references or purported results after the assessment date are unverified and must not be treated as present facts. `docs/INFERENCE_IMPLEMENTATION_PROGRESS.md` and Run 90–92 evidence record this checkout's existing work. The attachment's paper register is indexed separately in `docs/CPU_REFERENCE_REGISTER.md` without importing source implementation or its prose.
+Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not the separate RDNA2/HIP tree described in the attached `TODO.md` (dated 2026-12-22). Its completion and benchmark claims are **unverified here**; references or purported results after the assessment date are unverified and must not be treated as present facts. `docs/INFERENCE_IMPLEMENTATION_PROGRESS.md` and Run 90–92 evidence record this checkout's existing work. The attachment's paper register is indexed separately in `docs/CPU_REFERENCE_REGISTER.md` without importing source implementation or its prose.
 
 ## Rules, status and gates
 
@@ -85,10 +85,10 @@ Status per item (honest: a gate passes only when evidence is captured; otherwise
 
 - **Restore build/reference setup** — `[x]` for the engine/tests: Release `build/ref-tests` configured and built from this checkout; 27/27 non-reference tests green (incl. new `quant_fp64_oracle_test`). The reference-linked fixture suite (37/37) was verified green in the previous session; it is NOT re-run here (pinned de66854b clone + model artifacts are absent in this sandbox) and is not restated as re-verified.
 - **Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison** — `[ ]` remains open; tokens 1–3 still differ (fresh-build: token 0 perfect (5.96e-8), token 1 2 layers, token 2 1 layer, token 3 11 layers (max 0.00423104, layer 11); argmaxes match). This is the documented layer-10/11 Q4_K threshold-amplification chain, not a ggml-replication bug — scalar/optimized parity tests show the kernel is self-consistent; argmaxes match everywhere. Evidence: `docs/evidence/run99-tiny-moe-fresh.txt`. Note: layer-10/11 chain NOT fixable by ggml replication; not claimed as parity.
-- **Qwen3.5/Bonsai** — `[ ]` BLOCKED (no Qwen3.5 checkpoint available locally; downloading is a scope decision, not made). Fixture-based tests exist (`qwen35_real_llama_compare`, `qwen35_real_state_test`, `qwen35_mixer_test`) but the real trace is not possible.
-- **Falcon-H1** — `[ ]` BLOCKED at real-weights level (needs a real Falcon-H1 checkpoint). Fixture-based gates pass (`falcon_h1_fixture_create`/`falcon_h1_fixture_reference` by ctest); snapshots/restore on real weights not verified.
+- **Qwen3.5/Bonsai** — `[ ]` NOT complete (fresh real-weights evidence, Run 103): Qwen3.5-0.8B Q8_0 and Ternary Bonsai-2-2B PTQ1_0 real-weight comparisons ran (MD5/SHA-256 verified). Qwen3.5: 1/4 argmaxes differ (token 2: native 220 vs ref 17933), logits max abs 0.2176–0.2303. Bonsai: all 4 argmaxes match, logits max abs 0.0696–0.1038, PTQ1 dequant exact (600 dots, max abs 1.93e-6). Both snapshot/reset/replay paths pass. Longer context, multiple prompts and controlled benchmarks remain open. Evidence: `docs/evidence/run103-real-weights-summary.md`.
+- **Falcon-H1** — `[ ]` NOT complete (fresh real-weights evidence, Run 103): real Falcon-H1-Tiny-Coder-90M Q4_K_M comparison ran (MD5 verified). Snapshot/replay/injected-failure/reset pass. Post-token-0 drift persists: token 0 0.00244, tokens 1–3 25.73/37.52/49.45, argmaxes match all 4 tokens. Drift diagnosis unresolved. Evidence: `docs/evidence/run103-real-weights-summary.md`.
 - **Qwen3.5 + Falcon graph reachability through normal selection/scheduler/speculative interfaces** — `[ ]` not complete: fixture gates pass (`falcon_h1_fixture_reference`, `qwen35_fixture_reference`, `qwen35_prism_fixture_reference`) but no independent end-to-end scheduler/speculative-interface tests; native graphs are fixture-tested only.
-- **BitNet** — `[ ]` BLOCKED (no authoritative checkpoint/tensors provided; download would be a scope change).
+- **BitNet** — `[ ]` BLOCKED (fresh evidence, Run 103): Drive checkpoint Bitnet-SmolLM-135M.Q8_0 (MD5 124fc12d…) is rejected by llama.cpp (`check_tensor_dims: tensor 'blk.0.attn_norm.weight' not found`, exit 1); native engine rejects by design. Cannot be repaired by inventing a missing learned tensor.
 - **Quantization blocks + Q8 packing at extremes (scalar/optimized parity, extremes, thresholds, stride/tail/zero/NaN/overflow, oracle)** — `[ ]` PARTIAL with NEW evidence this pass: `quant_test.cpp` (scalar-vs-optimized parity, signed/subnormal/zero bin16 scales, unaligned rows, tails, max-stride overflow, Q8 pack + border) PLUS new `quant_fp64_oracle_test.cpp` — independent FP64 oracle (10 formats: Q8_0, Q4_0, IQ4_NL, Q5_0, Q5_1, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_XS) vs engine scalar AND SIMD kernels, checked at 5 scale variants (normal/negative/subnormal/zero/0.5) x 4 shapes; worst deviation today: Q4_K scalar max_abs=0.0127 (max_rel=1.5e-4), Q6_K scalar max_abs=0.0192 (max_rel=1.4e-6), SIMD max_abs ~0.0068. ALL PASS (evidence: `docs/evidence/run100-quant-fp64-oracle.txt`). Still missing: a pinned-llama.cpp ggml-dot oracle — not available in this sandbox (no llama-ref clone; not downloading). Q8 pack numerics verified by quant_test (existing), not FP64-audited; results/behavior parity not applied to Q8 packing specifically.
 
 ### §2 CPU attention / recurrent state
@@ -150,10 +150,10 @@ Status per item (honest: a gate passes only when evidence is captured; otherwise
 
 - **Restore build/reference setup** — `[x]` re-confirmed with fresh evidence: Release suite `build/ref-tests` 38/38 PASS, fixture gates 10/10. Evidence: `docs/evidence/run101-reference-suite.txt`. No change from Run 100; re-run to capture.
 - **Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison** — `[ ]` remains open (documented layer-10/11 Q4_K threshold-amplification chain; argmaxes match; tokens 1–3 differ; not a ggml-replication bug and not claimed as parity). Evidence: `docs/evidence/run99-tiny-moe-fresh.txt`.
-- **Qwen3.5/Bonsai** — `[ ]` BLOCKED (no local checkpoint; scope).
-- **Falcon-H1** — `[ ]` BLOCKED at real-weights level (no checkpoint).
+- **Qwen3.5/Bonsai** — `[ ]` NOT complete (fresh real-weights evidence, Run 103): see Run 103 sign-off below; long-context/multiple-prompt parity and controlled benchmarks remain open.
+- **Falcon-H1** — `[ ]` NOT complete (fresh real-weights evidence, Run 103): snapshot/reset pass on real weights; post-token-0 Q6/Q4 quantized drift unresolved (tokens 1–3 max abs 25.7/37.5/49.4).
 - **Qwen3.5 + Falcon graph reachability** — `[ ]` not complete (fixture gates only).
-- **BitNet** — `[ ]` BLOCKED (no checkpoint/tensors; scope).
+- **BitNet** — `[ ]` BLOCKED (fresh evidence, Run 103): Drive Bitnet-SmolLM-135M.Q8_0 rejected by llama.cpp (missing `blk.0.attn_norm.weight`); cannot be repaired by inventing tensors.
 - **Quantization blocks + Q8 packing** — `[ ]` PARTIAL (evidence: quant_test + `run100-quant-fp64-oracle.txt`; ggml-dot oracle remains unavailable — no llama-ref ggml-dot raw-float dotner exists at pinned commit; documented).
 
 ### §2 CPU attention / recurrent state — unchanged from Run 100 (all PARTIAL/NOT implemented; no new code)
@@ -167,3 +167,17 @@ Status per item (honest: a gate passes only when evidence is captured; otherwise
 - **Each reference in `docs/CPU_REFERENCE_REGISTER.md`** — **DONE at abstract/identity level (100%)** this session (Run 101): all 73 previously-unchecked register entries fetched from primary sources (arXiv/HF/GitHub/ROCm docs). Register now carries 100% verified-status lines; classification + checklist links recorded in Run 100 + Run 101 appendix tables. Full reviews remain pending — abstract-only reading is not a full review. Evidence: `docs/evidence/run101-register-sweep.txt`.
 - **JEPA / representation-learning papers** — **DONE at abstract/identity level (100%)**.
 - **Blockers recorded** — unchanged; no new claims made; no blocker silently dropped.
+
+## Run 103: §1 real-weights capture (2026-12-23)
+
+**Rules (§1 sign-off):** Drive enabled; §1 real-weights paths executed for Falcon-H1, Qwen3.5-0.8B-Q8_0, Ternary-Bonsai-2-2B-PTQ1_0, Tiny-MoE-Q4_K_M, Bitnet-SmolLM-135M-Q8_0. One model at a time; hashes verified (MD5/SHA-256); local copies deleted before the next model. Every fresh result reproduced Run 92/99 evidence exactly (no improvement). No parity claimed; quantized-activation drift, multi-prompt parity and BitNet remain open. Evidence: `docs/evidence/run103-real-weights-summary.md` + `docs/evidence/run103-real-weights/`.
+
+### §1 Correctness and integration
+
+- **Falcon-H1** — NOT complete: MD5 `09d6bcff…` verified; 4-token compare: token 0 0.00244141, tokens 1–3 25.7255/37.5165/49.449, argmaxes match; snapshot/replay/injected-failure/reset pass on real weights. Post-token-0 Q6/Q4 drift unresolved. NOT closed.
+- **Qwen3.5 (Q8_0)** — NOT complete: 10 shard MD5s + assembled SHA-256 `37ae482d…` verified; compare: token 0 0.230338, token 1 0.227699, token 2 0.217606 (argmax 220 vs 17933), token 3 0.217685 (1/1); state test passes. Quantized end-to-end mismatch stands (1/4 argmaxes differ). NOT closed.
+- **Ternary Bonsai (PTQ1_0)** — NOT complete: 7 shard MD5s + assembled MD5 `657fbddb…`/SHA-256 `36061ad4…` verified; compare: all 4 argmaxes match (321/13/220/220), tokens 0–3 0.0949607/0.0695639/0.103795/0.0877943; PTQ1 dequant exact (600 dots, max abs 1.93285e-6); state test passes. NOT closed.
+- **Tiny-MoE (Q4_K_M)** — remains open (unchanged, confirmed): MD5 `42686b87…` verified; token 0 2.86102e-06, tokens 1–3 0.296113/0.203306/0.396603; argmaxes and route sets/order all match; route_weight over_1e-6 layers 0/2/1/11; split-Q8 path identical to unsplit. Layer-10/11 Q4_K amplification chain remains unfixed.
+- **BitNet** — BLOCKED unchanged: MD5 `124fc12d…`; llama.cpp rejects the file (`blk.0.attn_norm.weight` not found); native engine rejects by design. No checkpoint/tensors added; no weights invented.
+- **Qwen3.5 + Falcon graph reachability through selection/tokenizer/scheduler/speculative interfaces** — still NOT complete (fixture gates only; Run 103 did not change this; native graphs remain unintegrated).
+- **Quantization blocks + Q8 packing** — still PARTIAL (unchanged from Run 100; no new oracle work in Run 103).
