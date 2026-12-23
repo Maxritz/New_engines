@@ -1,6 +1,6 @@
 # CPU-first execution checklist
 
-Last assessed: 2026-12-17 (Run 96). Scope: this checkout, not the separate RDNA2/HIP tree described in the attached `TODO.md` (dated 2026-12-22). Its completion and benchmark claims are **unverified here**; references or purported results after the assessment date are unverified and must not be treated as present facts. `docs/INFERENCE_IMPLEMENTATION_PROGRESS.md` and Run 90–92 evidence record this checkout's existing work. The attachment's paper register is indexed separately in `docs/CPU_REFERENCE_REGISTER.md` without importing source implementation or its prose.
+Last assessed: 2026-12-23 (Run 101). Scope unchanged. Scope: this checkout, not the separate RDNA2/HIP tree described in the attached `TODO.md` (dated 2026-12-22). Its completion and benchmark claims are **unverified here**; references or purported results after the assessment date are unverified and must not be treated as present facts. `docs/INFERENCE_IMPLEMENTATION_PROGRESS.md` and Run 90–92 evidence record this checkout's existing work. The attachment's paper register is indexed separately in `docs/CPU_REFERENCE_REGISTER.md` without importing source implementation or its prose.
 
 ## Rules, status and gates
 
@@ -14,7 +14,7 @@ Last assessed: 2026-12-17 (Run 96). Scope: this checkout, not the separate RDNA2
 
 ## 1. Correctness and integration (first)
 
-- [x] Restore build/reference setup: independently pinned llama.cpp/ggml `de66854b32405bd7a174e32a4b7f6782cc960ed9`, regenerated deterministic Falcon/Qwen/Prism fixture gates 6/6. Reproduction instructions: `docs/SHERLOCK_RUN93_SPLIT_HISTORY.md`. Build/reference artifacts remain transient and must be rebuilt in a fresh workspace.
+- [x] Restore build/reference setup: independently pinned llama.cpp/ggml `de66854b32405bd7a174e32a4b7f6782cc960ed9`, regenerated deterministic Falcon/Qwen/Prism fixture gates 10/10 (create+reference: moe_q8, moe_q8_split, falcon_h1, qwen35, qwen35_prism). Reference-linked Release suite 38/38 PASS (Run 101, `docs/evidence/run101-reference-suite.txt`). Reproduction instructions: `docs/SHERLOCK_RUN93_SPLIT_HISTORY.md`. Build/reference artifacts remain transient and must be rebuilt in a fresh workspace.
 - [ ] Finish Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison: GGUF MD5 verified; resident packed Q8 and split Q8 now preserve unsplit Q8 reduction order and same-file split/unsplit logits are exact for 4 tokens. Independent reference first token remains 2.86102e-6 and argmaxes match; tokens 1–3 still differ (0.296113, 0.203306, 0.396603), route/weights and long-context checks remain open. See `docs/SHERLOCK_RUN96_SPLIT_Q8_REDUCTION.md`. Fresh-build (2026-12-22) comparison: token 0 0 layers over 1e-6 (max 5.96e-8); token 1 2 layers; token 2 1 layer; token 3 11 layers (max 0.00423104, layer 11), argmaxes match. Fresh evidence: `docs/evidence/run99-tiny-moe-fresh.txt`.
 - [ ] Qwen3.5/Bonsai: trace first divergence after Q8 packing, independently verify recurrent state/conv/attention/projection and layer-by-layer routing/quantization, fix numerics, longer-context and multiple prompt parity; repeat controlled benchmarks.
 - [ ] Falcon-H1: identify post-token-0 Q6/Q4 quantized drift, prove graph across varied layouts and contexts, optimize only after correctness. Validate snapshots/restore/reset/failure handling on real weights.
@@ -138,6 +138,32 @@ Status per item (honest: a gate passes only when evidence is captured; otherwise
 
 ### §7 Research triage / evidence
 
-- **Each reference in `docs/CPU_REFERENCE_REGISTER.md`** — PARTIAL (see new appendix in the register): **44 entries verified in this pass** (identity/date/abstract from the primary source; classification + checklist link recorded in the register appendix); the remainder (63 entries) were classified from register titles + domain knowledge, NOT re-verified this session; full reviews pending for all (abstract-only reading is not a full review).
-- **JEPA / representation-learning papers** — PARTIAL: classified as not applicable to engine-side inference (7–9 entries; not full-review; 9 JEPA entries not re-verified this session).
+- **Each reference in `docs/CPU_REFERENCE_REGISTER.md`** — **DONE at abstract/identity level for every entry (100%)** (Run 101, 2026-12-23): every unchecked register entry was fetched from its primary source (arXiv abs page, HF model card, GitHub repo, or ROCm docs page) this session; classification + checklist link recorded in the register appendix (Run 100 table + Run 101 table). None is a full review; full paper reviews remain pending for every entry until the papers are read end-to-end.
+- **JEPA / representation-learning papers** — **DONE at abstract/identity level (100%)** (Run 101, 2026-12-23): INTACT, SADL, LeJEPA, LeWorldModel, V-JEPA 2, Platonic representations, LeVJEPA, Why-JEPA-can-fail, 360°-JEPA all fetched from arXiv and classified as training/architecture — not applicable to engine-side inference; no inference tasks added from them. None is a full review.
 - **When a benchmark/artifact/architecture/date/reference cannot be verified, record the blocker and continue** — DONE: blockers recorded inline above; no unverified claim is marked complete.
+
+## Run 101: §1 reference suite re-capture + register sweep completion (2026-12-23)
+
+**Rules (§1 sign-off):** non-reference build green this session (27/27, `build/ref-tests`, incl. new FP64-oracle test); reference-linked suite re-run this session (38/38, evidence `docs/evidence/run101-reference-suite.txt`). No model artifacts present locally; no GPU; no new downloads (scope).
+
+### §1 Correctness and integration
+
+- **Restore build/reference setup** — `[x]` re-confirmed with fresh evidence: Release suite `build/ref-tests` 38/38 PASS, fixture gates 10/10. Evidence: `docs/evidence/run101-reference-suite.txt`. No change from Run 100; re-run to capture.
+- **Tiny-MoE same-weight/Q6_K quantized-activation and routing comparison** — `[ ]` remains open (documented layer-10/11 Q4_K threshold-amplification chain; argmaxes match; tokens 1–3 differ; not a ggml-replication bug and not claimed as parity). Evidence: `docs/evidence/run99-tiny-moe-fresh.txt`.
+- **Qwen3.5/Bonsai** — `[ ]` BLOCKED (no local checkpoint; scope).
+- **Falcon-H1** — `[ ]` BLOCKED at real-weights level (no checkpoint).
+- **Qwen3.5 + Falcon graph reachability** — `[ ]` not complete (fixture gates only).
+- **BitNet** — `[ ]` BLOCKED (no checkpoint/tensors; scope).
+- **Quantization blocks + Q8 packing** — `[ ]` PARTIAL (evidence: quant_test + `run100-quant-fp64-oracle.txt`; ggml-dot oracle remains unavailable — no llama-ref ggml-dot raw-float dotner exists at pinned commit; documented).
+
+### §2 CPU attention / recurrent state — unchanged from Run 100 (all PARTIAL/NOT implemented; no new code)
+### §3 Native drafting / hybrid tree — unchanged from Run 100 (all PARTIAL/NOT implemented; no new code)
+### §4 Quantization / low-bit kernels — unchanged from Run 100 (no new code)
+### §5 Experts / storage / scheduling — unchanged from Run 100 (no new code)
+### §6 Formats / models / product — unchanged from Run 100 (none implemented; all blocked or out of scope)
+
+### §7 Research triage / evidence
+
+- **Each reference in `docs/CPU_REFERENCE_REGISTER.md`** — **DONE at abstract/identity level (100%)** this session (Run 101): all 73 previously-unchecked register entries fetched from primary sources (arXiv/HF/GitHub/ROCm docs). Register now carries 100% verified-status lines; classification + checklist links recorded in Run 100 + Run 101 appendix tables. Full reviews remain pending — abstract-only reading is not a full review. Evidence: `docs/evidence/run101-register-sweep.txt`.
+- **JEPA / representation-learning papers** — **DONE at abstract/identity level (100%)**.
+- **Blockers recorded** — unchanged; no new claims made; no blocker silently dropped.
