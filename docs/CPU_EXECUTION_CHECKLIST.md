@@ -31,6 +31,9 @@ Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not 
 - [ ] Paged CPU KV, shared prefix radix index and copy-on-write state: bound memory, exact prefix validity, eviction/refcounts, concurrent requests, mixed window/full attention and recurrent+convolution state. Test chunking, fork/replay, cancellation, rollback and allocation failure. (PagedAttention 2309.06180; RadixAttention 2312.07104.)
 - [ ] Evaluate asymmetric K/V quantization, per-channel outlier handling and rotations (KIVI, KVQuant, RotateKV, PolarQuant, QServe, SageAttention, FlagRot). Implement formats only with explicit artifact compatibility, numerical/quality gates and real-model tests; no lossy default. Do not assume training-side QuaRot/SpinQuant/FlatQuant weights or transforms exist.
 - [ ] Audit batch invariance and floating-point reduction order across single-token, prefill chunks, thread counts and SIMD; specify tolerances and deterministic modes; include attention, normalization, experts and recurrent state.
+- [ ] Hardware-aware auto-tuning (unchecked): report CPU topology (physical vs SMT, hybrid P/E, chiplet), memory bandwidth and prompt-cache budget/config with explicit user overrides and a hardware fingerprint; unsupported-CPU fails closed. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §1.
+- [ ] Interleaved benchmark harness + regression gate (unchecked): A/B/C-style interleaved repetitions with median/spread statistics, separate cold/warm timing, and a documented regression threshold. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §2.
+- [ ] Memory preflight (unchecked): conservative free-RAM vs model + drafter + working-set check before load; clear failure, documented exit code, explicit override. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §4.
 
 ## 3. Native drafting and hybrid tree verification
 
@@ -45,6 +48,7 @@ Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not 
 
 - [ ] Prototype original grouped partial-sum lookup for ternary/low-bit inference; scalar baseline, AVX2/other dispatch, quantization-format validation, tails and integer overflow; compare exact stored weight arithmetic to independent oracle and benchmark pack amortization across decode/prefill. T-MAC 2407.00088 and LUT-GEMM 2206.09557 motivate table lookup, not copying kernels or assuming results transfer.
 - [ ] Evaluate activation scaling and range/outlier telemetry (SmoothQuant 2211.10438, Massive Activations 2402.17762); calibrate only with appropriate data, never modify checkpoint semantics silently. Analyze numerical error and NLL for any opt-in approximation.
+- [ ] Measured drift tables for lossy/approximation flags (unchecked): measured KL-divergence-equivalent, same-token frequency and argmax-identity rate vs default-exact, on this machine and model, published next to every approximation flag; not copied from upstream reports. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §3.
 - [ ] Scope QuIP# codebooks, NVFP4, I2_S/TQ/PQ, GGUF block types and rotations only from authoritative contracts. Separate training or conversion research (BitNet b1.58, NVFP4 training, EAQuant/MoTE/ProQuant) from runtime support. MARLIN-specific GPU schedules are not CPU implementations.
 - [ ] Explore CPU prefill batch/row tiling, SIMD dispatch, cache reuse, prefetch, scratch reuse and work balancing; compare against scalar and pinned reference and revert regressions. Mixed precision, layouts, padding and codebook assumptions must be explicit.
 
@@ -67,6 +71,7 @@ Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not 
 - [ ] Per model: geometry and flags, Q/K head norms, attention sinks/window/RoPE and shared/tied KV; router/shared experts/MLA/latent experts/scales; PLE/Engram table layout and hashes; applicable overlays/loop adapters; companion MTP and tokenizer/chat/tool/thinking/structured parsing; audio/vision towers and media-prefix identity where relevant. Add model-specific independent synthetic and real-file parity gates.
 - [ ] Inkling loop memory reuse/LooM and DeepSeek replay alter semantics on some checkpoints: opt-in research only, verify trained contract and NLL, planner and short-window replay; do not treat approximate claims as exact. Host KV/long-context paged and compressed formats need separate coverage.
 - [ ] Server protocol, streaming, request isolation, bounded scheduling/continuous batching, prefix cache, action/WebSocket and structured parsers; authentication, admission, cancellation, fairness and memory safety. Distributed/tensor/expert/pipeline parallelism only after local correctness.
+- [ ] Naming/env-var migration discipline (unchecked): any future rebrand of knobs/env vars documents backward-compat fallbacks and a compatibility matrix before it lands. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §7.
 - [ ] GPU FlashAttention and kernels, device/host tiers and multi-GPU after CPU; exact kernel oracles and performance on supported hardware, portability/fallback and separate A/B benchmarks. Hardware-specific FPGA, CUDA, RDMA, WDDM or MI300A assumptions are not automatic CPU features.
 
 ## 7. Research triage and evidence
@@ -74,6 +79,7 @@ Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not 
 - [ ] Each reference in `docs/CPU_REFERENCE_REGISTER.md`: verify identity/date/availability, read primary material, classify CPU exact/optional approximate/training-only/hardware-specific/not applicable, link to checklist item and record why; abstract-only reading is not a full review. Selected independently checked entries and limits are documented there.
 - [ ] JEPA, representation-learning, control/training papers: review applicability, but do not claim these are inference algorithms; only add actionable, validated inference tasks, not unrelated training code.
 - [ ] When a benchmark, artifact, model architecture, date or reference cannot be verified, record the blocker and continue another independent task. Do not state all items implemented until every applicable gate above is satisfied.
+- [ ] Failure-log discipline (unchecked): append-only dated log of abandoned/failed §2/§4/§5 experiments with hypothesis, result, reason and remaining gaps. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §5.
 
 ## Run 100: full-checklist audit + reference-register sweep (2026-12-22)
 
