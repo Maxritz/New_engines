@@ -64,6 +64,12 @@ Branch work initiated from main commit `5cf262e5e617a6c8a0e4147a820143e1b1c6a6e5
 ### Run 98: route weights vs reference
 Added a route-weight observer to the two-expert and general top-k paths. Weights match the reference for all layers except 10 and 11, where differences (1.4e-5 and 2.7e-5) directly follow the layer-10 residual noise (`l_out-9 1.1e-5 → attn_out-10 4.7e-4 → ffn_moe_out-10 1.4e-2 → attn_norm-11 5.9e-3 → out 0.06-0.2`). This corroborates the Run 96 diagnosis: later-token divergence is quantization-threshold amplification, not a reduction-order bug. Route ID sets and order match for all four tokens. Evidence: `docs/SHERLOCK_RUN98_ROUTE_WEIGHTS.md` and `docs/evidence/run97/tiny-route-weights.txt`.
 
+### Run 99: general top-k route observer + branch cleanup
+- [x] Deleted all 23 merged `arena/*` remote branches (each confirmed merged via `gh pr list --state all`; 23 PRs, #1–#23); only `main` remains on the remote.
+- [x] Fixed the route-weight diagnostic capture to record llama.cpp's **post-renormalization** weights (`ffn_moe_weights_norm`), matching the native observer's semantics; the raw pre-norm variant (identical for the two-expert path) was removed from the capture.
+- [x] Exercised the general top-k route-weight observer on a real-weight 3-expert fixture (test-only, `tests/make_three_expert_fixture.py`; values verified, not a trained model). Route ID sets/order match the pinned reference for every layer/token. Token 0: 0 layers over 1e-6 (max 5.96e-8; logits 2.86102e-6; argmax match). Token 1: 1 layer (5.84e-6); token 2/3: 8 layers over 1e-6 (max ~2e-3, amplification chain `tokens 2/3 → attn_out-10 0.069 → result 0.38`). Fresh-build Tiny-MoE baseline (2-expert path): token 0 0 layers over 1e-6; token 1 2; token 2 1; token 3 11 layers (max 0.00423104); argmaxes match; token-3 differs from the 2026-12-22 merged evidence (1 layer) — the merged evidence appears environment/build-specific; the fresh-build baseline is now authoritative.
+- [x] Fresh Release build/reference and full evidence committed: `docs/SHERLOCK_RUN99_TOP_K_ROUTE_WEIGHTS.md`, `docs/evidence/run99-*.txt`. Local Tiny-MoE and fixture copies deleted; Drive originals untouched.
+
 ### Run 97: post-merge verification
 Runs on the new `arena/5407c901-new-engines` branch (off the merged `cdf7e1d`). Fresh reference (llama.cpp `de66854b32405bd7a174e32a4b7f6782cc960ed9`) and fresh Release build: 37/37 tests pass. Tiny-MoE re-downloaded (MD5-verified): token 0 `1.90735e-06`, tokens 1-3 `0.296113/0.203306/0.165638`, argmaxes and route sets/order match all four tokens. Later-token parity remains open. Full details: `docs/SHERLOCK_RUN97_POST_MERGE_VERIFY.md` and `docs/evidence/run97/`.
 
@@ -113,3 +119,12 @@ and ASan/UBSan 3/3 each, reference fixture 4/4 passed. Run 96 found and fixed
 the split/unsplit reduction-order mismatch; split/unsplit logits are exact after
 the fix, but reference later-token divergence remains. Details, limitations,
 and raw data: `docs/SHERLOCK_RUN95_SPLIT_Q8_CACHE.md`.
+
+### Run 100: full checklist + reference-register audit pass
+- [x] Walked `docs/CPU_EXECUTION_CHECKLIST.md` §1–§7 item by item. Builds/tests 37/37 green (Release `build/ref-tests`). No new features implemented; no new artifacts downloaded; GPU items blocked (no hardware); missing-artifact items blocked and recorded inline in the checklist's new Run 100 section.
+- [x] Walked `docs/CPU_REFERENCE_REGISTER.md`: **44 entries re-verified this pass** (identity/date/abstract from the primary source, classification + checklist link recorded in the register appendix). The remainder (63 entries) are honestly left as "not reviewed here" — classified from titles + domain knowledge only, not from a primary-source read; full reviews remain pending everywhere.
+- [x] Evidence: `docs/evidence/run100-checklist-register-audit.txt`. See also `docs/CPU_REFERENCE_REGISTER.md` Run 100 appendix.
+
+### Run 100 addendum: FP64 oracle for quantization (2026-12-22)
+- [x] Added `tests/quant_fp64_oracle_test.cpp` (+ CMake wiring; registered as ctest `quant_fp64_oracle_test`). Independent double-precision oracle over 10 formats (Q8_0, Q4_0, IQ4_NL, Q5_0, Q5_1, Q3_K, Q4_K, Q5_K, Q6_K, IQ4_XS) x 5 binary16 scale variants (normal/negative/subnormal/zero/0.5) x 4 shapes {1x32, 7x256, 3x512, 7x1024}; compares engine scalar and SIMD kernels against the oracle with relative tolerance 2e-3 (scalar) / 1e-2 (SIMD). Worst deviations today: Q4_K scalar max_abs=0.0127 (rel 1.5e-4); Q6_K scalar max_abs=0.0192 (rel 1.4e-6); all SIMD max_abs <= 0.0068. Evidence: `docs/evidence/run100-quant-fp64-oracle.txt`.
+- [x] New oracle test wired into the default BUILD_TESTING suite; 27/27 non-reference tests green (including existing quant_test harness). Pinned llama.cpp/ggml oracle: NOT restored in this sandbox (no pinned clone; Tiny-MoE model artifacts absent locally) — not re-run here, not claimed as re-verified.

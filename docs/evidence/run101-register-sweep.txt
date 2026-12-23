@@ -1,0 +1,12 @@
+Run 101 (2026-12-23) — CPU_REFERENCE_REGISTER abstract/identity sweep (replaces the 73-unchecked-entry backlog).
+
+Method: every unchecked register entry (73) was fetched from its primary source this session (arXiv abs pages / github repos / HF model cards). 7 partially-reviewed entries (T-MAC, GQA, FlashDecoding++, Gated Delta Networks, SpecLA, Fast Inference MoE offloading, MoE-Infinity) were identity-verified this session as well. Result: 100% of the register is now identity/date/availability-verified at abstract-pass level. NO full paper review is claimed for any entry; 2.1/2.2/2.3/2.4/3/4-section entries and the §6/§7 JEPA entries remain abstract-verified only.
+
+Non-arXiv/repo/HF entries this session (not arXiv):
+  - WaveCut/Qwen3.8-27B-DSpine-b16-NInfer-all (HF, 2 chunks) — identity captured: speculative-decoding DSpine drafter artifact for Qwen3.8-27B (2.27 GiB, Q8 projections) on NInfer-all (iamwavecut fork); benchmarks unverified (self-reported, untrusted page).
+  - sfumato-ai/seppia (github, 3 chunks) — bare-metal C++20/CUDA inference engine, Qwen4-35B-A3B; benchmarks unverified.
+  - Niko1221/Strata (github, 1 chunk) — local inference engine for DeepSeek-V4.1-Flash-1214 / Qwen4-35B-A3B / Qwen3.8-Flash-Next / etc., GGUF on 12 GiB+ GPUs with RAM overflow; benchmarks unverified (self-reported).
+  - jesdga95/basalt (github, 1 chunk) — local inference engine optimized for NVIDIA Blackwell; Qwen4-35B-A3B / DeepSeek-V4.1-Flash / Qwen3.8-27B / others; benchmarks unverified (self-reported).
+  - ShinMegamiBoson/lookatmyquant (github, 1 chunk) — quantization compiler + multi-platform runtime (MLX/CUDA/Swift) for trellis-quantized LLMs; fragmented Qwen4-35B-A3B lineup: 85.17% stock accuracy / 3.06 tok/s H100 (self-reported, unverified).
+  - ShinMegamiBoson/Qwen4-35B-A3B-LookAtMyQuant-3.5-10.6GB (HF, 1 chunk) — mobile flash-offload build, 3.06 tok/s H100; benchmarks self-reported, unverified.
+  - ROCm RDNA roofline (rocm.docs.amd.com, earlier spot-fetch) — VALU/WMMA roofs, Infinity Cache semantics; no L1/L2; hardware-specific; not CPU evidence.

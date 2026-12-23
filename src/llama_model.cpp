@@ -379,8 +379,8 @@ struct LlamaModel::Impl {
             for(std::size_t h=0;h<kv_heads;++h)apply_rope(k+h*head_dim,angles,head_dim);
             return;
         }
-        for(std::size_t h=0;h<heads;++h)rms_norm(q+h*head_dim,layer.qnorm.data(),q+h*head_dim,head_dim,epsilon);
-        for(std::size_t h=0;h<kv_heads;++h)rms_norm(k+h*head_dim,layer.knorm.data(),k+h*head_dim,head_dim,epsilon);
+        for(std::size_t h=0;h<heads;++h)rms_norm_ggml(q+h*head_dim,layer.qnorm.data(),q+h*head_dim,head_dim,epsilon);
+        for(std::size_t h=0;h<kv_heads;++h)rms_norm_ggml(k+h*head_dim,layer.knorm.data(),k+h*head_dim,head_dim,epsilon);
         auto rotate=[&](float* x){
             for(std::size_t i=0;i<head_dim/2;++i){const float a=x[i],b=x[i+head_dim/2],c=angles[2*i],s=angles[2*i+1];x[i]=a*c-b*s;x[i+head_dim/2]=a*s+b*c;}};
         for(std::size_t h=0;h<heads;++h)rotate(q+h*head_dim);
@@ -678,7 +678,7 @@ struct LlamaModel::Impl {
         try {
             { TraceScope scope(trace,TraceOp::Embed); for(std::size_t t=0;t<n;++t) embedding->row(tokens[t],x.data()+t*width); }
             for(std::size_t li=0;li<layers.size();++li) { auto& l=layers[li];
-                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<n;++t) rms_norm(x.data()+t*width,l.anorm.data(),norm.data()+t*width,width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<n;++t) rms_norm_ggml(x.data()+t*width,l.anorm.data(),norm.data()+t*width,width,epsilon); }
                 observe_prefill("attn_norm",li,norm.data(),width,n);
                 auto norm_q8=pack_if(pack_need(l.q) | pack_need(l.k) | pack_need(l.v),norm.data(),n,width);
                 const auto* aq=&norm_q8;
@@ -733,7 +733,7 @@ struct LlamaModel::Impl {
                 observe_prefill("attn_out",li,proj.data(),width,n);
                 for(std::size_t i=0;i<n*width;++i)x[i]+=proj[i];
                 observe_prefill("ffn_inp",li,x.data(),width,n);
-                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<n;++t) rms_norm(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<n;++t) rms_norm_ggml(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon); }
                 observe_prefill("ffn_norm",li,norm.data(),width,n);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
@@ -764,7 +764,7 @@ struct LlamaModel::Impl {
             }
             if(want_logits) {
                 const auto count=all_logits?n:1;
-                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<count;++t)rms_norm(x.data()+(all_logits?t:n-1)*width,output_norm.data(),norm.data()+t*width,width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<count;++t)rms_norm_ggml(x.data()+(all_logits?t:n-1)*width,output_norm.data(),norm.data()+t*width,width,epsilon); }
                 observe("result_norm",std::size_t(-1),norm.data(),count*width);
                 {const auto& head=(output?*output:*embedding);auto hq=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),count,width); TraceScope scope(trace,TraceOp::Head,head.byte_size());if(all_logits)project_batch(head,norm.data(),logits.data(),count,&hq);else project(head,norm.data(),logits.data(),&hq);}
                 observe("result_output",std::size_t(-1),logits.data(),logits.size());
@@ -807,7 +807,7 @@ struct LlamaModel::Impl {
             {TraceScope scope(trace,TraceOp::Embed);for(std::size_t t=0;t<n;++t)embedding->row(batch[t].token,x.data()+t*width);}
             for(std::size_t li=0;li<layers.size();++li) {
                 auto& l=layers[li];
-                {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,l.anorm.data(),norm.data()+t*width,width,epsilon);}
+                {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm_ggml(x.data()+t*width,l.anorm.data(),norm.data()+t*width,width,epsilon);}
                 observe("attn_norm",li,norm.data(),n*width);
                 auto packed=pack_if(pack_need(l.q)|pack_need(l.k)|pack_need(l.v),norm.data(),n,width);
                 {TraceScope scope(trace,TraceOp::Query,l.q.byte_size()*n);project_batch(l.q,norm.data(),q.data(),n,&packed);}
@@ -831,7 +831,7 @@ struct LlamaModel::Impl {
                 observe("attn_out",li,proj.data(),n*width);
                 for(std::size_t i=0;i<n*width;++i)x[i]+=proj[i];
                 observe("ffn_inp",li,x.data(),n*width);
-                {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon);}
+                {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm_ggml(x.data()+t*width,l.fnorm.data(),norm.data()+t*width,width,epsilon);}
                 observe("ffn_norm",li,norm.data(),n*width);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
@@ -864,7 +864,7 @@ struct LlamaModel::Impl {
                 for(std::size_t i=0;i<n*width;++i)x[i]+=down[i];
                 observe("l_out",li,x.data(),n*width);
             }
-            {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm(x.data()+t*width,output_norm.data(),norm.data()+t*width,width,epsilon);}
+            {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm_ggml(x.data()+t*width,output_norm.data(),norm.data()+t*width,width,epsilon);}
             observe("result_norm",std::size_t(-1),norm.data(),n*width);
             const auto& head=(output?*output:*embedding);
             auto hp=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),n,width);
@@ -902,7 +902,7 @@ struct LlamaModel::Impl {
         { TraceScope scope(trace,TraceOp::Embed); embedding->row(token,x.data()); }
         try {
             for(std::size_t li=0;li<layers.size();++li) { auto& l=layers[li];
-                { TraceScope scope(trace,TraceOp::Norm); rms_norm(x.data(),l.anorm.data(),norm.data(),width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); rms_norm_ggml(x.data(),l.anorm.data(),norm.data(),width,epsilon); }
                 observe("attn_norm",li,norm.data(),width);
                 auto norm_q8=pack_if(pack_need(l.q) | pack_need(l.k) | pack_need(l.v),norm.data(),1,width);
                 const auto* aq=&norm_q8;
@@ -926,7 +926,7 @@ struct LlamaModel::Impl {
                 observe("attn_out",li,proj.data(),width);
                 for(std::size_t i=0;i<width;++i) x[i]+=proj[i];
                 observe("ffn_inp",li,x.data(),width);
-                { TraceScope scope(trace,TraceOp::Norm); rms_norm(x.data(),l.fnorm.data(),norm.data(),width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); rms_norm_ggml(x.data(),l.fnorm.data(),norm.data(),width,epsilon); }
                 observe("ffn_norm",li,norm.data(),width);
                 if(l.router) {
                     TraceScope scope(trace,TraceOp::FfnFused,l.gate.byte_size()+l.up.byte_size()+l.down.byte_size());
@@ -965,7 +965,7 @@ struct LlamaModel::Impl {
                 observe("l_out",li,x.data(),width);
             }
             if(want_logits) {
-                { TraceScope scope(trace,TraceOp::Norm); rms_norm(x.data(),output_norm.data(),norm.data(),width,epsilon); }
+                { TraceScope scope(trace,TraceOp::Norm); rms_norm_ggml(x.data(),output_norm.data(),norm.data(),width,epsilon); }
                 observe("result_norm",std::size_t(-1),norm.data(),width);
                 { const auto& head=(output?*output:*embedding); auto hq=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),1,width); TraceScope scope(trace,TraceOp::Head,head.byte_size()); project(head,norm.data(),logits.data(),&hq); }
                 observe("result_output",std::size_t(-1),logits.data(),logits.size());
