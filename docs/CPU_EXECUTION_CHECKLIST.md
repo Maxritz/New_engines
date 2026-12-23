@@ -172,6 +172,8 @@ Status per item (honest: a gate passes only when evidence is captured; otherwise
 
 **Rules (§1 sign-off):** Drive enabled; §1 real-weights paths executed for Falcon-H1, Qwen3.5-0.8B-Q8_0, Ternary-Bonsai-2-2B-PTQ1_0, Tiny-MoE-Q4_K_M, Bitnet-SmolLM-135M-Q8_0. One model at a time; hashes verified (MD5/SHA-256); local copies deleted before the next model. Every fresh result reproduced Run 92/99 evidence exactly (no improvement). No parity claimed; quantized-activation drift, multi-prompt parity and BitNet remain open. Evidence: `docs/evidence/run103-real-weights-summary.md` + `docs/evidence/run103-real-weights/`.
 
+**Build note (Run 103):** `falcon_h1_real_state_test`, `qwen35_real_state_test` and `ptq1_real_ggml_compare` are now wired into the reference-gated CMake build (same pattern as the other real-weights tools) and build against the pinned llama.cpp; previously these were built ad-hoc with an untracked g++ invocation. Fixture-suite sanity: `ctest` 38/38 PASS (Run 103). The wired state tests still fail closed on synthetic fixtures by design; real-model runs are the intended use.
+
 ### §1 Correctness and integration
 
 - **Falcon-H1** — NOT complete: MD5 `09d6bcff…` verified; 4-token compare: token 0 0.00244141, tokens 1–3 25.7255/37.5165/49.449, argmaxes match; snapshot/replay/injected-failure/reset pass on real weights. Post-token-0 Q6/Q4 drift unresolved. NOT closed.
