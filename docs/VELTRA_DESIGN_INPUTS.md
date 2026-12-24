@@ -81,6 +81,26 @@ Acceptance gates:
 - Machine, model hash, thread/pin/config, repetition count, and distribution
   statistics all printed in the report.
 
+**Regression-gate policy (specified in writing before the gate script is built).**
+Default tolerance: the candidate is a REGRESSION if its order-balanced median
+delta is greater than **2% of the baseline warm median** (i.e.
+`warm_median_delta > 0.02 * baseline_warm_median`). Justification: measurement
+noise on this host is ~1 ms on a ~10 ms warm median (≈10% spread, MAD 0.000 ms on
+the self-test with `sleep`; real workloads may be higher but are measured and
+must be small relative to the 2% budget), and any candidate whose median
+regression is within measurement noise should be treated as "not a regression
+beyond the tolerance"; beyond 2% is beyond any plausible host drift/thermal
+“offset” and is a real regression candidate — it must be investigated, not
+accepted. The absolute tolerance must be supplied as `--tolerance-pct 2.0`
+(default 2.0 is only a DEFAULT; the script refuses to run without an explicit
+threshold, and the gate cannot invent one). A candidate that is faster must
+still be reported as such (delta < 0) but does not fail the gate. The
+order-balanced delta (mean of even-indexed and odd-indexed pair deltas) is the
+decision statistic, never the raw median alone, so that a host-clock artifact
+cannot masquerade as a candidate improvement. The cold-first sample is
+recorded but is not part of the decision statistic — build/driver warm-up must
+not silently decide a gate.
+
 ## 3. Measured drift tables for lossy/approximation flags (new)
 
 Goal: every flag that can change output (routing depth, screened output,
