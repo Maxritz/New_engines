@@ -1,0 +1,43 @@
+=== tuning_test (Release) ===
+  topology: os=linux logical=2 physical=1 s_mt=2 max_meaningful=2 supported=1
+  topology checks PASS
+  selection rule: pick=4 PASS
+  selection rule (flat sweep) PASS
+  selection rule (empty) PASS
+  sweep (threads 1,2): 1:5GB/s 2:10GB/s  PASS
+  profile save/load (match) PASS
+  profile rejection (fingerprint mismatch): notice="tuning profile for a DIFFERENT machine rejected (fingerprint mismatch): stored=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2 current=unrelated-machine-fingerprint" PASS
+  missing file rejection PASS
+  precedence: cli wins over env/config/probe PASS
+  precedence: env wins over config/probe PASS
+  precedence: config wins over probe PASS
+  precedence: probe wins over default untouched PASS
+  precedence: default fallback PASS
+  auto_tune: env resolution + report PASS
+  auto_tune: CLI wins over env PASS
+  auto_tune: stale profile rejected with notice PASS
+  auto_tune: probe-only resolution PASS
+tuning tests passed
+exit=0
+
+=== tuning_test (forced-scalar) ===
+  topology: os=linux logical=2 physical=1 s_mt=2 max_meaningful=2 supported=1
+  topology checks PASS
+  selection rule: pick=4 PASS
+  selection rule (flat sweep) PASS
+  selection rule (empty) PASS
+  sweep (threads 1,2): 1:5GB/s 2:10GB/s  PASS
+  profile save/load (match) PASS
+  profile rejection (fingerprint mismatch): notice="tuning profile for a DIFFERENT machine rejected (fingerprint mismatch): stored=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2 current=unrelated-machine-fingerprint" PASS
+  missing file rejection PASS
+  precedence: cli wins over env/config/probe PASS
+  precedence: env wins over config/probe PASS
+  precedence: config wins over probe PASS
+  precedence: probe wins over default untouched PASS
+  precedence: default fallback PASS
+  auto_tune: env resolution + report PASS
+  auto_tune: CLI wins over env PASS
+  auto_tune: stale profile rejected with notice PASS
+  auto_tune: probe-only resolution PASS
+tuning tests passed
+exit=0

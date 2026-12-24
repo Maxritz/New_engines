@@ -1,0 +1,33 @@
+=== memory_preflight_test (Release) ===
+  headroom case: required=3825205248 available=8589934592 reason=ok PASS
+  insufficient case: reason=insufficient-memory PASS
+  unavailable-source case: reason=unavailable-source PASS
+  override case: reason=override-used PASS
+  override-on-unsupported-platform case: reason=override-used PASS
+  snapshot-cache budget overflow: reason=insufficient-memory PASS
+  env override detection: PASS
+  real-source self-check: reason=insufficient-memory available=3554193408 required=3825205248 PASS
+  exact accounting case: required=220 available=200 reason=insufficient-memory PASS
+memory preflight tests passed
+exit=0
+
+=== memory_preflight_test (forced-scalar) ===
+  headroom case: required=3825205248 available=8589934592 reason=ok PASS
+  insufficient case: reason=insufficient-memory PASS
+  unavailable-source case: reason=unavailable-source PASS
+  override case: reason=override-used PASS
+  override-on-unsupported-platform case: reason=override-used PASS
+  snapshot-cache budget overflow: reason=insufficient-memory PASS
+  env override detection: PASS
+  real-source self-check: reason=insufficient-memory available=3554193408 required=3825205248 PASS
+  exact accounting case: required=220 available=200 reason=insufficient-memory PASS
+memory preflight tests passed
+exit=0
+
+=== preflight_wiring_test (Release) — all three model ctors refuse ===
+preflight wiring test passed (all three model ctors refuse oversized load)
+exit=0
+
+=== preflight_wiring_test (forced-scalar) ===
+preflight wiring test passed (all three model ctors refuse oversized load)
+exit=0

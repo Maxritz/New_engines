@@ -1,0 +1,58 @@
+=== HARNESS SELF-TEST ===
+
+=== interleaved benchmark report ===
+harness=bench/interleaved_harness.py
+self_test=True
+machine: {"cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz", "cpus": 2, "git_head": "5e8d7ce6b77af233ccff0d6d9520a9be8cc6212b", "os": "Linux 6.1.158+"}
+model_sha256=None
+model=None
+iterations=10
+baseline_cmd=sleep 0.8
+candidate_cmd=sleep 0.95
+config.self_test=injected regression
+baseline label=baseline n=10 median_ms=0.818 mad_ms=0.001 min_ms=0.818 max_ms=0.868 cold_ms=0.818 warm_median_ms=0.819 warm_n=9
+candidate label=candidate n=10 median_ms=0.970 mad_ms=0.001 min_ms=0.968 max_ms=1.019 cold_ms=0.968 warm_median_ms=0.970 warm_n=9
+delta_ms_median=0.151
+delta_ms_mad=0.002
+delta_ms_bootstrap95=0.149,0.156
+delta_ms_order_balanced=0.151
+delta_wins={'candidate_faster': 0, 'pairs': 10}
+SELF-TEST: REGRESSION DETECTED (delta=0.151 ms, wins=0/10)
+exit=0
+
+=== GATE SELF-TEST ===
+self-test (regression report): REGRESSION DETECTED (correct)
+self-test (clean report): PASS (correct)
+SELF-TEST PASS: gate fails on injected regression and passes on clean report
+exit=0
+
+=== HARNESS: 10-pair A/B (baseline vs +0.15ms injected regression) ===
+
+=== interleaved benchmark report ===
+harness=bench/interleaved_harness.py
+self_test=False
+machine: {"cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz", "cpus": 2, "git_head": "5e8d7ce6b77af233ccff0d6d9520a9be8cc6212b", "os": "Linux 6.1.158+"}
+model_sha256=None
+model=None
+iterations=10
+baseline_cmd=sleep 0.8
+candidate_cmd=sleep 0.95
+config.warm_cold=cold_first_is_capture=True
+baseline label=baseline n=10 median_ms=0.818 mad_ms=0.000 min_ms=0.818 max_ms=0.820 cold_ms=0.818 warm_median_ms=0.818 warm_n=9
+candidate label=candidate n=10 median_ms=0.969 mad_ms=0.001 min_ms=0.968 max_ms=0.978 cold_ms=0.968 warm_median_ms=0.969 warm_n=9
+delta_ms_median=0.151
+delta_ms_mad=0.000
+delta_ms_bootstrap95=0.150,0.151
+delta_ms_order_balanced=0.151
+delta_wins={'candidate_faster': 0, 'pairs': 10}
+exit=0
+
+=== GATE on the harness report (threshold 5% of baseline warm median) ===
+delta_ms_median=0.151 ms
+delta_ms_order_balanced=0.151 ms
+baseline_warm_median_ms=0.818
+candidate_warm_median_ms=0.969
+tolerance_ms=0.041
+decision=FAIL
+GATE: FAIL (candidate regressed beyond tolerance)
+exit=1
