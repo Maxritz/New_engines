@@ -75,6 +75,16 @@ void apply_rope(float* x,const float* angles,std::size_t dim) {
         x[i]=a*c-b*s; x[i+1]=a*s+b*c;
     }
 }
+// Exact prompt-prefix cache (opt-in): deep-copied per-layer KV state
+// snapshots, keyed by committed token prefix. No fuzzy matching, no windowed
+// or speculative state is cached. kMaxPrefixCacheEntries bounds the number of
+// retained snapshots; a snapshot over 1 GiB is kept alone (evicting the
+// others) per the same rule ROCMinfer documents.
+struct PrefixCacheEntry {
+    std::vector<std::int32_t> tokens;  // committed token prefix
+    std::vector<KVCache> layers;       // deep-copied per-layer caches
+    std::uint64_t bytes = 0;           // logical packed storage bytes
+};
 struct Layer {
     std::vector<float> anorm,fnorm,qnorm,knorm;
     Matrix q,k,v,o,gate,up,down;
@@ -107,6 +117,12 @@ struct LlamaModel::Impl {
     // stream position by the existing prepare_qk.
     std::size_t windowed_sinks=0, windowed_window=0;
     float v_prune_margin=0.0f;
+    // Opt-in approximation flags (off by default, output-changing).
+    std::size_t moe_top_k_cap_=0;      // >0: cap routed experts/token (0=off)
+    bool head_screen_=false;           // >0: 2-level head screen (off default)
+    std::size_t head_screen_candidates_=0;  // 0 -> default (kDefaultScreenCandidates)
+    std::vector<std::uint8_t> head_screen_fp16;  // lazy fp16-rounded head copy
+    bool head_screen_built_=false;      // true once the fp16 screen copy exists
     bool fused_ffn=false;
     bool auto_fused_ffn=true;
     bool short_prefill_parallel=false;
@@ -129,6 +145,64 @@ struct LlamaModel::Impl {
         }
     };
     KVPrecision kv_precision_ = KVPrecision::FP32;
+    // Prefix cache state (see PrefixCacheEntry above).
+    bool prefix_cache_enabled_ = false;
+    std::vector<PrefixCacheEntry> prefix_cache_entries;
+    std::size_t prefix_cache_restore_hits = 0;
+    static constexpr std::size_t kMaxPrefixCacheEntries = 4;
+    static constexpr std::uint64_t kPrefixCacheSoloBytes = 1ull << 30;  // 1 GiB
+    void prefix_cache_commit(const std::vector<std::int32_t>& tokens) {
+        if (!prefix_cache_enabled_ || tokens.empty() || tokens.size() != pos) return;
+        // Skip a duplicate commit of an identical entry (same tokens).
+        for (const auto& existing : prefix_cache_entries)
+            if (existing.tokens == tokens) return;
+        PrefixCacheEntry entry;
+        entry.tokens = tokens;
+        entry.layers.reserve(layers.size());
+        for (auto& layer : layers) {
+            entry.layers.emplace_back(layer.cache);
+            entry.bytes += layer.cache.storage_bytes();
+        }
+        if (entry.bytes > kPrefixCacheSoloBytes) {
+            prefix_cache_entries.clear();
+            prefix_cache_entries.emplace_back(std::move(entry));
+            return;
+        }
+        // Keep smaller entries; drop any oversized (kept-alone) ones.
+        prefix_cache_entries.erase(std::remove_if(prefix_cache_entries.begin(), prefix_cache_entries.end(),
+                                                 [](const PrefixCacheEntry& x) { return x.bytes > kPrefixCacheSoloBytes; }),
+                                   prefix_cache_entries.end());
+        while (prefix_cache_entries.size() >= kMaxPrefixCacheEntries) prefix_cache_entries.erase(prefix_cache_entries.begin());
+        prefix_cache_entries.emplace_back(std::move(entry));
+    }
+    // LRU: move index to the back (most recently used).
+    void prefix_cache_touch(std::size_t index) {
+        if (index >= prefix_cache_entries.size()) return;
+        auto e = std::move(prefix_cache_entries[index]);
+        prefix_cache_entries.erase(prefix_cache_entries.begin() + index);
+        prefix_cache_entries.push_back(std::move(e));
+    }
+    // Index of the longest exact-prefix entry applicable to `tokens`, or
+    // `npos` when no restore applies: fresh default sequence only (pos==0),
+    // strictly-shorter prefix, multi-token input.
+    std::size_t prefix_cache_restore(const std::vector<std::int32_t>& tokens, std::vector<std::int32_t>& remaining) {
+        if (!prefix_cache_enabled_ || pos != 0 || tokens.size() < 2) return std::numeric_limits<std::size_t>::max();
+        std::size_t best_len = 0, best_index = std::numeric_limits<std::size_t>::max();
+        for (std::size_t i = 0; i < prefix_cache_entries.size(); ++i) {
+            const auto& entry = prefix_cache_entries[i];
+            const auto& et = entry.tokens;
+            if (et.empty() || et.size() >= tokens.size()) continue;
+            if (std::equal(et.begin(), et.end(), tokens.begin()) && et.size() > best_len) { best_len = et.size(); best_index = i; }
+        }
+        if (best_index == std::numeric_limits<std::size_t>::max()) return std::numeric_limits<std::size_t>::max();
+        const auto& entry = prefix_cache_entries[best_index];
+        remaining.assign(tokens.begin() + best_len, tokens.end());
+        for (std::size_t i = 0; i < layers.size(); ++i) layers[i].cache = entry.layers[i];
+        pos = best_len;
+        prefix_cache_touch(best_index);
+        ++prefix_cache_restore_hits;
+        return best_len;
+    }
     std::unordered_map<std::uint64_t,Sequence> sequences;
     bool any_position() const {
         if(pos)return true;
@@ -358,6 +432,61 @@ struct LlamaModel::Impl {
             pool->run(tiles,[&](std::size_t a,std::size_t b){const auto start=a*4,end=std::min(n,b*4);work(start,end-start);});
         } else work(0,n);
     }
+    // 2-level output-head screen (opt-in approximation, off by default).
+    // Screen pass: score every vocabulary row against a lazily-built copy of
+    // the head where every weight is rounded to IEEE-754 binary16 (2 bytes/
+    // weight; fp32 arithmetic over the rounded weights — an fp16-weight
+    // approximation, NOT Veltra's 2-bit screen, and NOT a bit-parity claim).
+    // Exact re-rank: the top `head_screen_candidates()` rows are then
+    // re-scored from the full fp32 head (multiply_rows). Non-candidate rows
+    // keep the screened scores, so logits are NOT bit-identical to the plain
+    // head. Candidate count 0 (default) uses 128; a count >= vocab re-ranks
+    // everything, which reproduces the plain head bit-for-bit.
+    void build_head_screen_(const Matrix& head) {
+        const std::size_t nbytes=vocab*width*2;
+        head_screen_fp16.resize(nbytes);
+        std::vector<float> row_scratch(width);
+        for(std::size_t r=0;r<vocab;++r) {
+            head.row(r,row_scratch.data());
+            std::uint8_t* dst=head_screen_fp16.data()+r*width*2;
+            for(std::size_t c=0;c<width;++c) {
+                const auto h=fp32_to_fp16_bits(row_scratch[c]);
+                dst[c*2]=std::uint8_t(h); dst[c*2+1]=std::uint8_t(h>>8);
+            }
+        }
+    }
+    void project_head(const float* norm_data, std::vector<float>& logits, std::size_t count) {
+        const auto& head=(output?*output:*embedding);
+        if(!head_screen_) {
+            auto hq=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm_data,count,width);
+            if(count==1) project(head,norm_data,logits.data(),&hq);
+            else project_batch(head,norm_data,logits.data(),count,&hq);
+            return;
+        }
+        if(!count) throw std::logic_error("project_head requires at least one row");
+        if(!head_screen_built_) { build_head_screen_(head); head_screen_built_=true; }
+        const auto K=std::min<std::size_t>(head_screen_candidates_ ? head_screen_candidates_ : 128, vocab);
+        std::vector<float> screen_row(vocab);
+        std::vector<std::size_t> order(vocab);std::iota(order.begin(),order.end(),0);
+        std::vector<float> row_scratch(1);
+        logits.resize(count*vocab);
+        for(std::size_t t=0;t<count;++t) {
+            const float* norm_t=norm_data+t*width;
+            for(std::size_t r=0;r<vocab;++r) {
+                const std::uint8_t* w=head_screen_fp16.data()+r*width*2;
+                float sum=0.0f;
+                for(std::size_t c=0;c<width;++c) sum+=fp16_to_fp32(w+c*2)*norm_t[c];
+                screen_row[r]=sum;
+            }
+            std::partial_sort(order.begin(),order.begin()+K,order.end(),[&](std::size_t a,std::size_t b){return screen_row[a]>screen_row[b];});
+            std::copy(screen_row.begin(),screen_row.end(),logits.data()+t*vocab);
+            for(std::size_t k=0;k<K;++k) {
+                const auto r=order[k];
+                head.multiply_rows(norm_t,row_scratch.data(),r,1);
+                logits[t*vocab+r]=row_scratch[0];
+            }
+        }
+    }
     void project_ffn_fused(const Layer& layer,const float* input,float* gate,float* up,std::size_t n,const Packed* p=nullptr,float* observed_gate=nullptr) {
         const auto* pg=p?p->for_matrix(layer.gate):nullptr;
         const auto* pu=p?p->for_matrix(layer.up):nullptr;
@@ -482,6 +611,9 @@ struct LlamaModel::Impl {
                 });
             }catch(const std::system_error&){/* inability to start hint does not change inference */}
         }
+        // An active top-k cap routes through the general path so the cap
+        // is applied uniformly (the 2-expert fast path must not bypass it).
+        if(moe_top_k_cap_ && moe_top_k_cap_ < expert_used) {project_moe_topk(l,input,output,n,layer);return;}
         if(expert_count!=2 || expert_used!=2) {project_moe_topk(l,input,output,n,layer);return;}
         auto& gate=moe_gate; auto& up=moe_up; auto& expert_out=moe_out; auto& weights=moe_weights;
         gate.resize(n*hidden); up.resize(n*hidden); expert_out.resize(n*width); weights.resize(n*2);
@@ -548,10 +680,17 @@ struct LlamaModel::Impl {
         }
     }
     void project_moe_topk(Layer& l,const float* input,float* output,std::size_t n,std::size_t layer) {
+        // Opt-in top-k cap: keep only the top `used` experts per token (best
+        // scores first) and renormalize their weights to sum to one. A cap
+        // below expert_used is output-changing; a cap >= expert_used is a
+        // no-op (already handled by the caller). The route observer reports
+        // the executed (capped) routing — ids and weights are per-slot rows.
+        const auto cap=moe_top_k_cap_;
+        const auto used=cap ? std::min(cap,expert_used) : expert_used;
         const auto max=std::numeric_limits<std::size_t>::max();
-        if(n>max/expert_count || n>max/expert_used || n*expert_used>max/width)
+        if(n>max/expert_count || n>max/used || n*used>max/width)
             throw std::overflow_error("MoE routing scratch overflow");
-        const auto slots=n*expert_used;
+        const auto slots=n*used;
         std::vector<float> scores(expert_count),weights(slots),routed(slots*width);
         std::vector<std::size_t> ids(expert_count),selected(slots);
         {TraceScope route_scope(trace,TraceOp::MoeRoutingNested);
@@ -563,13 +702,13 @@ struct LlamaModel::Impl {
             for(float& value:scores)value*=float(1.0/denom);
             std::iota(ids.begin(),ids.end(),0);
             std::sort(ids.begin(),ids.end(),[&](auto a,auto b){return scores[a]>scores[b];});
-            double total=0;for(std::size_t k=0;k<expert_used;++k)total+=scores[ids[k]];
+            double total=0;for(std::size_t k=0;k<used;++k)total+=scores[ids[k]];
             const float selected_sum=std::max(float(total),6.103515625e-5f);
-            for(std::size_t k=0;k<expert_used;++k){const auto slot=t*expert_used+k;selected[slot]=ids[k];weights[slot]=scores[ids[k]]/selected_sum;}
+            for(std::size_t k=0;k<used;++k){const auto slot=t*used+k;selected[slot]=ids[k];weights[slot]=scores[ids[k]]/selected_sum;}
         }
         }
-        if(route_observer)route_observer(route_observer_user,layer,selected.data(),n,expert_used);
-        if(route_weight_observer)route_weight_observer(route_weight_observer_user,layer,weights.data(),n,expert_used);
+        if(route_observer)route_observer(route_observer_user,layer,selected.data(),n,used);
+        if(route_weight_observer)route_weight_observer(route_weight_observer_user,layer,weights.data(),n,used);
         // Diagnostic-only occupancy; this is recorded by the submitting thread
         // before dispatch and does not change routing or worker ordering.
         if(trace) {
@@ -588,8 +727,8 @@ struct LlamaModel::Impl {
             auto timed=[&](auto&& fn){if(!trace){fn();return;}auto start=std::chrono::steady_clock::now();fn();compute_ns+=std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-start).count();};
             for(std::size_t ei=begin;ei<end;++ei) {
                 const auto e=order[ei];local_slots.clear();
-                for(std::size_t t=0;t<n;++t)for(std::size_t k=0;k<expert_used;++k) {
-                    const auto slot=t*expert_used+k;if(selected[slot]!=e)continue;
+                for(std::size_t t=0;t<n;++t)for(std::size_t k=0;k<used;++k) {
+                    const auto slot=t*used+k;if(selected[slot]!=e)continue;
                     std::copy_n(input+t*width,width,local_in.data()+local_slots.size()*width);local_slots.push_back(slot);
                 }
                 const auto count=local_slots.size();if(!count)continue;
@@ -617,8 +756,8 @@ struct LlamaModel::Impl {
                     routed[local_slots[j]*width+i]=weights[local_slots[j]]*expert_out[j*width+i];
             }
         };
-        std::vector<std::uint64_t> compute_times(pool && pool->size()>1 && expert_count>=8 && expert_used>=4 ? pool->size() : 1,0);
-        if(pool && pool->size()>1 && expert_count>=8 && expert_used>=4) {
+        std::vector<std::uint64_t> compute_times(pool && pool->size()>1 && expert_count>=8 && used>=4 ? pool->size() : 1,0);
+        if(pool && pool->size()>1 && expert_count>=8 && used>=4) {
             // Balance routed expert work instead of assigning contiguous expert
             // IDs, which can be heavily skewed for a small stream batch.
             std::vector<std::size_t> counts(expert_count,0);
@@ -661,8 +800,8 @@ struct LlamaModel::Impl {
             sum.nanoseconds+=std::accumulate(compute_times.begin(),compute_times.end(),std::uint64_t(0));
         }
         for(std::size_t t=0;t<n;++t)for(std::size_t i=0;i<width;++i){
-            float sum=routed[(t*expert_used)*width+i];
-            for(std::size_t k=1;k<expert_used;++k)sum+=routed[(t*expert_used+k)*width+i];
+            float sum=routed[(t*used)*width+i];
+            for(std::size_t k=1;k<used;++k)sum+=routed[(t*used+k)*width+i];
             output[t*width+i]=sum;
         }
     }
@@ -671,6 +810,23 @@ struct LlamaModel::Impl {
     }
     // Layer-major prefill makes independent token projections available as a batch;
     // attention still executes causally against the existing per-layer KV cache.
+    // Shared prefill entry: restore the default-sequence prefix cache (if
+    // enabled and applicable), then run the normal prefill over the suffix.
+    // Single-token prefills go straight to step (no cache).
+    std::vector<float> prefill_cached(const std::vector<std::int32_t>& tokens,bool want_logits,bool all_logits) {
+        if (tokens.size() == 1) return step(tokens[0], want_logits);
+        std::vector<std::int32_t> remaining(tokens.begin(), tokens.end());
+        // The all-logits path needs every position, including restored prefix
+        // positions, whose logits were not retained by the cache. Never restore
+        // there; the full batch is the honest fallback.
+        if (prefix_cache_enabled_ && !all_logits) {
+            auto restored = prefix_cache_restore(tokens, remaining);
+            if (restored == std::numeric_limits<std::size_t>::max()) remaining.assign(tokens.begin(), tokens.end());
+        }
+        auto logits = prefill_batch(remaining, want_logits, all_logits);
+        prefix_cache_commit(tokens);
+        return logits;
+    }
     std::vector<float> prefill_batch(const std::vector<std::int32_t>& tokens,bool want_logits,bool all_logits=false) {
         const auto n=tokens.size(), start=pos;
         if(n>std::numeric_limits<std::size_t>::max()/std::max({width,hidden,q_width,kv_width}))
@@ -805,7 +961,7 @@ struct LlamaModel::Impl {
                 const auto count=all_logits?n:1;
                 { TraceScope scope(trace,TraceOp::Norm); for(std::size_t t=0;t<count;++t)rms_norm_ggml(x.data()+(all_logits?t:n-1)*width,output_norm.data(),norm.data()+t*width,width,epsilon); }
                 observe("result_norm",std::size_t(-1),norm.data(),count*width);
-                {const auto& head=(output?*output:*embedding);auto hq=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),count,width); TraceScope scope(trace,TraceOp::Head,head.byte_size());if(all_logits)project_batch(head,norm.data(),logits.data(),count,&hq);else project(head,norm.data(),logits.data(),&hq);}
+                { TraceScope scope(trace,TraceOp::Head,(output?*output:*embedding).byte_size()); project_head(norm.data(),logits,count); }
                 observe("result_output",std::size_t(-1),logits.data(),logits.size());
                 for(auto val:logits)if(!std::isfinite(val))throw std::runtime_error("non-finite logits");
             }
@@ -837,7 +993,7 @@ struct LlamaModel::Impl {
         scores.resize(maxpos+1+head_dim);
         auto& flat_logits=continuous_logits;
         const auto& output_head=(output?*output:*embedding);
-        const bool direct_head=n==4 && !observer && !q8_activations && output_head.type()==8 &&
+        const bool direct_head=n==4 && !observer && !q8_activations && !head_screen_ && output_head.type()==8 &&
             output_head.q8_fp32_rows8_bytes()!=0 && cpu_features().avx2 && cpu_features().fma && cpu_features().f16c;
         if(!direct_head)flat_logits.resize(n*vocab);
         std::vector<std::vector<float>> result(n,std::vector<float>(vocab));
@@ -929,7 +1085,6 @@ struct LlamaModel::Impl {
             {TraceScope scope(trace,TraceOp::Norm);for(std::size_t t=0;t<n;++t)rms_norm_ggml(x.data()+t*width,output_norm.data(),norm.data()+t*width,width,epsilon);}
             observe("result_norm",std::size_t(-1),norm.data(),n*width);
             const auto& head=(output?*output:*embedding);
-            auto hp=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),n,width);
             {TraceScope scope(trace,TraceOp::Head,head.byte_size()*n);
              if(direct_head){
                 auto work=[&](std::size_t a,std::size_t b){const auto first=a*8,last=std::min(vocab,b*8);
@@ -937,7 +1092,7 @@ struct LlamaModel::Impl {
                     if(!head.multiply_batch4_q8_packed_rows_scattered(norm.data(),out,first,last-first))throw std::runtime_error("packed Q8 batch unavailable");};
                 const auto groups=vocab/8+(vocab%8!=0);
                 if(pool && pool->size()>1)pool->run(groups,work);else work(0,groups);
-             }else project_batch(head,norm.data(),flat_logits.data(),n,&hp);
+             }else project_head(norm.data(),flat_logits,n);
             }
             if(!direct_head)observe("result_output",std::size_t(-1),flat_logits.data(),n*vocab);
             for(std::size_t t=0;t<n;++t) {
@@ -1052,7 +1207,7 @@ struct LlamaModel::Impl {
             if(want_logits) {
                 { TraceScope scope(trace,TraceOp::Norm); rms_norm_ggml(x.data(),output_norm.data(),norm.data(),width,epsilon); }
                 observe("result_norm",std::size_t(-1),norm.data(),width);
-                { const auto& head=(output?*output:*embedding); auto hq=pack_if(ggml_q8_activations && !ggml_q8_head?0:pack_need(head),norm.data(),1,width); TraceScope scope(trace,TraceOp::Head,head.byte_size()); project(head,norm.data(),logits.data(),&hq); }
+                { TraceScope scope(trace,TraceOp::Head,(output?*output:*embedding).byte_size()); project_head(norm.data(),logits,1); }
                 observe("result_output",std::size_t(-1),logits.data(),logits.size());
                 for(auto v_:logits) if(!std::isfinite(v_)) throw std::runtime_error("non-finite logits");
             }
@@ -1081,15 +1236,13 @@ std::vector<float> LlamaModel::prefill(const std::vector<std::int32_t>& tokens,b
     if(tokens.empty() || tokens.size()>impl_->context-impl_->pos) throw std::invalid_argument("invalid prefill length");
     for(auto token:tokens) if(token<0 || std::size_t(token)>=impl_->vocab) throw std::out_of_range("token out of range");
     impl_->set_expert_phase(ExpertCachePhase::Streaming);
-    if(tokens.size()==1) return impl_->step(tokens[0],want_logits);
-    return impl_->prefill_batch(tokens,want_logits);
+    return impl_->prefill_cached(tokens, want_logits, false);
 }
 std::vector<float> LlamaModel::prefill_all_logits(const std::vector<std::int32_t>& tokens) {
     if(tokens.empty() || tokens.size()>impl_->context-impl_->pos)throw std::invalid_argument("invalid prefill length");
     for(auto token:tokens)if(token<0 || std::size_t(token)>=impl_->vocab)throw std::out_of_range("token out of range");
     impl_->set_expert_phase(ExpertCachePhase::Streaming);
-    if(tokens.size()==1)return impl_->step(tokens[0]);
-    return impl_->prefill_batch(tokens,true,true);
+    return impl_->prefill_cached(tokens,true,true);
 }
 void LlamaModel::rewind(std::size_t position) {
     if(position>impl_->pos)throw std::out_of_range("rewind exceeds current position");
@@ -1101,10 +1254,21 @@ void LlamaModel::set_kv_precision(KVPrecision precision) {
     for(auto& l:impl_->layers)if(l.cache.size())throw std::logic_error("cannot change KV precision with committed KV");
     for(auto& kv:impl_->sequences)for(auto& c:kv.second.caches)if(c.size())throw std::logic_error("cannot change KV precision with committed KV");
     impl_->kv_precision_ = precision;
+    impl_->prefix_cache_entries.clear();
+    impl_->prefix_cache_restore_hits = 0;
     for(auto& l:impl_->layers)l.cache.set_precision(precision);
     for(auto& kv:impl_->sequences)for(auto& c:kv.second.caches)c.set_precision(precision);
 }
 KVPrecision LlamaModel::kv_precision() const {return impl_->kv_precision_;}
+void LlamaModel::set_prefix_cache(bool enabled) {
+    if (impl_->prefix_cache_enabled_ == enabled) return;
+    impl_->prefix_cache_enabled_ = enabled;
+    if (!enabled) { impl_->prefix_cache_entries.clear(); impl_->prefix_cache_restore_hits = 0; }
+}
+void LlamaModel::clear_prefix_cache() { impl_->prefix_cache_entries.clear(); impl_->prefix_cache_restore_hits = 0; }
+std::size_t LlamaModel::prefix_cache_entry_count() const { return impl_->prefix_cache_entries.size(); }
+bool LlamaModel::prefix_cache_enabled() const { return impl_->prefix_cache_enabled_; }
+std::size_t LlamaModel::prefix_cache_restore_hits() const { return impl_->prefix_cache_restore_hits; }
 std::uint64_t LlamaModel::kv_storage_bytes() const {
     std::uint64_t total = 0;
     for (const auto& l : impl_->layers) total += l.cache.storage_bytes();
@@ -1278,6 +1442,24 @@ void LlamaModel::set_v_prune_margin(float margin) {
         throw std::logic_error("reset before changing V-pruning margin");
     impl_->v_prune_margin=margin;
 }
+void LlamaModel::set_moe_top_k_cap(std::size_t cap) {
+    if(impl_->any_position() && cap!=impl_->moe_top_k_cap_)
+        throw std::logic_error("reset before changing MoE top-k cap");
+    impl_->moe_top_k_cap_=cap;
+}
+std::size_t LlamaModel::moe_top_k_cap() const { return impl_->moe_top_k_cap_; }
+void LlamaModel::set_head_screen(bool enabled) {
+    if(impl_->any_position() && enabled!=impl_->head_screen_)
+        throw std::logic_error("reset before changing head screen");
+    impl_->head_screen_=enabled;
+}
+bool LlamaModel::head_screen_enabled() const { return impl_->head_screen_; }
+void LlamaModel::set_head_screen_candidates(std::size_t max_candidates) {
+    if(impl_->any_position() && max_candidates!=impl_->head_screen_candidates_)
+        throw std::logic_error("reset before changing head screen candidates");
+    impl_->head_screen_candidates_=max_candidates;
+}
+std::size_t LlamaModel::head_screen_candidates() const { return impl_->head_screen_candidates_; }
 void LlamaModel::reset() { for(auto& l:impl_->layers) l.cache.reset(); impl_->pos=0; }
 std::size_t LlamaModel::position() const { return impl_->pos; }
 std::size_t LlamaModel::context_size() const { return impl_->context; }

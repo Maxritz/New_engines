@@ -29,6 +29,12 @@ bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_q4k_scales=false);
 // Convert a little-endian IEEE binary16 representation.
 float fp16_to_fp32(const std::uint8_t* bytes);
+// Round an f32 through an IEEE-754 binary16 (round-to-nearest-even) and
+// return the result as an f32. Used by the opt-in head screen copy.
+float fp32_to_fp16(float v);
+// Raw binary16 bits (little-endian) of the round-to-nearest-even binary16
+// value. Used by the opt-in head screen copy.
+std::uint16_t fp32_to_fp16_bits(float v);
 // Decode one PTQ1_0 block (128 weights, 28 bytes).
 bool dequant_ptq1_0_block(const std::uint8_t* block, float* output);
 bool gemv_ptq1_0(const std::uint8_t* weights, const float* input, float* output, std::size_t rows, std::size_t cols);

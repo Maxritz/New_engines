@@ -54,6 +54,14 @@ Reason: out of scope for the verified-capture sessions; the minimal gap is recor
 Remaining: bit-verified prefix-cache design, acceptance gates, and mixed-prefix hit/miss tests (the Veltra-derived design inputs §4/§5; see the new Item 3).
 Evidence: `docs/CPU_EXECUTION_CHECKLIST.md` §2 (unchecked), `docs/VELTRA_DESIGN_INPUTS.md` §6 (cross-referenced).
 
+### 2026-12-17 — Paged KV storage primitive (partial, not closable)
+Checklist: `docs/CPU_EXECUTION_CHECKLIST.md` §2 — Paged CPU KV / shared prefix radix / copy-on-write (still unchecked).
+Hypothesis: a standalone, bounded, reference-counted page arena with copy-on-write detach and an explicit fork/trunk visibility mask would give the engine a safe KV sharing primitive without touching the decoder (which is flat FP32/TurboQ4 KV today).
+Result: `include/engine/paged_kv.h` + `src/paged_kv.cpp` (engine_cpu) landed — `PagePool` (bounded arena, refcounts, `make_writable` CoW) + `PagedKV` (bind/clone_from/clone_prefix_from, `writable_page` CoW detach, `truncate`, `reset`, trunk region read-only, fail-closed returns). `tests/paged_kv_test.cpp` exercises paging/refcount/CoW/truncate/fork/clone_from/move semantics; registered as `paged_kv_test` in CTest. Built with the manual g++ recipe (cmake absent). All page payload bytes are bytes — caller owns the row layout (rows_per_page, row width).
+Reason: prefix-cache line (2026-12-24) is PARTIAL with no paged/radix; this is a storage-primitive step, not an integration claim.
+Remaining: not wired into the decoder/prefill path, no shared prefix radix index, no chunk/fork/replay/cancellation/rollback/allocation-failure gates, no concurrency, no model-level integration — the §2 item stays `[ ]`-unchecked.
+Evidence: `tests/paged_kv_test.cpp`, `docs/CPU_EXECUTION_CHECKLIST.md` §2 (PARTIAL line, same file), and `docs/VELTRA_DESIGN_INPUTS.md` (§3/§4) as design inputs only.
+
 ---
 
 *Recorded entries — see `docs/EXPERIMENT_LOG.md` (this file); the table is intentionally exhaustive as of 2026-12-23.*
