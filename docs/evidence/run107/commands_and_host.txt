@@ -1,0 +1,45 @@
+# run107 — commands, git head, host snapshot
+
+## git
+
+branch: arena/617fe847-new-engines
+git_head: b765f4828bdb33dc9ddee0594764b0f7f3968cbc (main, PR #28 merge)
+
+## model
+
+file:    google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf
+sha256:  4ad1de9e1dc20670fcc02491f4ebe84cfbde41d895d3120da79566b1e2e9afd7
+bytes:   416,548,640 (qwen3moe, 28 layers, ctx 40960, emb 1024, heads 16/kv 8,
+                     key/val head 128, experts 32, used 16, expert_ff 96,
+                     vocab 151936, eos 151645, pad/bos 151643, rope freq 1000000)
+
+## host
+
+date:              2026-12-24 11:28 UTC
+cpu:               Intel(R) Xeon(R) Processor @ 2.60GHz (2 vCPU, shared)
+MemTotal:          4,034,452 kB (~3.85 GiB)
+MemFree (probe):   ~880,000 kB
+MemAvailable:      ~3,650,000 kB
+(engine reads min(MemAvailable, MemFree) -> ~880-912 MB at pass instants)
+build:             /tmp/cmake-venv/bin/cmake -S . -B /tmp/model_test -DCMAKE_BUILD_TYPE=Release
+
+## commands (this run107 session)
+
+# margin bench item 1 (context 24, prefill 16 decode 4, margins 0.5/1/2/4, repeats 3)
+/tmp/model_test/v_prune_margin_bench google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf \
+  --working-set 400 --margins 0.5,1.0,2.0,4.0 --max-tokens 16 --decode 4 --repeats 3
+# margin bench item 3 context 128 (prefill 112 decode 16, repeats 3)
+/tmp/model_test/v_prune_margin_bench ... --working-set 400 --margins 0.5,1.0,2.0,4.0 --max-tokens 112 --decode 16 --repeats 3
+# margin bench item 3 context 256 (prefill 240 decode 16, repeats 3)
+/tmp/model_test/v_prune_margin_bench ... --working-set 400 --margins 0.5,1.0,2.0,4.0 --max-tokens 240 --decode 16 --repeats 3
+# sink window test (phase 1/3b/4 pass; phase 2/3 report approximations)
+/tmp/model_test/sink_window_model_test google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf --working-set 400
+# moe_q8_real_state_test (item 6/8 — refused, see moe_q8_real_state_test.txt)
+/tmp/model_test/moe_q8_real_state_test google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf [--working-set 400]
+# greedy decode bench (item 5)
+/tmp/model_test/greedy_decode_window google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf \
+  --working-set 400 --prompt 16 --max-new 16 [--window 36 --sinks 4 --prune-margin 2.0]
+
+No commits were made. No engine defaults were changed. Preflight was never
+bypassed. The 2-vCPU shared box makes timing noisy and small samples are
+reported as such.

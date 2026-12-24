@@ -1,0 +1,55 @@
+# Memory preflight reconciliation at HEAD (b765f48, arena/617fe847-new-engines)
+
+## Arithmetic (docs/MEMORY_PREFLIGHT.md, src/memory_preflight.cpp)
+
+    required = working_set_bytes + model_file_bytes + drafter_bytes + snapshot_cache_bytes + margin_bytes + min_free_bytes
+
+- working_set_bytes = caller-supplied engine-resident upper bound (weights + KV + scratch)
+- model_file_bytes  = 416,548,640 B (google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf)
+- margin_bytes      = 64 MiB fixed = 67,108,864 B
+- drafter/snapshot/min_free = 0 in this bench (default)
+
+## Required budgets at HEAD
+
+    working_set    required          ~MiB
+    400 MiB        903,087,904 B    861.0
+    420 MiB        924,059,424 B    881.7
+    460 MiB        965,212,704 B    920.4
+    512 MiB       1,020,528,416 B    972.0
+
+## Available read at HEAD (this host, 2026-12-24)
+
+Engine read_available_memory_bytes() = min(MemAvailable, MemFree) from /proc/meminfo
+(conservative pick). Observed this session at various instants:
+    952,893,440 B (probe) / 937,545,728 B (one resident model) / 912,646,144 B (probe4)
+    902,840,320 B (transient fail, 4.7 MB short at 400) / 934,506,496 B (moe_q8 @512)
+    530,333,696 B (moe_q8 @400, second construction) / 549,580,800 B (moe_q8 @400, today)
+    912,525,440 B (v_prune_margin_bench @400)
+    /proc/meminfo: MemTotal=4,034,452 kB, MemAvailable~3,650,000 kB, MemFree~880-929 MB
+
+Kernel observation: the value fluctuates 512-952 MB across instants on this shared
+2-vCPU box. MemFree (~898 MB) is the conservative/low-water pick; MemAvailable
+(~3.66 GB) is much higher but the engine refuses to trust it.
+
+## Acceptance rule used this run107
+
+- 400 MiB working set: required 903,087,904 B <= available ~912 MB at pass instants;
+  refuses transiently when the box dips below ~903 MB (jitter, not a rule change).
+- 420 / 460 / 512 MiB: required >= 924 MB today => refuse on most instants;
+  the margin bench in run107 used 400 MiB.
+- NOT bypassed. NEW_ENGINE_PREFLIGHT_OVERRIDE is never used.
+
+## moe_q8_real_state_test (item 6 / 8 note)
+
+This test constructs batch, serial AND parallel LlamaModels simultaneously
+(3 resident copies of the model). Even one construction needs ~903 MB at 400 MiB;
+after the first load, available drops to ~530-549 MB and the second construction
+refuses (required 903,087,904 B). The 512 MiB default fails at the FIRST
+construction (1,020,528,416 B required vs 962,031,616 B available).
+It cannot be reproduced on this host at any working-set that fits the file
+budget (the model-file bytes are the dominant term and are not configurable).
+Recorded as a preflight refusal; NOT bypassed; NOT faked as a pass.
+
+## Preflight refusal/acceptance records (this run)
+
+All recorded under this file's timestamp; see moe_q8_real_state_test.txt.

@@ -1,0 +1,48 @@
+=== V-pruning margin measurement (default-exact vs windowed+margin) ===
+machine_cpu= Intel(R) Xeon(R) Processor @ 2.60GHz
+git_head=b765f4828bdb33dc9ddee0594764b0f7f3968cbc
+model=google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf
+counts: prefill=16 decode=4 threads=2 working_set=419430400 context=24 repeats=3 (window>=context: windowed pipeline is exact; ONLY V-pruning varies)
+
+margin | KL(ref->flag) | argmax_identity | argmax_matches/total | max|delta| | prefill_max|delta| | positions
+--------+-----------------+-----------------+----------------------+------------+------------------+----------
+  base |  (baseline)  |  (exact windowed) |  (no flag)  |  (exact) | 0.0 | 5
+   0.5 |        0.738837 |             0.4 | 2/5 |    9.70673 |                0 | 5
+     1 |        0.271086 |             0.6 | 3/5 |    5.78717 |                0 | 5
+     2 |        0.148169 |             0.8 | 4/5 |    4.00091 |                0 | 5
+     4 |       0.0161639 |               1 | 5/5 |    1.62628 |                0 | 5
+
+=== Per-position detail (drift; NOT parity; position 0 = prefill) ===
+pos | base_argmax |  margin=0.5 (match/KL) |  margin=1 (match/KL) |  margin=2 (match/KL) |  margin=4 (match/KL) | 
+  0 |    280 | margin=0.5:1/0.00000 | margin=1.00000:1/0.00000 | margin=2.00000:1/0.00000 | margin=4.00000:1/0.00000
+  1 |     24 | margin=0.50000:0/0.21295 | margin=1.00000:0/0.19323 | margin=2.00000:0/0.26026 | margin=4.00000:1/0.00540
+  2 |    280 | margin=0.50000:1/0.59306 | margin=1.00000:1/0.53076 | margin=2.00000:1/0.25305 | margin=4.00000:1/0.00919
+  3 |    223 | margin=0.50000:0/0.40290 | margin=1.00000:1/0.19842 | margin=2.00000:1/0.11518 | margin=4.00000:1/0.03757
+  4 |     98 | margin=0.50000:0/2.48528 | margin=1.00000:0/0.43302 | margin=2.00000:1/0.11236 | margin=4.00000:1/0.02866
+
+Prefill max|delta| must be 0.0: prefill never prunes (exact pipeline).
+argmax_identity counts positions whose argmax matches the default-exact baseline;
+this is NOT a parity claim — it is a drift measurement (approximation, decode-time).
+
+=== Timing (noisy-box, 2 vCPU shared; small sample; mean over 3 repeats) ===
+config | prefill ms (mean+/-spread) | decode ms (mean+/-spread) | prefill ms/tok | decode ms/tok
+--------|----------------------------|----------------------------|--------------|--------------
+baseline      | 224.54           +/-26.17 | 267.20           +/-38.18 | 14.03        | 66.80       
+margin=0.5    | 244.31           +/-51.65 | 264.16           +/-45.25 | 15.27        | 66.04       
+margin=1      | 225.84           +/-42.83 | 256.34           +/-58.37 | 14.12        | 64.09       
+margin=2      | 229.19           +/-18.65 | 260.80           +/-21.61 | 14.32        | 65.20       
+margin=4      | 249.21           +/-61.23 | 268.12           +/-55.66 | 15.58        | 67.03       
+
+=== V-read reduction (SYNTHETIC pattern, engine op, sinks=4 pinned, window=context) ===
+margin | kept V reads | exact V reads | reduction%
+--------|---------------|---------------|-----------
+none   | 24            | 24            | 0.0%    
+0.50   | 6             | 24            | 75.0   %
+1.0    | 9             | 24            | 62.5   %
+2.0    | 15            | 24            | 37.5   %
+4.0    | 24            | 24            | 0.0    %
+
+V-read counts are the number of kept rolling-window tokens (sinks never 
+pruned) reported by the engine's own attention_windowed op call inside this 
+synthetic-pattern demo. They are NOT measured from the live model — the engine 
+does not expose a per-decode-step kept-count for the live model.
