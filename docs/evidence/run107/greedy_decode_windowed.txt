@@ -1,0 +1,13 @@
+=== Engine-only greedy decode (deterministic) ===
+machine_cpu= Intel(R) Xeon(R) Processor @ 2.60GHz
+git_head=b765f4828bdb33dc9ddee0594764b0f7f3968cbc
+model=google_drive/Qwen3-0.6B-MoE-A0.5B-Q4_K_M.gguf
+pipeline=windowed (window=36, sinks=4) + V-pruning margin=2.000000
+prompt_tokens=16 generated=16 context=36 working_set=419430400 repeats=1 threads=2
+tokens=280 700 542 673 804 280 1197 1328 1459 280 1197 791 1459 280 1197 791 
+prefill_time_ms=203.60 (12.725 ms/tok)
+decode_time_ms=945.74 (59.108 ms/tok)
+note: tokens are deterministic synthetic IDs from the model's own GGUF vocab
+(NOT a chat prompt). Qwen chat tokenizer is reachable-but-unsupported in this
+path: real-prompt generation is not possible without the llama.cpp Qwen chat
+tokenizer, which is not present. This bench prints token IDs, not text.

@@ -106,15 +106,28 @@ std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t co
     }
     return result;
 }
-// IEEE binary32 to binary16 round-to-nearest-even, then back to float.
-static float round_fp16(float v) {
+// IEEE binary32 to binary16 round-to-nearest-even. Returns the raw binary16
+// bits (inf/nan -> binary16 infinity, matching the repo's existing behavior).
+static std::uint16_t fp16_bits(float v) {
     std::uint32_t x;std::memcpy(&x,&v,4);const auto sign=std::uint16_t((x>>16)&0x8000);int exp=int((x>>23)&255)-127;std::uint32_t mant=x&0x7fffff;std::uint16_t h;
     if(exp>15) h=std::uint16_t(sign|0x7c00);
     else if(exp>=-14){auto bits=mant>>13,rem=mant&8191;if(rem>4096 || (rem==4096 && (bits&1)))++bits;auto e=unsigned(exp+15);if(bits==1024){bits=0;++e;}h=std::uint16_t(sign|(e<<10)|bits);}
     else if(exp<-25) h=sign;
     else {mant|=0x800000;const int shift=-exp-1;auto bits=mant>>shift,rem=mant&((1u<<shift)-1),half=1u<<(shift-1);if(rem>half || (rem==half && (bits&1)))++bits;h=std::uint16_t(sign|bits);}
-    const std::uint8_t p[2]={std::uint8_t(h),std::uint8_t(h>>8)};return fp16_to_fp32(p);
+    return h;
 }
+// IEEE binary32 to binary16 round-to-nearest-even, then back to float.
+static float round_fp16(float v) {
+    const std::uint16_t h=fp16_bits(v);
+    const std::uint8_t p[2]={std::uint8_t(h),std::uint8_t(h>>8)};
+    return fp16_to_fp32(p);
+}
+float fp32_to_fp16(float v) {
+    const std::uint16_t h=fp16_bits(v);
+    const std::uint8_t p[2]={std::uint8_t(h),std::uint8_t(h>>8)};
+    return fp16_to_fp32(p);
+}
+std::uint16_t fp32_to_fp16_bits(float v) { return fp16_bits(v); }
 #ifdef ENGINE_QUANT_X86
 __attribute__((target("avx2")))
 static void ggml_pack_block_avx(const float* input,float inv,bool k_format,Q8ActivationBlock& block) {

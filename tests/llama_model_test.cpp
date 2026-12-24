@@ -441,6 +441,81 @@ static void automatic_draft_lookahead_test(const std::string& path,std::size_t e
         auto st2=t.expert_cache_stats();check(st2.prefetch_reads==0 && st2.prefetch_hits==0);
     }catch(...){std::remove(other.c_str());throw;}std::remove(other.c_str());
 }
+static void moe_top_k_cap_test(const std::string& path) {
+    using namespace engine::cpu;
+    // Cap >= expert_used is a no-op; must be bit-identical to the default.
+    {
+        LlamaModel ref(path,8,1024*1024),bounded(path,8,1024*1024),over(path,8,1024*1024);
+        bounded.set_moe_top_k_cap(4);   // == expert_used (4): no-op
+        over.set_moe_top_k_cap(8);      // > expert_used: no-op
+        auto ref_logits=ref.prefill({1,2,3});
+        check(ref_logits==bounded.prefill({1,2,3}) && ref_logits==over.prefill({1,2,3}));
+        ref.reset();bounded.reset();over.reset();
+        check(ref.decode(4)==bounded.decode(4) && ref.decode(4)==over.decode(4));
+        // setter guard: any-position state must be reset first
+        LlamaModel guarded(path,8,1024*1024);(void)guarded.prefill({1,2,3});
+        bool threw=false;try{guarded.set_moe_top_k_cap(2);}catch(const std::logic_error&){threw=true;}
+        check(threw);
+    }
+    // Cap below expert_used must change routing (output-changing flag),
+    // report the executed (capped) routing to the observer, and be deterministic.
+    {
+        LlamaModel ref(path,8,1024*1024),capped(path,8,1024*1024);
+        capped.set_moe_top_k_cap(2);
+        RouteCheck st{8,2};capped.set_moe_route_observer(route_check,&st);
+        auto ref_logits=ref.prefill({1,2,3});
+        auto capped_logits=capped.prefill({1,2,3});
+        check(ref_logits!=capped_logits);
+        check(st.calls>=1 && st.used==2);
+        auto capped_dec=capped.decode(4);  // capture post-decode state once
+        // determinism across identical instances
+        LlamaModel capped2(path,8,1024*1024);
+        capped2.set_moe_top_k_cap(2);
+        RouteCheck st2{8,2};capped2.set_moe_route_observer(route_check,&st2);
+        auto capped2_logits=capped2.prefill({1,2,3});
+        auto capped2_dec=capped2.decode(4);
+        check(capped2_logits==capped_logits && capped2_dec==capped_dec);
+    }
+    // Cap at 1 keeps only the best-scoring expert per token.
+    {
+        LlamaModel cap1(path,8,1024*1024),ref(path,8,1024*1024);
+        cap1.set_moe_top_k_cap(1);
+        RouteCheck st{8,1};cap1.set_moe_route_observer(route_check,&st);
+        auto r=cap1.prefill({1,2,3});auto z=ref.prefill({1,2,3});
+        check(r!=z);check(st.used==1);
+    }
+}
+static void head_screen_test(const std::string& path) {
+    using namespace engine::cpu;
+    // Standard 4-hidden fixture with a 32-token vocabulary.
+    // K=0 (unset) and K=vocab re-rank everything: bit-identical to the plain head.
+    {
+        make_model(path,8,false,2,2,false,32);
+        LlamaModel ref(path,8,1024*1024),screen(path,8,1024*1024);
+        screen.set_head_screen(true);                  // K defaults to 128 -> clamped to vocab(32)
+        auto ref_logits=ref.prefill({1,2,3});
+        auto screen_logits=screen.prefill({1,2,3});
+        check(ref_logits==screen_logits);
+        screen.reset();
+        screen.set_head_screen_candidates(32);          // == vocab: full re-rank
+        auto full=screen.prefill({1,2,3});
+        check(full==ref_logits);
+        screen.reset();
+        screen.set_head_screen_candidates(4);           // partial: must differ from the plain head
+        auto partial=screen.prefill({1,2,3});
+        check(partial!=ref_logits);
+        // determinism across identical instances (same K, same weights)
+        LlamaModel screen2(path,8,1024*1024);
+        screen2.set_head_screen(true);screen2.set_head_screen_candidates(4);
+        auto det=screen2.prefill({1,2,3});
+        check(det==partial);
+        // setter guards
+        LlamaModel guarded(path,8,1024*1024);(void)guarded.prefill({1,2,3});
+        bool threw=false;try{guarded.set_head_screen(true);}catch(const std::logic_error&){threw=true;}
+        check(threw);threw=false;try{guarded.set_head_screen_candidates(4);}catch(const std::logic_error&){threw=true;}
+        check(threw);
+    }
+}
 static void route_observer_test(const std::string& path,std::size_t experts,std::size_t used) {
     using namespace engine::cpu;LlamaModel observed(path,8,1024*1024),reference(path,8,1024*1024);RouteCheck st{experts,used};
     observed.set_threads(2);reference.set_threads(2);observed.set_moe_route_observer(route_check,&st);
@@ -802,8 +877,10 @@ int main(int argc,char** argv) {
         make_model(path,8,true,2,3);continuous_test(path);
         // Parallel routed experts: compare against single-thread instances over
         // mixed batches, KV, rewinds, error rollback, and both architectures.
-        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);moe_scratch_test(path);route_observer_test(path,8,4);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,8,4);
+        make_model(path,8,true,4,8);continuous_test(path);moe_occupancy_trace_test(path);moe_scratch_test(path);route_observer_test(path,8,4);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,8,4);moe_top_k_cap_test(path);
         make_model(path,8,true,4,8,true);continuous_test(path);batched_verifier_test(path);moe_scratch_test(path);route_observer_test(path,8,4);cpu_expert_offload_test(path);split_expert_test(path);automatic_draft_lookahead_test(path,8,4);
+        head_screen_test(path+".screen");
+        ;
         {engine::cpu::LlamaModel serial(path,8,1024*1024),parallel(path,8,1024*1024);
          for(std::size_t threads:{2u,3u,4u,7u}){parallel.set_threads(threads);
           for(const auto& ids:std::vector<std::vector<std::int32_t>>{{1},{1,2,3,4},{7,6,5,4,3,2,1}}){
@@ -827,6 +904,209 @@ int main(int argc,char** argv) {
         }
         make_model(path,32);prompt_lookup_model_test(path);greedy_tree_test(path);
         make_model(path,32,true,4,8,true);prompt_lookup_model_test(path);greedy_tree_test(path);
+        // TurboQ4 engine opt-in (planar-inspired 4-bit KV, approximation not parity).
+        make_model(path,8,true,4,8);
+        engine::cpu::LlamaModel exact(path,8,1024*1024);
+        engine::cpu::LlamaModel fast(path,8,1024*1024);
+        check(exact.kv_precision() == engine::cpu::KVPrecision::FP32);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::FP32);
+        auto exact_logits = exact.prefill({1,2,3});
+        check(exact_logits.size() == 8);
+        const auto exact_storage = exact.kv_storage_bytes();
+        fast.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::TurboQ4);
+        check(fast.kv_storage_bytes() == 0ull);
+        auto fast_logits = fast.prefill({1,2,3});
+        check(fast_logits.size() == 8 && fast.position() == 3);
+        for (auto x : fast_logits) check(std::isfinite(x));
+        check(fast.kv_storage_bytes() > 0ull && fast.kv_storage_bytes() < exact_storage);
+        // Bitwise determinism across identical instances (seeded angles + codebook).
+        engine::cpu::LlamaModel fast2(path,8,1024*1024);
+        fast2.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+        auto fast_logits2 = fast2.prefill({1,2,3});
+        for (std::size_t i = 0; i < fast_logits.size(); ++i) check(fast_logits2[i] == fast_logits[i]);
+        std::vector<float> fk, fv; fast.copy_kv_cache(0, fk, fv);
+        check(fk.size() == 3 * 2 && fv.size() == 3 * 2);  // kv_width(2) * 3 positions
+        double max_abs = 0;
+        for (std::size_t i = 0; i < fast_logits.size(); ++i) max_abs = std::max(max_abs, double(std::abs(fast_logits[i] - exact_logits[i])));
+        std::cout << "  [turboq4 engine test] storage: exact=" << exact_storage << " turboq4=" << fast.kv_storage_bytes()
+                  << " ratio=" << (exact_storage ? double(fast.kv_storage_bytes()) / double(exact_storage) : 0.0)
+                  << " max_abs_logit_delta=" << max_abs << " (approximation, not parity)\n";
+        // Single-token decode path (step) with packed KV: logits stay finite and
+        // drift stays small vs the exact engine (approximation, not parity).
+        { engine::cpu::LlamaModel exact_d(path,8,1024*1024), fast_d(path,8,1024*1024);
+          fast_d.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+          exact_d.prefill({1,2,3});
+          fast_d.prefill({1,2,3});
+          double decode_max = 0;
+          for (int i = 0; i < 3; ++i) {
+              auto el = exact_d.decode(1);
+              auto fl = fast_d.decode(1);
+              check(el.size() == fl.size());
+              for (std::size_t k = 0; k < fl.size(); ++k) {
+                  check(std::isfinite(fl[k]));
+                  decode_max = std::max(decode_max, double(std::abs(el[k] - fl[k])));
+              }
+              std::cout << "  [turboq4 decode test] step " << (i+1) << " max_abs_delta=" << decode_max << " (approximation, not parity)\n";
+          }
+          check(decode_max < 0.2);
+          for (std::size_t layer = 0; layer < 2; ++layer) { std::vector<float> ek, ev, fk2, fv2; exact_d.copy_kv_cache(layer, ek, ev); fast_d.copy_kv_cache(layer, fk2, fv2); check(ek.size() == fk2.size() && ev.size() == fv2.size()); } }
+        // Windowed decode path with packed KV (sinks + window, 4/8 fixture).
+        { engine::cpu::LlamaModel exact_w(path,8,1024*1024), fast_w(path,8,1024*1024);
+          exact_w.set_windowed_sink_attention(6, 1);
+          fast_w.set_windowed_sink_attention(6, 1);
+          fast_w.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+          exact_w.prefill({1,2,3});
+          fast_w.prefill({1,2,3});
+          double wmax = 0;
+          for (int i = 0; i < 2; ++i) {
+              auto el = exact_w.decode(1);
+              auto fl = fast_w.decode(1);
+              for (std::size_t k = 0; k < fl.size(); ++k) {
+                  check(std::isfinite(fl[k]));
+                  wmax = std::max(wmax, double(std::abs(el[k] - fl[k])));
+              }
+          }
+          std::cout << "  [turboq4 windowed decode test] max_abs_delta=" << wmax << " (approximation, not parity)\n";
+          check(wmax < 0.2); }
+        // Rollback on error leaves committed KV unchanged.
+        bool threw = false;
+        try { (void)fast.prefill({8}); } catch (const std::out_of_range&) { threw = true; }
+        check(threw && fast.position() == 3);
+        // Sequences inherit the precision set at creation.
+        fast.create_sequence(42);
+        auto seq_logits = fast.prefill_sequence_all_logits(42, {1,2});
+        check(seq_logits.size() == 16 && fast.sequence_position(42) == 2);
+        std::vector<float> atsk, atsv; fast.copy_sequence_kv(42, 0, atsk, atsv);
+        check(atsk.size() == 2 * 2 && atsv.size() == 2 * 2);
+        // Precision switches are refused while KV (default or sequence) is committed.
+        bool refused = false;
+        try { fast.set_kv_precision(engine::cpu::KVPrecision::FP32); } catch (const std::logic_error&) { refused = true; }
+        check(refused);
+        // Empty default sequence after reset allows a switch; sequence removal included.
+        fast.reset();
+        fast.remove_sequence(42);
+        fast.set_kv_precision(engine::cpu::KVPrecision::FP32);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::FP32 && fast.position() == 0 && fast.kv_storage_bytes() == 0ull);
+        // ---- Exact prompt-prefix cache (opt-in, off by default) ----
+        // Default: disabled; single-token prefills bypass the cache entirely.
+        { engine::cpu::LlamaModel def(path, 8, 1024*1024);
+          check(!def.prefix_cache_enabled());
+          check(def.prefix_cache_entry_count() == 0);
+          auto d1 = def.prefill({1,2,3});
+          check(d1.size() == 8);
+          check(def.prefix_cache_entry_count() == 0);
+          auto d2 = def.prefill({4});
+          check(d2.size() == 8 && def.position() == 4);
+          check(def.prefix_cache_entry_count() == 0);
+        }
+        // Enabling commits after a successful fresh-sequence prefill.
+        { engine::cpu::LlamaModel cached(path, 8, 1024*1024);
+          cached.set_prefix_cache();
+          check(cached.prefix_cache_enabled());
+          auto first = cached.prefill({1,2,3});
+          check(cached.position() == 3 && cached.prefix_cache_entry_count() == 1);
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          check(first == ref.prefill({1,2,3}));
+        }
+        // Restore a strict-prefix entry and recompute only the suffix: logits
+        // bit-identical to the uncached engine.
+        { engine::cpu::LlamaModel cached(path, 8, 1024*1024);
+          cached.set_prefix_cache();
+          cached.prefill({1,2,3});
+          cached.reset();
+          auto restored = cached.prefill({1,2,3,4});
+          check(cached.prefix_cache_restore_hits() == 1);
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          auto ref_logits = ref.prefill({1,2,3,4});
+          check(restored == ref_logits);
+          check(cached.position() == 4);
+          for (std::size_t layer = 0; layer < 2; ++layer) {
+              std::vector<float> ak, av, bk, bv;
+              cached.copy_kv_cache(layer, ak, av);
+              ref.copy_kv_cache(layer, bk, bv);
+              check(ak == bk && av == bv);
+          }
+          check(cached.prefix_cache_entry_count() == 2);  // {1,2,3} + {1,2,3,4}
+        }
+        // Multi-token suffix after restoring an earlier entry.
+        { engine::cpu::LlamaModel cached2(path, 8, 1024*1024);
+          cached2.set_prefix_cache();
+          cached2.prefill({1,2,3});
+          cached2.reset();
+          auto restored = cached2.prefill({1,2,3,4,5});
+          check(cached2.prefix_cache_restore_hits() == 1);
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          auto ref_logits = ref.prefill({1,2,3,4,5});
+          check(restored == ref_logits);
+          check(cached2.prefix_cache_entry_count() == 2);  // {1,2,3} + {1,2,3,4,5}
+        }
+        // Restore miss (no prefix match) still commits and stays exact.
+        { engine::cpu::LlamaModel cached3(path, 8, 1024*1024);
+          cached3.set_prefix_cache();
+          cached3.prefill({1,2,3});
+          cached3.reset();
+          auto miss = cached3.prefill({4,5,6});
+          check(cached3.prefix_cache_restore_hits() == 0);
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          check(miss == ref.prefill({4,5,6}));
+          check(cached3.prefix_cache_entry_count() == 2);  // {1,2,3} + {4,5,6}
+        }
+        // Strict-shorter prefix is required; an input equal to an entry is not restored.
+        { engine::cpu::LlamaModel cached4(path, 8, 1024*1024);
+          cached4.set_prefix_cache();
+          auto first = cached4.prefill({1,2,3});
+          cached4.reset();
+          auto again = cached4.prefill({1,2,3});
+          check(cached4.prefix_cache_restore_hits() == 0);
+          check(again == first);
+          check(cached4.prefix_cache_entry_count() == 1);  // equal entry not re-committed
+        }
+        // LRU bound: 4 entries, oldest evicted on commit.
+        { engine::cpu::LlamaModel lru(path, 8, 1024*1024);
+          lru.set_prefix_cache();
+          auto commit_one = [&](std::vector<std::int32_t> toks) { lru.reset(); lru.prefill(toks); };
+          commit_one({1,2}); commit_one({3,4}); commit_one({5,6}); commit_one({7,0});
+          check(lru.prefix_cache_entry_count() == 4);
+          commit_one({0,1});                                 // {1,2} evicted
+          check(lru.prefix_cache_entry_count() == 4);
+          lru.reset();
+          auto restored = lru.prefill({3,4,5});
+          check(lru.prefix_cache_restore_hits() == 1);              // restores {3,4}
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          check(restored == ref.prefill({3,4,5}));
+        }
+        // reset() does NOT clear the cache; a precision switch does (and is
+        // refused while KV is committed).
+        { engine::cpu::LlamaModel clear_test(path, 8, 1024*1024);
+          clear_test.set_prefix_cache();
+          clear_test.prefill({1,2,3});
+          check(clear_test.prefix_cache_entry_count() == 1);
+          bool refused = false;
+          try { clear_test.set_kv_precision(engine::cpu::KVPrecision::TurboQ4); } catch (const std::logic_error&) { refused = true; }
+          check(refused);
+          clear_test.reset();
+          check(clear_test.prefix_cache_entry_count() == 1);
+          clear_test.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+          check(clear_test.prefix_cache_entry_count() == 0);
+          clear_test.set_kv_precision(engine::cpu::KVPrecision::FP32);
+          check(clear_test.kv_precision() == engine::cpu::KVPrecision::FP32);
+        }
+        // The all-logits path never restores: logits for every position.
+        { engine::cpu::LlamaModel cached5(path, 8, 1024*1024);
+          cached5.set_prefix_cache();
+          cached5.prefill({1,2,3});
+          cached5.reset();
+          auto all = cached5.prefill_all_logits({1,2,3,4});
+          check(cached5.prefix_cache_restore_hits() == 0);
+          check(all.size() == 4 * 8);
+          engine::cpu::LlamaModel ref(path, 8, 1024*1024);
+          check(all == ref.prefill_all_logits({1,2,3,4}));
+        }
+        // Oversized snapshots are kept alone (>1 GiB). Not exercised here — the
+        // synthetic fixture never approaches that size.
+        // ---- end of prefix-cache test block ----
+
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}
 }

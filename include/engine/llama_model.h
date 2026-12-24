@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "engine/ops.h"
 #include "engine/trace.h"
 #include "engine/expert_file_cache.h"
 
@@ -68,6 +69,60 @@ public:
     // overload; cached and transient expert buffers and KV are additional.
     LlamaModel(const std::string& path, std::size_t context, std::uint64_t max_weight_bytes,
                CpuExpertOffload offload);
+    // Opt-in 4-bit planar-inspired KV quantization (approximation, not
+    // lossless parity). TurboQ4 (PlanarQuant-inspired) stores K/V positions as
+    // FP32 norms + nibble-packed indices over a deterministic seeded 2D block
+    // rotation. Requires every default/sequence cache to be empty (size==0);
+    // throws otherwise. New sequences inherit the precision set here.
+    // Default is FP32 (exact); this remains opt-in. Drift is quantized-KV
+    // approximation, never parity.
+    void set_kv_precision(KVPrecision precision);
+    KVPrecision kv_precision() const;
+    // Exact prompt-prefix cache (opt-in, off by default): after a successful
+    // fresh-sequence prefill the per-layer KV state is snapshotted (bounded by
+    // the configured context). A later prefill on a fresh default sequence that
+    // shares a cached prefix restores the exact cache state and recomputes
+    // only the remaining tokens. Only exact-prefix matches, never fuzzy
+    // matches. The restored path recomputes only the suffix and reproduces the
+    // uncached engine's logits (bit-for-bit under the default FP32 batch
+    // dispatch, verified by the engine tests; dispatch-heavy paths with
+    // quantized/AVX2 weights are not guaranteed bit-identical). The all-logits
+    // path never restores (restored positions' logits are not retained). Keeps
+    // up to 4 entries (LRU); a snapshot over 1 GiB is kept alone. A precision
+    // switch clears the cache.
+    void set_prefix_cache(bool enabled = true);
+    void clear_prefix_cache();
+    std::size_t prefix_cache_entry_count() const;
+    bool prefix_cache_enabled() const;
+    // Number of fresh-sequence prefills that restored a cached prefix.
+    std::size_t prefix_cache_restore_hits() const;
+    // Opt-in approximation (off by default, never parity): route each token to
+    // at most `cap` of the `expert_used` routed experts. The surviving weights
+    // are renormalized to sum to one and discarded experts are skipped. This
+    // changes the output — a bandwidth/quality trade-off, not parity. 0
+    // (default) disables the cap.
+    void set_moe_top_k_cap(std::size_t cap);
+    std::size_t moe_top_k_cap() const;
+    // Opt-in 2-level output-head screen (off by default, output-changing):
+    // every vocabulary row is scored on a lazily-built COPY of the head where
+    // every weight is rounded to IEEE-754 binary16 (2 bytes/weight), using fp32
+    // arithmetic over the rounded weights — an fp16-weight screening pass, not
+    // the native packed head path and not a bit-exact approximation. The top
+    // `min(head_screen_candidates() ? head_screen_candidates() : 128, vocab)`
+    // rows by screened score are then re-ranked exactly from the full fp32
+    // head. Non-candidate rows keep the screened scores, so logits are NOT
+    // bit-identical to the plain head — argmax/ranking may change. A count of 0
+    // uses the default (128); a count >= vocab re-ranks every row, reproducing
+    // the plain head. Not a bandwidth or quantization claim and never parity:
+    // the screen is built lazily on the first projection after the flag is
+    // enabled (~2 bytes/weight over vocab x width), once per model lifetime.
+    void set_head_screen(bool enabled);
+    bool head_screen_enabled() const;
+    void set_head_screen_candidates(std::size_t max_candidates);
+    std::size_t head_screen_candidates() const;
+    // Sum of packed logical storage bytes across default-sequence layer caches
+    // (packed norm+pack bytes in TurboQ4 mode, exact FP32 bytes otherwise).
+    std::uint64_t kv_storage_bytes() const;
     // Snapshot does not wait for background hints.
     ExpertFileCacheStats expert_cache_stats() const;
     // Wait for the single optional cross-layer hint job, if any.

@@ -1,0 +1,6 @@
+phase1 (window>=context): values=25 max_abs=0
+phase2 (window=32<context): approx delta=1.32805 (documented approximation, not parity)
+phase3 (v-prune margin=1.0): decode delta=1.76754 (documented approximation, not parity)
+phase3b (sequence paths): sequence prefill + batched decode match exact
+phase4 (validation): rejected out-of-range configs and NaN margin
+SINK WINDOW TEST OK
