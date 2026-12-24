@@ -1,4 +1,5 @@
 #include "engine/falcon_h1_model.h"
+#include "engine/memory_preflight.h"
 #include "engine/gguf.h"
 #include "engine/ops.h"
 #include "engine/tensor.h"
@@ -27,7 +28,7 @@ struct FalconH1Model::Impl {
  std::size_t width=0,hidden=0,heads=0,kvheads=0,dim=0,qwidth=0,kvwidth=0,inner=0,sd=0,sh=0,groups=0,kernel=0,channels=0,context=0,vocab=0,pos=0;float eps=0,base=0;
  std::shared_ptr<const int> identity=std::make_shared<const int>(0);std::unique_ptr<Matrix> embedding,output;std::vector<float> outnorm;std::vector<Layer> layers;TensorObserver observer=nullptr;void* user=nullptr;
  void observe(const char* n,std::size_t i,const std::vector<float>& v){if(observer)observer(user,n,i,v.data(),v.size());}
- Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){gguf::TensorFile source(path);const auto& m=source.model();auto* arch=meta(m,"general.architecture");if(!arch||arch->type!=8||arch->value!="falcon-h1")throw std::runtime_error("expected falcon-h1 architecture");
+ Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){preflight_load(path, limit);gguf::TensorFile source(path);const auto& m=source.model();auto* arch=meta(m,"general.architecture");if(!arch||arch->type!=8||arch->value!="falcon-h1")throw std::runtime_error("expected falcon-h1 architecture");
   const std::string a="falcon-h1.";const std::unordered_set<std::string> supported={"context_length","embedding_length","feed_forward_length","attention.head_count","attention.head_count_kv","attention.key_length","attention.value_length","attention.layer_norm_rms_epsilon","block_count","ssm.conv_kernel","ssm.inner_size","ssm.state_size","ssm.time_step_rank","ssm.group_count","vocab_size","rope.freq_base","rope.dimension_count"};
   for(const auto& p:m.metadata){if(p.key.rfind("prism.hadamard.",0)==0)throw std::runtime_error("unsupported Falcon Prism");if(p.key.rfind(a,0)==0&&!supported.count(p.key.substr(a.size())))throw std::runtime_error("unsupported Falcon H1 metadata: "+p.key);}
   width=num(m,a+"embedding_length");hidden=num(m,a+"feed_forward_length");heads=num(m,a+"attention.head_count");kvheads=num(m,a+"attention.head_count_kv");dim=num(m,a+"attention.key_length");inner=num(m,a+"ssm.inner_size");sd=num(m,a+"ssm.state_size");sh=num(m,a+"ssm.time_step_rank");groups=num(m,a+"ssm.group_count");kernel=num(m,a+"ssm.conv_kernel");auto count=num(m,a+"block_count"),train=num(m,a+"context_length");eps=real(m,a+"attention.layer_norm_rms_epsilon");base=real(m,a+"rope.freq_base",10000);

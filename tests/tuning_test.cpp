@@ -1,5 +1,7 @@
 #include "engine/tuning.h"
 #include <cmath>
+#include <cstdlib>
+#include <fstream>
 #include <cstdio>
 #include <iostream>
 #include <stdexcept>
@@ -145,6 +147,83 @@ int main() {
                 /*config=*/nullptr, hw, /*probe_sweeps=*/{});
             check(r.prefill_threads == hw.max_meaningful && r.prefill_source == "default");
             std::cout << "  precedence: default fallback PASS\n";
+        }
+
+        // 8. AutoTune wiring: env resolution, config guard, report
+        {
+            // Save/restore any test-defined env vars (single-process test).
+            struct EnvGuard {
+                const char* prefill = "NEW_ENGINE_PREFILL_THREADS";
+                const char* decode = "NEW_ENGINE_DECODE_THREADS";
+                const char* profile = "NEW_ENGINE_TUNING_PROFILE";
+                std::string saved_prefill, saved_decode, saved_profile;
+                EnvGuard() {
+                    if (const char* v = getenv(prefill)) saved_prefill = v;
+                    if (const char* v = getenv(decode)) saved_decode = v;
+                    if (const char* v = getenv(profile)) saved_profile = v;
+                    unsetenv(prefill); unsetenv(decode); unsetenv(profile);
+                }
+                ~EnvGuard() {
+                    if (saved_prefill.empty()) unsetenv(prefill); else setenv(prefill, saved_prefill.c_str(), 1);
+                    if (saved_decode.empty()) unsetenv(decode); else setenv(decode, saved_decode.c_str(), 1);
+                    if (saved_profile.empty()) unsetenv(profile); else setenv(profile, saved_profile.c_str(), 1);
+                }
+            } guard;
+            setenv("NEW_ENGINE_PREFILL_THREADS", "2", 1);
+            setenv("NEW_ENGINE_DECODE_THREADS", "1", 1);
+            AutoTuneRequest req{std::nullopt, std::nullopt, nullptr, false, true};
+            auto r = auto_tune_threads(req);
+            check(r.resolution.prefill_threads == 2 && r.resolution.prefill_source == "env");
+            check(r.resolution.decode_threads == 1 && r.resolution.decode_source == "env");
+            check(r.report.find("prefill_threads=2") != std::string::npos);
+            check(r.report.find("decode_threads=1") != std::string::npos);
+            check(r.report.find("fingerprint=") != std::string::npos);
+            std::cout << "  auto_tune: env resolution + report PASS\n";
+        }
+        {
+            // CLI > env > config > probe (final effective config)
+            struct EnvGuard2 {
+                const char* prefill = "NEW_ENGINE_PREFILL_THREADS";
+                const char* decode = "NEW_ENGINE_DECODE_THREADS";
+                const char* profile = "NEW_ENGINE_TUNING_PROFILE";
+                std::string saved_prefill, saved_decode, saved_profile;
+                EnvGuard2() {
+                    if (const char* v = getenv(prefill)) saved_prefill = v;
+                    if (const char* v = getenv(decode)) saved_decode = v;
+                    if (const char* v = getenv(profile)) saved_profile = v;
+                    unsetenv(prefill); unsetenv(decode); unsetenv(profile);
+                }
+                ~EnvGuard2() {
+                    if (saved_prefill.empty()) unsetenv(prefill); else setenv(prefill, saved_prefill.c_str(), 1);
+                    if (saved_decode.empty()) unsetenv(decode); else setenv(decode, saved_decode.c_str(), 1);
+                    if (saved_profile.empty()) unsetenv(profile); else setenv(profile, saved_profile.c_str(), 1);
+                }
+            } guard;
+            setenv("NEW_ENGINE_PREFILL_THREADS", "2", 1);
+            AutoTuneRequest req{3, 5, nullptr, false, true};
+            auto r = auto_tune_threads(req);
+            check(r.resolution.prefill_threads == 3 && r.resolution.prefill_source == "cli");
+            check(r.resolution.decode_threads == 5 && r.resolution.decode_source == "cli");
+            std::cout << "  auto_tune: CLI wins over env PASS\n";
+        }
+        {
+            // Rejected profile: mismatch fingerprint -> not applied, notice recorded
+            const std::string bad_path = "tuning_bad_profile_test.tmp";
+            { std::ofstream out(bad_path); out << "machine_fingerprint=wrong-machine\nprefill_threads=7\ndecode_threads=7\nsource=probe\n"; }
+            AutoTuneRequest req{std::nullopt, std::nullopt, bad_path.c_str(), false, false};
+            auto r = auto_tune_threads(req);
+            check(!r.profile_loaded);
+            check(r.report.find("profile_notice=") != std::string::npos);
+            check(r.resolution.prefill_source != "config");  // stale profile NOT applied
+            std::remove(bad_path.c_str());
+            std::cout << "  auto_tune: stale profile rejected with notice PASS\n";
+        }
+        {
+            // CLI null path, no sweep -> probe-only resolution, no sweep measured
+            AutoTuneRequest req{std::nullopt, std::nullopt, nullptr, false, false};
+            auto r = auto_tune_threads(req);
+            check(r.report.find("max_meaningful=") != std::string::npos);
+            std::cout << "  auto_tune: probe-only resolution PASS\n";
         }
 
         std::cout << "tuning tests passed\n";

@@ -1,7 +1,3 @@
-=== build (Release) ===
--- Generating done (0.2s)
--- Build files have been written to: /home/user/New_engines/build/item6-preflight
-
 === memory_preflight_test (Release) ===
   headroom case: required=3825205248 available=8589934592 reason=ok PASS
   insufficient case: reason=insufficient-memory PASS
@@ -10,7 +6,7 @@
   override-on-unsupported-platform case: reason=override-used PASS
   snapshot-cache budget overflow: reason=insufficient-memory PASS
   env override detection: PASS
-  real-source self-check: reason=insufficient-memory available=3569512448 required=3825205248 PASS
+  real-source self-check: reason=insufficient-memory available=3554193408 required=3825205248 PASS
   exact accounting case: required=220 available=200 reason=insufficient-memory PASS
 memory preflight tests passed
 exit=0
@@ -23,15 +19,15 @@ exit=0
   override-on-unsupported-platform case: reason=override-used PASS
   snapshot-cache budget overflow: reason=insufficient-memory PASS
   env override detection: PASS
-  real-source self-check: reason=insufficient-memory available=3569512448 required=3825205248 PASS
+  real-source self-check: reason=insufficient-memory available=3554193408 required=3825205248 PASS
   exact accounting case: required=220 available=200 reason=insufficient-memory PASS
 memory preflight tests passed
 exit=0
 
-=== ctest (Release) ===
-    Start 17: memory_preflight_test
-2/2 Test #17: memory_preflight_test ............   Passed    0.00 sec
+=== preflight_wiring_test (Release) — all three model ctors refuse ===
+preflight wiring test passed (all three model ctors refuse oversized load)
+exit=0
 
-100% tests passed out of 2
-
-Total Test time (real) =   0.01 sec
+=== preflight_wiring_test (forced-scalar) ===
+preflight wiring test passed (all three model ctors refuse oversized load)
+exit=0

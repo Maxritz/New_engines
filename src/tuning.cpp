@@ -7,6 +7,7 @@
 #include <cstring>
 #include <fstream>
 #include <set>
+#include <iomanip>
 #include <sstream>
 #include <string>
 
@@ -130,8 +131,6 @@ std::size_t select_thread_count(const std::vector<SweepPoint>& sweeps) {
 }
 
 // ---------------- Profile save/load with fingerprint guard ----------------
-static std::string fingerprint_of(const HardwareInfo& hw) { return hw.machine_fingerprint; }
-
 bool save_profile(const std::string& path, const TuningProfile& profile) {
     std::ofstream out(path);
     if (!out) return false;
@@ -212,6 +211,73 @@ Resolution resolve_threads(std::optional<std::size_t> cli_prefill,
     else if (config && config->decode_threads > 0) { r.decode_threads = config->decode_threads; r.decode_source = "config"; }
     else if (!probe_sweeps.empty()) { r.decode_threads = select_thread_count(probe_sweeps); r.decode_source = "probe"; }
     else if (hw.max_meaningful > 0) { r.decode_threads = std::max<std::size_t>(1, hw.max_meaningful / 2); r.decode_source = "default"; }
+    return r;
+}
+
+// ---------------- Startup wiring ----------------
+std::optional<std::size_t> env_threads(const char* name) noexcept {
+    const char* v = std::getenv(name);
+    if (!v || !*v) return std::nullopt;
+    try {
+        auto raw = std::strtoull(v, nullptr, 10);
+        if (raw < 1 || raw > 64) return std::nullopt;
+        return std::size_t(raw);
+    } catch (const std::exception&) { return std::nullopt; }
+}
+
+AutoTuneResult auto_tune_threads(const AutoTuneRequest& request) {
+    AutoTuneResult r;
+    r.hardware = probe_hardware();
+    const HardwareInfo& hw = r.hardware;
+
+    std::optional<std::size_t> env_prefill, env_decode;
+    if (request.load_env) {
+        env_prefill = env_threads("NEW_ENGINE_PREFILL_THREADS");
+        env_decode = env_threads("NEW_ENGINE_DECODE_THREADS");
+    }
+
+    // Config profile (fingerprint-guarded; never apply a stale/copied one).
+    std::optional<TuningProfile> profile;
+    std::string profile_notice;
+    if (request.config_path && *request.config_path) {
+        TuningProfile stored; std::string notice;
+        if (load_profile(request.config_path, hw.machine_fingerprint, stored, &notice)) {
+            profile = stored; r.profile_loaded = true;
+        } else {
+            profile_notice = notice.empty()
+                ? std::string("tuning profile not found or unreadable: ") + request.config_path
+                : notice;
+        }
+    }
+
+    // Optional measured sweep (caller-visible; never silently applied).
+    if (request.sweep && hw.topology_supported && hw.max_meaningful > 0) {
+        std::vector<std::size_t> counts{1};
+        for (std::size_t i = 2; i <= hw.max_meaningful && i <= 8; ++i) counts.push_back(i);
+        r.sweeps = sweep_bandwidth(counts);
+    }
+
+    r.resolution = resolve_threads(request.cli_prefill, request.cli_decode, env_prefill,
+                                   env_decode, profile ? &*profile : nullptr, hw, r.sweeps);
+
+    std::ostringstream rep;
+    rep << "hardware=" << hw.os << " cpu=" << hw.cpu_model << " logical=" << hw.logical_cores
+        << " physical=" << hw.physical_cores << " s_mt=" << hw.s_mt
+        << " max_meaningful=" << hw.max_meaningful;
+    rep << " fingerprint=" << hw.machine_fingerprint;
+    rep << "\nprefill_threads=" << r.resolution.prefill_threads << " (" << r.resolution.prefill_source << ")"
+        << " decode_threads=" << r.resolution.decode_threads << " (" << r.resolution.decode_source << ")";
+    rep << " pin_order=not-supported-in-this-engine"
+        << " snapshot_cache_budget=not-budgeted-here";
+    if (!r.sweeps.empty()) {
+        rep << "\nsweep=";
+        for (const auto& s : r.sweeps) rep << s.threads << ":"
+            << std::fixed << std::setprecision(2) << s.bytes_per_second << "B/s ";
+    }
+    if (r.profile_loaded) rep << "\nprofile=loaded";
+    if (!profile_notice.empty()) rep << "\nprofile_notice=" << profile_notice;
+    r.notice = profile_notice;
+    r.report = rep.str();
     return r;
 }
 

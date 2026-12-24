@@ -1,8 +1,16 @@
 #pragma once
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 namespace engine::cpu {
+// Thrown by the model-loading path (LlamaModel / FalconH1Model / Qwen35Model
+// constructors) when the preflight rule refuses a load. The refusal message
+// carries the full PreflightResult::message. Fail-closed, never silent.
+struct PreflightRefused : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
 // Conservative memory preflight (docs/VELTRA_DESIGN_INPUTS.md §4).
 //
 // Before the engine loads a model, check_preflight compares the conservative
@@ -57,5 +65,19 @@ std::string format_preflight_notice(const PreflightResult& result);
 
 // Env-var override detection (documented as the explicit escape hatch).
 bool env_override_requested() noexcept;
+
+// One-call load-time guard used by the engine's model-loading ctors.
+// working_set_bytes is the caller-supplied engine-resident working-set
+// upper bound (weights + KV + scratch; use the documented conservative
+// estimate — a weight limit is an upper bound, not an actual). model file
+// bytes are stat'ed at the call site.
+// Throws PreflightRefused when the rule refuses (never silently). The
+// explicit override (env var or override_enabled) prints the required
+// notice to stderr before returning; otherwise the caller never proceeds.
+void preflight_load(const std::string& model_path,
+                    std::uint64_t working_set_bytes,
+                    std::uint64_t drafter_bytes = 0,
+                    std::uint64_t snapshot_cache_bytes = 0,
+                    bool override_enabled = false);
 
 } // namespace engine::cpu

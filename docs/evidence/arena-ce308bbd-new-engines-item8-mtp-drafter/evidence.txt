@@ -2,11 +2,18 @@
 drafter_converter: wrote /tmp/drafter_demo.ned
   width=64 vocab=512 max_draft=4 seed=42
   machine_fingerprint=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2
-  payload_sha256=2c81dd72f36466f737d5bd8a28c652d6873e0fad910821011c686405ac58e2d6
+  payload_sha256=1d87b2f14353bb4a286555f94744e69be98a95ad46cbef8fe90e7f350ba24fd8
+
+=== sha_verify artifact (width=8 vocab=16 max_draft=2 seed=7) ===
+drafter_converter: wrote /tmp/sha_verify4.ned
+  width=8 vocab=16 max_draft=2 seed=7
+  machine_fingerprint=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2
+  payload_sha256=f738dd6a38f316e02745fa85ad49d0a8affd63ae1deb112d43ec0ced07127f32
 
 === drafter_artifact_test (Release) ===
-  artifact round-trip PASS (sha=a5aeee3db83edb74...)
-  SHA mismatch fail-closed PASS (notice: payload SHA-256 mismatch: pinned=a5aeee3db83edb74cfddea9ae46...)
+  artifact round-trip PASS (sha=125d015ee30efd6a...)
+  known-answer SHA-256 PASS (125d015e...)
+  SHA mismatch fail-closed PASS (notice: payload SHA-256 mismatch: pinned=125d015ee30efd6a67dba0c14ba...)
   bad magic fail-closed PASS
   missing file fail-closed PASS
   validate: zero geometry rejected PASS
@@ -19,6 +26,12 @@ drafter artifact tests passed
 exit=0
 
 === drafter_artifact_test (forced-scalar) ===
+  artifact round-trip PASS (sha=125d015ee30efd6a...)
+  known-answer SHA-256 PASS (125d015e...)
+  SHA mismatch fail-closed PASS (notice: payload SHA-256 mismatch: pinned=125d015ee30efd6a67dba0c14ba...)
+  bad magic fail-closed PASS
+  missing file fail-closed PASS
+  validate: zero geometry rejected PASS
   validate: wrong size rejected PASS
   validate: non-finite rejected PASS
   tune-once cache hit PASS
@@ -27,8 +40,7 @@ exit=0
 drafter artifact tests passed
 exit=0
 
-=== ctest ===
-
-100% tests passed out of 1
-
-Total Test time (real) =   0.00 sec
+=== hashlib cross-check (canonical FIPS 180-4) ===
+hashlib(b'') = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+hashlib(b'abc') = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+hashlib(b'The quick brown fox jumps over the lazy dog') = d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592

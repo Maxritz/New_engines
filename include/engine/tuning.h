@@ -77,4 +77,37 @@ Resolution resolve_threads(std::optional<std::size_t> cli_prefill,
                            const HardwareInfo& hw,
                            const std::vector<SweepPoint>& probe_sweeps);
 
+// ---------------- Startup wiring (docs/VELTRA_DESIGN_INPUTS.md §1) ----------------
+// Final effective configuration, printed at startup before the model is
+// loaded. Precedence is CLI > env > config (profile) > probe/default; each
+// resolved value is tagged by its source in the report. A stored profile
+// whose fingerprint does not match the current machine is REJECTED with a
+// notice and never applied.
+//
+// Env vars (documented):
+//   NEW_ENGINE_PREFILL_THREADS / NEW_ENGINE_DECODE_THREADS — integer 1..64
+//   NEW_ENGINE_TUNING_PROFILE — path to a stored profile (loaded + fingerprint-guarded)
+//   NEW_ENGINE_SWEEP=1 — run the measured bandwidth sweep (opt-in, expensive)
+//
+// The sweep is NOT run by default; the probe-only path resolves from CLI/env/
+// config/probe-fallback without measuring.
+struct AutoTuneRequest {
+    std::optional<std::size_t> cli_prefill;   // CLI override (highest precedence)
+    std::optional<std::size_t> cli_decode;
+    const char* config_path = nullptr;        // profile path (from CLI/env)
+    bool sweep = false;                       // run the measured sweep (opt-in)
+    bool load_env = true;                     // read NEW_ENGINE_* env vars
+};
+struct AutoTuneResult {
+    Resolution resolution;        // final effective threads + sources
+    HardwareInfo hardware;        // probed topology + fingerprint
+    std::vector<SweepPoint> sweeps; // measured (empty when sweep is off)
+    bool profile_loaded = false;  // a valid (fingerprint-matching) profile was applied
+    std::string notice;           // non-empty only when a profile was rejected / unreadable
+    std::string report;           // multi-line, printed at startup
+};
+// Parses the given NEW_ENGINE_* env var ("1".."64"); invalid/empty => nullopt.
+std::optional<std::size_t> env_threads(const char* name) noexcept;
+AutoTuneResult auto_tune_threads(const AutoTuneRequest& request);
+
 } // namespace engine::cpu

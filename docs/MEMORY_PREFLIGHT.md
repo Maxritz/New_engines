@@ -74,3 +74,18 @@ the margin guards against optimism, not against every failure mode. A model
 fits on a page-cache-heavy server but may still fail later (e.g. swap storm);
 the engine refuses the load only on the preflight rule and never claims
 headroom beyond this rule.
+
+## Model-load wiring (2026-12-17)
+
+The conservative check is now wired into the engine's model-loading
+constructors: `LlamaModel`, `FalconH1Model` and `Qwen35Model` each call
+`preflight_load(path, max_weight_bytes)` **before any file is opened**. The
+working-set upper bound is the weight limit the caller passed (documented as a
+conservative upper bound — weights + KV + scratch; an upper bound is used
+rather than an actual, because the actual is not known until the load starts).
+A refusal throws `engine::cpu::PreflightRefused`; CLI-side consumers catch it
+and exit with code **4** (the documented refusal code). The explicit override
+(env var `NEW_ENGINE_PREFLIGHT_OVERRIDE=1` or the `override_enabled` option)
+is printed as a notice to stderr before loading proceeds — no silent bypass.
+`tests/preflight_wiring_test.cpp` asserts all three ctors refuse an oversized
+load before reading the file; it requires no real model.

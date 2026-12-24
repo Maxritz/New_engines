@@ -44,6 +44,12 @@ int main() {
         check(!loaded.payload_sha256.empty() && loaded.payload_sha256.size() == 64);
         std::cout << "  artifact round-trip PASS (sha=" << loaded.payload_sha256.substr(0, 16) << "...)\n";
 
+        // 2b. Known-answer: the pinned payload hash for this deterministic
+        // artifact must equal the FIPS 180-4 SHA-256 computed by an
+        // independent implementation (captured 2026-12-17 via hashlib).
+        check(loaded.payload_sha256 == "125d015ee30efd6a67dba0c14ba6711c39a277e12b4a00de3c375c4db5f1e279");
+        std::cout << "  known-answer SHA-256 PASS (125d015e...)\n";
+
         // 3. SHA mismatch in payload -> fail-closed
         {
             std::ifstream in(path, std::ios::binary | std::ios::in);

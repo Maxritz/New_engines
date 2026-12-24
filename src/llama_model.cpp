@@ -1,4 +1,5 @@
 #include "engine/llama_model.h"
+#include "engine/memory_preflight.h"
 #include "engine/gguf.h"
 #include "engine/cpu.h"
 #include "engine/ops.h"
@@ -152,6 +153,10 @@ struct LlamaModel::Impl {
         return rope_cache.data()+begin*head_dim;
     }
     Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,const CpuExpertOffload* offload=nullptr) {
+        // Memory preflight (fail-closed, docs/MEMORY_PREFLIGHT.md): refuse the
+        // load before the file is read. Conservative upper bound = the weight
+        // limit (weights + KV + scratch), documented as such.
+        preflight_load(path, limit);
         gguf::TensorFile source(path);
         const auto& m=source.model();
         if(offload){expert_cache=std::make_shared<ExpertFileCache>(path,offload->cache_bytes);prefetch_next_layer=offload->prefetch_next_layer;expert_cache_budget=offload->cache_bytes;expert_split_hidden=offload->split_hidden;draft_lookahead=offload->draft_lookahead;}

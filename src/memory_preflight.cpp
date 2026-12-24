@@ -1,7 +1,9 @@
 #include "engine/memory_preflight.h"
 #include <cstdlib>
 #include <fstream>
+#include <iostream>
 #include <sstream>
+#include <sys/stat.h>
 
 namespace engine::cpu {
 
@@ -107,6 +109,27 @@ bool env_override_requested() noexcept {
     const char* v = std::getenv("NEW_ENGINE_PREFLIGHT_OVERRIDE");
     if (!v) return false;
     return std::string(v) == "1" || std::string(v) == "true" || std::string(v) == "YES";
+}
+
+void preflight_load(const std::string& model_path,
+                    std::uint64_t working_set_bytes,
+                    std::uint64_t drafter_bytes,
+                    std::uint64_t snapshot_cache_bytes,
+                    bool override_enabled) {
+    struct stat st;
+    std::uint64_t file_bytes = 0;
+    if (::stat(model_path.c_str(), &st) == 0 && st.st_size > 0) file_bytes = (std::uint64_t)st.st_size;
+    PreflightOptions opts;
+    opts.working_set_bytes = working_set_bytes;
+    opts.model_file_bytes = file_bytes;
+    opts.drafter_bytes = drafter_bytes;
+    opts.snapshot_cache_bytes = snapshot_cache_bytes;
+    opts.override_enabled = override_enabled || env_override_requested();
+    PreflightResult result = check_preflight(opts);
+    if (!result.ok) throw PreflightRefused(result.message);
+    if (result.reason == "override-used") {
+        std::cerr << format_preflight_notice(result) << '\n';
+    }
 }
 
 } // namespace engine::cpu

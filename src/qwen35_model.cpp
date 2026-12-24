@@ -1,4 +1,5 @@
 #include "engine/qwen35_model.h"
+#include "engine/memory_preflight.h"
 #include "engine/gguf.h"
 #include "engine/ops.h"
 #include "engine/qwen35_mixer.h"
@@ -43,6 +44,7 @@ struct Qwen35Model::Impl {
     TensorObserver observer=nullptr;void* observer_user=nullptr;
     void observe(const char* name,std::size_t layer,const std::vector<float>& v){if(observer)observer(observer_user,name,layer,v.data(),v.size());}
     Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){
+        preflight_load(path, limit);
         gguf::TensorFile file(path);const auto& m=file.model();auto* arch=meta(m,"general.architecture");
         if(!arch||arch->type!=8||arch->value!="qwen35")throw std::runtime_error("expected dense qwen35 architecture");
         if(auto* version=meta(m,"prism.hadamard.version")){
