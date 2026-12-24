@@ -1,0 +1,47 @@
+=== build (Release) ===
+-- Generating done (0.2s)
+-- Build files have been written to: /home/user/New_engines/build/item7-tuning
+
+=== tuning_test (Release) ===
+  topology: os=linux logical=2 physical=1 s_mt=2 max_meaningful=2 supported=1
+  topology checks PASS
+  selection rule: pick=4 PASS
+  selection rule (flat sweep) PASS
+  selection rule (empty) PASS
+  sweep (threads 1,2): 1:6GB/s 2:12GB/s  PASS
+  profile save/load (match) PASS
+  profile rejection (fingerprint mismatch): notice="tuning profile for a DIFFERENT machine rejected (fingerprint mismatch): stored=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2 current=unrelated-machine-fingerprint" PASS
+  missing file rejection PASS
+  precedence: cli wins over env/config/probe PASS
+  precedence: env wins over config/probe PASS
+  precedence: config wins over probe PASS
+  precedence: probe wins over default untouched PASS
+  precedence: default fallback PASS
+tuning tests passed
+exit=0
+
+=== tuning_test (forced-scalar) ===
+  topology: os=linux logical=2 physical=1 s_mt=2 max_meaningful=2 supported=1
+  topology checks PASS
+  selection rule: pick=4 PASS
+  selection rule (flat sweep) PASS
+  selection rule (empty) PASS
+  sweep (threads 1,2): 1:6GB/s 2:13GB/s  PASS
+  profile save/load (match) PASS
+  profile rejection (fingerprint mismatch): notice="tuning profile for a DIFFERENT machine rejected (fingerprint mismatch): stored=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2 current=unrelated-machine-fingerprint" PASS
+  missing file rejection PASS
+  precedence: cli wins over env/config/probe PASS
+  precedence: env wins over config/probe PASS
+  precedence: config wins over probe PASS
+  precedence: probe wins over default untouched PASS
+  precedence: default fallback PASS
+tuning tests passed
+exit=0
+
+=== ctest (Release) ===
+    Start 18: tuning_test
+2/2 Test #18: tuning_test ......................   Passed    0.13 sec
+
+100% tests passed out of 2
+
+Total Test time (real) =   0.14 sec
