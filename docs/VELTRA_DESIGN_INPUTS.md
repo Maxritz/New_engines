@@ -56,6 +56,26 @@ Acceptance gates:
 - No tune-derived claim is recorded as evidence without an interleaved
   measurement on this hardware (§2).
 
+**Thread-selection threshold and justification (written in writing BEFORE the
+selection rule is built).**
+Selection rule for compute-threads (prefill and decode are separate knobs):
+sweep a small, bounded set of thread counts (the smallest 1..min(logical_cores,8)
+points that can exceed the physical core count) measuring aggregate memory
+bandwidth via a streaming-copy loop on a fixed buffer. Then pick
+**the smallest thread count t\* such that measured bandwidth at t\* is
+≥ 95% of the best measured bandwidth**. Tolerance is **95%**, stated here as the
+rule: below 95% of best, the marginal bandwidth gain of an added thread is less
+than 5% of the peak measured — i.e., the curve is flat — while thread
+scheduling overhead (context-switch, cache-sharing and page-table walk cost)
+grows monotonically with thread count. A 5% tolerance is consistent with the
+work-stealing/scheduler literature's diminishing-returns rule of thumb; the
+risk of a 5%-wrong choice is symmetric (a slightly-oversubscribed count is
+still correct, just slightly worse). The sweep is capped, ends early, and
+never exceeds the available hardware: it reports "physical_cores",
+"SMT_cores", "logical_cores", "max_meaningful_count". No claim of speedup is
+made from this selection; the user override always wins, and the interleaved
+harness (§2) is the only basis for a speedup claim.
+
 ## 2. Interleaved benchmark harness + regression gate (new)
 
 Goal: a single, reproducible way to compare two configurations: A vs B, same
