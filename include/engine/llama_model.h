@@ -9,7 +9,12 @@
 
 namespace engine::cpu {
 // TiledOnline is a CPU FlashAttention-style experiment, not GPU FlashAttention-2.
-enum class PrefillAttention { Strided, TiledOnline };
+enum class PrefillAttention { Strided, TiledOnline, WindowedSink };
+// Defaults for windowed sink attention; callers may override via
+// set_windowed_sink_attention. Only whole-program defaults — the engine never
+// silently switches to windowed attention.
+inline constexpr std::size_t kDefaultWindowedSinks = 4;
+inline constexpr std::size_t kDefaultWindowedWindow = 256;
 enum class ActivationPolicy { FP32, ExperimentalQ8, ExperimentalGgmlQ8 };
 // Restricted dense Llama, Llama softmax top-k MoE, and Qwen3 MoE token-ID
 // inference. Full-head unscaled RoPE, no biases; unsupported architecture,
@@ -198,7 +203,31 @@ public:
     // Disable quantized activations for head only, retaining packed FP32 head.
     void set_ggml_q8_head(bool enabled);
     // Select prefill attention; decode continues to use the strided path.
+    // WindowedSink is an opt-in sibling of TiledOnline: prefill uses the tiled
+    // windowed-causal op (sinks tiles + local window tiles, ~3/4 of k-blocks
+    // skipped) and decode uses the windowed single-query path (same attended
+    // set). When windowed sink attention is active, use set_windowed_sink_attention
+    // to change the window/sink counts; set_prefill_attention is not needed for
+    // configuration, it only enables the mode with the current config.
     void set_prefill_attention(PrefillAttention mode);
+    // Configure and enable windowed sink attention (sinks pinned at absolute
+    // stream positions [0, sinks), rolling window of `window` positions). RoPE is
+    // always applied at absolute stream position, never ring-slot index. Decode
+    // and prefill (including prefill_all_logits and sequence paths) use it
+    // consistently. Requires window >= 1, sinks >= 1, window <= context, and
+    // sinks < window (invalid values throw). window == 0 disables the mode
+    // (exact default path restored).
+    void set_windowed_sink_attention(std::size_t window = kDefaultWindowedWindow, std::size_t sinks = kDefaultWindowedSinks);
+    // Optional score-threshold V-pruning. Applies to decode (and the sequence
+    // paths) only — prefill always computes the attended set exactly, never
+    // pruned. margin <= 0 disables. When enabled, rolling-window tokens whose
+    // score is more than margin below the running max are dropped before
+    // softmax; sinks (absolute positions < sinks) are pinned and are never
+    // pruned. V is accumulated only for the kept tokens, so the softmax
+    // denominator is recomputed over the kept set — this is an approximation,
+    // not lossless parity. Call site must label it as such. Changing the
+    // margin while any positions are committed requires reset.
+    void set_v_prune_margin(float margin);
     void reset();
     std::size_t position() const;
     std::size_t context_size() const;

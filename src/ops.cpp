@@ -147,6 +147,147 @@ bool attention_split_history(const float* query,const float* keys,const float* v
     for(std::size_t p=0;p<parts;++p){const auto* a=partial.data()+p*(width+2);const double factor=std::exp(a[width]-maximum);denom+=factor*a[width+1];for(std::size_t i=0;i<width;++i)result[i]+=factor*a[i];}
     for(std::size_t i=0;i<width;++i)out[i]=float(result[i]/denom);return true;
 }
+bool attention_windowed(const float* query,const float* keys,const float* values,
+                        float* out,double* scores,std::size_t total,
+                        std::size_t sinks,std::size_t window,
+                        std::size_t width,std::size_t stride,
+                        bool v_prune,double v_margin) {
+    if(!query || !keys || !values || !out || !scores || !total || !width || stride < width ||
+       window < 1 ||
+       total > std::numeric_limits<std::size_t>::max() - width ||
+       (total - 1) > (std::numeric_limits<std::size_t>::max() - width) / stride) return false;
+    if(!std::isfinite(v_margin)) return false;
+    const bool prune = v_prune && v_margin > 0.0;
+    const double scale = 1.0 / std::sqrt(double(width));
+    const auto sink_hi = std::min(sinks, total);
+    const auto roll_lo = (total > window) ? total - window : (std::size_t)0;
+    double maximum = -std::numeric_limits<double>::infinity();
+    for(auto t = std::size_t(0); t < sink_hi; ++t) {
+        double sum = 0; const auto* key = keys + t * stride;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx2;
+        if(avx && width >= 16) sum = dot_attention_avx(query, key, width); else
+#endif
+        for(std::size_t i = 0; i < width; ++i) sum += double(query[i]) * key[i];
+        const double score = sum * scale;
+        if(!std::isfinite(score)) return false;
+        scores[t] = score; maximum = std::max(maximum, score);
+    }
+    for(auto t = std::max(sinks, roll_lo); t < total; ++t) {
+        double sum = 0; const auto* key = keys + t * stride;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx2;
+        if(avx && width >= 16) sum = dot_attention_avx(query, key, width); else
+#endif
+        for(std::size_t i = 0; i < width; ++i) sum += double(query[i]) * key[i];
+        const double score = sum * scale;
+        if(!std::isfinite(score)) return false;
+        scores[t] = score; maximum = std::max(maximum, score);
+    }
+    double denom = 0.0;
+    for(auto t = std::size_t(0); t < sink_hi; ++t) {
+        // Sinks are pinned (never pruned): they are the load-bearing tokens.
+        const double w = std::exp(scores[t] - maximum);
+        scores[t] = w; denom += w;
+    }
+    for(auto t = std::max(sinks, roll_lo); t < total; ++t) {
+        const double w = prune && scores[t] < maximum - v_margin ? 0.0 : std::exp(scores[t] - maximum);
+        scores[t] = w; denom += w;
+    }
+    if(denom <= 0.0) return false;
+    auto* sums = scores + total; std::fill_n(sums, width, 0.0);
+    for(auto t = std::size_t(0); t < sink_hi; ++t) {
+        const double w = scores[t];
+        if(w == 0.0) continue;  // pruned token: skip its V reads entirely
+        const auto* row = values + t * stride;
+        for(std::size_t i = 0; i < width; ++i) sums[i] += w * row[i];
+    }
+    for(auto t = std::max(sinks, roll_lo); t < total; ++t) {
+        const double w = scores[t];
+        if(w == 0.0) continue;
+        const auto* row = values + t * stride;
+        for(std::size_t i = 0; i < width; ++i) sums[i] += w * row[i];
+    }
+    for(std::size_t i = 0; i < width; ++i) out[i] = float(sums[i] / denom);
+    return true;
+}
+
+bool attention_windowed_causal(const float* q,const float* keys,const float* values,float* out,
+                               double* scratch,std::size_t queries,std::size_t prefix,
+                               std::size_t sinks,std::size_t window,
+                               std::size_t width,std::size_t q_stride,std::size_t kv_stride) {
+    constexpr std::size_t qb = 4, kb = 32;
+    const auto max = std::numeric_limits<std::size_t>::max();
+    if(!q || !keys || !values || !out || !scratch || !queries || !width || q_stride < width || kv_stride < width ||
+       window < 1 ||
+       queries > max - prefix || width > (max - 40) / 4 ||
+       (queries - 1) > (max - width) / q_stride || (prefix + queries - 1) > (max - width) / kv_stride) return false;
+    auto* accum = scratch; auto* maxima = accum + qb * width; auto* totals = maxima + qb; auto* scores = totals + qb;
+    const double scale = 1.0 / std::sqrt(double(width));
+    for(std::size_t start = 0; start < queries; start += std::min(qb, queries - start)) {
+        const auto count = std::min(qb, queries - start);
+        std::fill_n(accum, count * width, 0.0); std::fill_n(maxima, count, -std::numeric_limits<double>::infinity()); std::fill_n(totals, count, 0.0);
+        const auto max_keys = prefix + start + count;
+        // Lowest rolling-window floor across the query block (first query).
+        // Sink blocks [0, sinks) are always included.
+        const auto block_floor = std::max<std::size_t>(sinks, prefix + start + 1 > window ? prefix + start + 1 - window : 0);
+        for(std::size_t k0 = 0; k0 < max_keys; k0 += std::min(kb, max_keys - k0)) {
+            const auto kend = k0 + std::min(kb, max_keys - k0);
+            if(k0 >= sinks && kend <= block_floor) continue;
+            for(std::size_t j = 0; j < count; ++j) {
+                const auto pos = prefix + start + j;
+                const auto sink_hi = std::min(sinks, pos + 1);
+                const auto roll_lo = pos + 1 > window ? pos + 1 - window : (std::size_t)0;
+                const auto roll_start = std::max(sinks, roll_lo);
+                const auto visible_upper = std::min(kend, pos + 1);
+                double block_max = -std::numeric_limits<double>::infinity();
+                for(std::size_t k = k0; k < std::min(kend, sink_hi); ++k) {
+                    // Sink part: absolute positions [0, sink_hi).
+                    double dot = 0; const auto* key = keys + k * kv_stride;
+#ifdef ENGINE_OPS_X86
+                    static const bool avx = cpu_features().avx2;
+                    if(avx && width >= 16) dot = dot_attention_avx(q + (start + j) * q_stride, key, width); else
+#endif
+                    for(std::size_t d = 0; d < width; ++d) dot += double(q[(start + j) * q_stride + d]) * key[d];
+                    const double score = dot * scale; if(!std::isfinite(score)) return false;
+                    scores[k - k0] = score; block_max = std::max(block_max, score);
+                }
+                for(std::size_t k = std::max(k0, roll_start); k < visible_upper; ++k) {
+                    // Rolling part: absolute positions [roll_start, pos].
+                    double dot = 0; const auto* key = keys + k * kv_stride;
+#ifdef ENGINE_OPS_X86
+                    static const bool avx = cpu_features().avx2;
+                    if(avx && width >= 16) dot = dot_attention_avx(q + (start + j) * q_stride, key, width); else
+#endif
+                    for(std::size_t d = 0; d < width; ++d) dot += double(q[(start + j) * q_stride + d]) * key[d];
+                    const double score = dot * scale; if(!std::isfinite(score)) return false;
+                    scores[k - k0] = score; block_max = std::max(block_max, score);
+                }
+                const double new_max = std::max(maxima[j], block_max);
+                const double old_scale = std::isinf(maxima[j]) ? 0.0 : std::exp(maxima[j] - new_max);
+                totals[j] *= old_scale; auto* dst = accum + j * width;
+                for(std::size_t d = 0; d < width; ++d) dst[d] *= old_scale;
+                for(std::size_t k = k0; k < std::min(kend, sink_hi); ++k) {
+                    const double weight = std::exp(scores[k - k0] - new_max);
+                    totals[j] += weight;
+                    const auto* v = values + k * kv_stride;
+                    for(std::size_t d = 0; d < width; ++d) dst[d] += weight * v[d];
+                }
+                for(std::size_t k = std::max(k0, roll_start); k < visible_upper; ++k) {
+                    const double weight = std::exp(scores[k - k0] - new_max);
+                    totals[j] += weight;
+                    const auto* v = values + k * kv_stride;
+                    for(std::size_t d = 0; d < width; ++d) dst[d] += weight * v[d];
+                }
+                maxima[j] = new_max;
+            }
+        }
+        for(std::size_t j = 0; j < count; ++j) for(std::size_t d = 0; d < width; ++d)
+            out[(start + j) * q_stride + d] = float(accum[j * width + d] / totals[j]);
+    }
+    return true;
+}
+
 bool attention_tiled_causal(const float* q,const float* keys,const float* values,float* out,
                             double* scratch,std::size_t queries,std::size_t prefix,
                             std::size_t width,std::size_t q_stride,std::size_t kv_stride) {

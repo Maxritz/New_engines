@@ -102,6 +102,11 @@ struct LlamaModel::Impl {
     std::size_t expert_split_hidden=0,expert_cache_budget=0;bool draft_lookahead=false;
     void set_expert_phase(ExpertCachePhase phase){if(expert_cache){expert_cache->set_phase(phase);expert_decode_phase=phase==ExpertCachePhase::Decode;}}
     bool split_history_attention=false;
+    // Windowed sink attention (opt-in). Applied identically in prefill (both
+    // strided and tiled paths) and decode paths. RoPE is applied at absolute
+    // stream position by the existing prepare_qk.
+    std::size_t windowed_sinks=0, windowed_window=0;
+    float v_prune_margin=0.0f;
     bool fused_ffn=false;
     bool auto_fused_ffn=true;
     bool short_prefill_parallel=false;
@@ -677,7 +682,7 @@ struct LlamaModel::Impl {
             throw std::overflow_error("attention scratch overflow");
         std::vector<float> logits;
         if(all_logits && n>std::numeric_limits<std::size_t>::max()/vocab)throw std::overflow_error("prefill logits dimensions overflow");
-        { TraceScope scope(trace,TraceOp::Scratch); scores.resize(prefill_attention==PrefillAttention::TiledOnline ? 4*(head_dim+2)+32 : start+n+head_dim); logits.resize(want_logits?(all_logits?n*vocab:vocab):0); }
+        { TraceScope scope(trace,TraceOp::Scratch); scores.resize((windowed_window ? prefill_attention!=PrefillAttention::Strided : prefill_attention==PrefillAttention::TiledOnline) ? 4*(head_dim+2)+32 : start+n+head_dim); logits.resize(want_logits?(all_logits?n*vocab:vocab):0); }
         const float* angles;
         { TraceScope scope(trace,TraceOp::Rope); angles=rope_for(start,n); }
         try {
@@ -724,7 +729,17 @@ struct LlamaModel::Impl {
                   observe_prefill("Vcur",li,v.data(),kv_width,n);
                   for(std::size_t h=0;h<heads;++h) {
                     const auto kh=h/(heads/kv_heads);
-                    if(prefill_attention==PrefillAttention::TiledOnline) {
+                    if(windowed_window) {
+                        if(prefill_attention==PrefillAttention::Strided) {
+                            for(std::size_t t=0;t<n;++t) {
+                                if(!attention_windowed(q.data()+t*q_width+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
+                                    attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,windowed_sinks,windowed_window,head_dim,kv_width)) throw std::runtime_error("invalid windowed sink attention");
+                            }
+                        } else {
+                            if(!attention_windowed_causal(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
+                                attn.data()+h*head_dim,scores.data(),n,start,windowed_sinks,windowed_window,head_dim,q_width,kv_width)) throw std::runtime_error("invalid windowed sink attention");
+                        }
+                    } else if(prefill_attention==PrefillAttention::TiledOnline) {
                         if(!attention_tiled_causal(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
                             attn.data()+h*head_dim,scores.data(),n,start,head_dim,q_width,kv_width)) throw std::runtime_error("invalid tiled attention");
                     } else for(std::size_t t=0;t<n;++t) {
@@ -826,8 +841,13 @@ struct LlamaModel::Impl {
                     if(cache.size()!=rowpos[t] || !cache.append(k.data()+t*kv_width,v.data()+t*kv_width))throw std::runtime_error("sequence KV append failed");
                     for(std::size_t h=0;h<heads;++h) {
                         const auto kh=h/(heads/kv_heads);
-                        if(!attention_strided(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
-                            attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,head_dim,kv_width))throw std::runtime_error("invalid sequence attention");
+                        const bool ok = windowed_window
+                            ? attention_windowed(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
+                                attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,windowed_sinks,windowed_window,head_dim,kv_width,
+                                v_prune_margin>0.f,v_prune_margin)
+                            : attention_strided(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
+                                attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,head_dim,kv_width);
+                        if(!ok)throw std::runtime_error("invalid sequence attention");
                     }
                  }}
                 observe("Qcur",li,q.data(),n*q_width);observe("Kcur",li,k.data(),n*kv_width);observe("Vcur",li,v.data(),n*kv_width);
@@ -920,9 +940,11 @@ struct LlamaModel::Impl {
                 { TraceScope scope(trace,TraceOp::Attention);
                 for(std::size_t h=0;h<heads;++h) {
                     auto kh=h/(heads/kv_heads);
-                    const bool ok=split_history_attention && pool && pool->size()>1
-                        ? attention_split_history(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,pos+1,head_dim,kv_width,*pool)
-                        : attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width);
+                    const bool ok = windowed_window
+                        ? attention_windowed(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,windowed_sinks,windowed_window,head_dim,kv_width,v_prune_margin>0.f,v_prune_margin)
+                        : (split_history_attention && pool && pool->size()>1
+                            ? attention_split_history(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,pos+1,head_dim,kv_width,*pool)
+                            : attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width));
                     if(!ok)throw std::runtime_error("invalid attention");
                 }
                 }
@@ -1155,8 +1177,33 @@ void LlamaModel::set_q8_activations(bool enabled) { if(impl_->any_position() && 
 void LlamaModel::set_ggml_q8_head(bool enabled) { if(impl_->any_position() && enabled!=impl_->ggml_q8_head)throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_head=enabled; }
 void LlamaModel::set_ggml_q8_activations(bool enabled) {if(impl_->any_position() && (enabled!=impl_->ggml_q8_activations || enabled!=impl_->q8_activations))throw std::logic_error("reset before changing activation precision");impl_->ggml_q8_activations=enabled;impl_->q8_activations=enabled;}
 void LlamaModel::set_prefill_attention(PrefillAttention mode) {
-    if(mode!=PrefillAttention::Strided && mode!=PrefillAttention::TiledOnline) throw std::invalid_argument("invalid attention mode");
+    if(mode!=PrefillAttention::Strided && mode!=PrefillAttention::TiledOnline && mode!=PrefillAttention::WindowedSink)
+        throw std::invalid_argument("invalid attention mode");
     impl_->prefill_attention=mode;
+    if(mode==PrefillAttention::WindowedSink && !impl_->windowed_window) {
+        impl_->windowed_window=kDefaultWindowedWindow;
+        impl_->windowed_sinks=kDefaultWindowedSinks;
+        if(impl_->windowed_window>impl_->context) impl_->windowed_window=impl_->context;
+        if(impl_->windowed_sinks>=impl_->windowed_window) impl_->windowed_sinks=impl_->windowed_window-1;
+    }
+}
+void LlamaModel::set_windowed_sink_attention(std::size_t window,std::size_t sinks) {
+    if(window==0) {
+        if(impl_->any_position()) throw std::logic_error("reset before changing windowed sink attention");
+        impl_->windowed_window=0; impl_->windowed_sinks=0; impl_->prefill_attention=PrefillAttention::Strided;
+        return;
+    }
+    if(window>impl_->context || sinks<1 || sinks>=window)
+        throw std::invalid_argument("invalid windowed sink attention configuration");
+    if(impl_->any_position()) throw std::logic_error("reset before changing windowed sink attention");
+    impl_->windowed_window=window; impl_->windowed_sinks=sinks;
+    impl_->prefill_attention=PrefillAttention::WindowedSink; // keep prefill and decode consistent
+}
+void LlamaModel::set_v_prune_margin(float margin) {
+    if(!std::isfinite(margin)) throw std::invalid_argument("invalid V-pruning margin");
+    if(impl_->any_position() && margin!=impl_->v_prune_margin)
+        throw std::logic_error("reset before changing V-pruning margin");
+    impl_->v_prune_margin=margin;
 }
 void LlamaModel::reset() { for(auto& l:impl_->layers) l.cache.reset(); impl_->pos=0; }
 std::size_t LlamaModel::position() const { return impl_->pos; }

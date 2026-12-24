@@ -1,0 +1,10 @@
+=== fixture test ===
+sink+window RoPE spec fixture passed (positions 0..1999, sinks=4, window=256)
+
+=== model parity test (windowed sink attention vs exact) ===
+phase1 (window>=context): values=1248000 max_abs=0
+phase2 (window=32<context): approx delta=1.20712 (documented approximation, not parity)
+phase3 (v-prune margin=1.0): decode delta=0.155505 (documented approximation, not parity)
+phase3b (sequence paths): sequence prefill + batched decode match exact
+phase4 (validation): rejected out-of-range configs and NaN margin
+SINK WINDOW TEST OK

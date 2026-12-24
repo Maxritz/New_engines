@@ -49,6 +49,32 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
                             double* scratch,std::size_t queries,std::size_t prefix,
                             std::size_t width,std::size_t q_stride,std::size_t kv_stride);
 
+// Windowed attention with pinned sinks: the attended set is sinks [0, sinks)
+// plus the rolling window [max(sinks, total - window), total). Keys/values are
+// indexed by absolute stream position. RoPE must have been applied at absolute
+// stream position before the call. When window >= total this is the exact
+// strided causal result. `total` is the number of committed positions.
+// Optional score-threshold V-pruning (v_margin > 0): rolling-window tokens below
+// the running max by more than v_margin are dropped before softmax; V is accumulated
+// only for kept tokens. Sink tokens (< sinks) are pinned and are never pruned. The
+// changed denominator is NOT lossless parity.
+bool attention_windowed(const float* query,const float* keys,const float* values,
+                        float* out,double* scores,std::size_t total,
+                        std::size_t sinks,std::size_t window,
+                        std::size_t width,std::size_t stride,
+                        bool v_prune = false,double v_margin = 0.0);
+
+// Tiled causal variant for prefill (query tiles of 4, KV tiles of 32). Query j
+// at position prefix+j attends over sinks + its rolling window; k-blocks fully
+// below every query's rolling window floor are skipped. Caller supplies
+// 4*(width+2)+32 doubles of scratch; buffers must not overlap. Validating the
+// arguments and non-finite scores leave earlier query tiles written, like the
+// TiledOnline path.
+bool attention_windowed_causal(const float* q,const float* keys,const float* values,float* out,
+                               double* scratch,std::size_t queries,std::size_t prefix,
+                               std::size_t sinks,std::size_t window,
+                               std::size_t width,std::size_t q_stride,std::size_t kv_stride);
+
 // Normalized block Sylvester-Hadamard for Prism folded weights. Forward
 // applies H*D, inverse applies D*H. Optional signs is width values of +/-1;
 // nullptr means identity. In-place; invalid parameters leave values unchanged.
