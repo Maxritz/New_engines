@@ -79,7 +79,7 @@ Last assessed: 2026-12-23 (Run 103). Scope unchanged. Scope: this checkout, not 
 - [ ] Each reference in `docs/CPU_REFERENCE_REGISTER.md`: verify identity/date/availability, read primary material, classify CPU exact/optional approximate/training-only/hardware-specific/not applicable, link to checklist item and record why; abstract-only reading is not a full review. Selected independently checked entries and limits are documented there.
 - [ ] JEPA, representation-learning, control/training papers: review applicability, but do not claim these are inference algorithms; only add actionable, validated inference tasks, not unrelated training code.
 - [ ] When a benchmark, artifact, model architecture, date or reference cannot be verified, record the blocker and continue another independent task. Do not state all items implemented until every applicable gate above is satisfied.
-- [ ] Failure-log discipline (unchecked): append-only dated log of abandoned/failed §2/§4/§5 experiments with hypothesis, result, reason and remaining gaps. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §5.
+- [ ] Failure-log discipline (unchecked): append-only dated log of abandoned/failed §2/§4/§5 experiments with hypothesis, result, reason and remaining gaps. Independent design in `docs/VELTRA_DESIGN_INPUTS.md` §5. Log created and seeded 2026-12-23 in `docs/EXPERIMENT_LOG.md` (6 seed entries: prefill rows-2 regression, DeltaNet per-token alloc rejection, Q8 split RUN-95/96, quantized-logit drift, strict-split real-file reject, paged/radix cache non-implementation). Gates: every entry carries a checklist link and a captured evidence path.
 
 ## Run 100: full-checklist audit + reference-register sweep (2026-12-22)
 
