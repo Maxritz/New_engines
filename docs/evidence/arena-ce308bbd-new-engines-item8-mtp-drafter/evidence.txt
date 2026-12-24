@@ -1,0 +1,34 @@
+=== converter (deterministic synthetic artifact) ===
+drafter_converter: wrote /tmp/drafter_demo.ned
+  width=64 vocab=512 max_draft=4 seed=42
+  machine_fingerprint=linux: Intel(R) Xeon(R) Processor @ 2.60GHz:2:1:2:2
+  payload_sha256=2c81dd72f36466f737d5bd8a28c652d6873e0fad910821011c686405ac58e2d6
+
+=== drafter_artifact_test (Release) ===
+  artifact round-trip PASS (sha=a5aeee3db83edb74...)
+  SHA mismatch fail-closed PASS (notice: payload SHA-256 mismatch: pinned=a5aeee3db83edb74cfddea9ae46...)
+  bad magic fail-closed PASS
+  missing file fail-closed PASS
+  validate: zero geometry rejected PASS
+  validate: wrong size rejected PASS
+  validate: non-finite rejected PASS
+  tune-once cache hit PASS
+  tune-once cache stale rejected PASS
+  propose_logits deterministic + feature-size mismatch PASS
+drafter artifact tests passed
+exit=0
+
+=== drafter_artifact_test (forced-scalar) ===
+  validate: wrong size rejected PASS
+  validate: non-finite rejected PASS
+  tune-once cache hit PASS
+  tune-once cache stale rejected PASS
+  propose_logits deterministic + feature-size mismatch PASS
+drafter artifact tests passed
+exit=0
+
+=== ctest ===
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.00 sec
