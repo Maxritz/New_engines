@@ -1,0 +1,85 @@
+=== build (Release + AVX2/FMA) ===
+-- Generating done (0.2s)
+-- Build files have been written to: /home/user/New_engines/build/item5-audit
+[100%] Built target batch_invariance_test
+
+=== audit output (Release) ===
+=== batch invariance audit ===
+machine_cpu= Intel(R) Xeon(R) Processor @ 2.60GHz
+backend=avx2-fma
+
+--- A. experts: multiply_batch vs multiply_batch_rows ---
+  type=0 batch=1 max_dev=0 tolerance=0.002  PASS
+  type=0 batch=2 max_dev=0 tolerance=0.002  PASS
+  type=0 batch=4 max_dev=0 tolerance=0.002  PASS
+  type=0 batch=8 max_dev=0 tolerance=0.002  PASS
+  type=6 batch=1 max_dev=0 tolerance=0.002  PASS
+  type=6 batch=2 max_dev=0 tolerance=0.002  PASS
+  type=6 batch=4 max_dev=0 tolerance=0.002  PASS
+  type=6 batch=8 max_dev=0 tolerance=0.002  PASS
+  type=8 batch=1 max_dev=0 tolerance=0.02  PASS
+  type=8 batch=2 max_dev=0 tolerance=0.02  PASS
+  type=8 batch=4 max_dev=0 tolerance=0.02  PASS
+  type=8 batch=8 max_dev=0 tolerance=0.02  PASS
+  type=14 batch=1 max_dev=0 tolerance=0.02  PASS
+  type=14 batch=2 max_dev=0 tolerance=0.02  PASS
+  type=14 batch=4 max_dev=0 tolerance=0.02  PASS
+  type=14 batch=8 max_dev=0 tolerance=0.02  PASS
+
+--- B. attention: strided (ref) vs tiled vs plain ---
+  length=4 strided-vs-tiled max_dev=0 strided-vs-plain max_dev=0  PASS
+  length=8 strided-vs-tiled max_dev=0 strided-vs-plain max_dev=0  PASS
+  length=32 strided-vs-tiled max_dev=0 strided-vs-plain max_dev=0  PASS
+
+--- C. split-history decode: thread-count variation ---
+  threads=1 max_dev=0  PASS
+  threads=2 max_dev=0  PASS
+  threads=8 max_dev=0  PASS
+
+--- D. norm: rms_norm vs rms_norm_ggml, 1/2/4/8 positions ---
+  nt=1 width=16 rms_norm-vs-rms_norm_ggml max_dev=0  PASS
+  nt=1 width=64 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=1 width=128 rms_norm-vs-rms_norm_ggml max_dev=0  PASS
+  nt=2 width=16 rms_norm-vs-rms_norm_ggml max_dev=5.96046e-08  PASS
+  nt=2 width=64 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=2 width=128 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=4 width=16 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=4 width=64 rms_norm-vs-rms_norm_ggml max_dev=0  PASS
+  nt=4 width=128 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=8 width=16 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=8 width=64 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+  nt=8 width=128 rms_norm-vs-rms_norm_ggml max_dev=2.38419e-07  PASS
+
+--- E. recurrent state: same sequence twice, bit-identity ---
+  two instances, same 8-token sequence, bit-identical snapshots  PASS
+
+--- F. KV append: two caches, same sequence, bit-identity ---
+  two caches, same 8-token sequence, bit-identical keys/values  PASS
+  rewind(4) + append, rewind-append contents consistent  PASS
+
+batch invariance audit PASS (all audited areas within documented tolerances; real-model batched-vs-sequential audit remains blocked on a model file)
+exit=0
+
+=== build (forced-scalar) ===
+-- Generating done (0.2s)
+-- Build files have been written to: /home/user/New_engines/build/item5-audit-scalar
+[100%] Built target batch_invariance_test
+
+=== audit output (forced-scalar) ===
+
+--- F. KV append: two caches, same sequence, bit-identity ---
+  two caches, same 8-token sequence, bit-identical keys/values  PASS
+  rewind(4) + append, rewind-append contents consistent  PASS
+
+batch invariance audit PASS (all audited areas within documented tolerances; real-model batched-vs-sequential audit remains blocked on a model file)
+exit=0
+
+=== ctest (Release) ===
+    Start 15: prefix_cache_test
+2/3 Test #15: prefix_cache_test ................   Passed    0.00 sec
+    Start 16: batch_invariance_test
+3/3 Test #16: batch_invariance_test ............   Passed    0.00 sec
+
+100% tests passed out of 3
+
+Total Test time (real) =   0.01 sec
