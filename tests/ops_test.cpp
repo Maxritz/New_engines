@@ -98,6 +98,133 @@ int main() {
           for(int i=0;i<8;++i)check(grow.keys()[2*i]==1 && grow.values()[2*i]==2);
           check(grow.rewind(2) && grow.append(k1,a));grow.reset();check(grow.append(k2,b) && grow.keys()[1]==1); }
         bool threw=false; try { KVCache invalid(0,3); } catch (const std::invalid_argument&) { threw=true; } check(threw);
+        // TurboQ4 (planar-inspired 4-bit) KV cache semantics.
+        {
+            // Default stays exact FP32.
+            KVCache fp(4,8);
+            check(fp.precision()==KVPrecision::FP32);
+            const float kk[]={1,2,3,4}, vv[]={5,6,7,8};
+            check(fp.append(kk,vv));
+            check(fp.storage_bytes()==1u*4u*4u*2u);
+            check(fp.keys()[2]==3 && fp.values()[3]==8);
+            // TurboQ4: packed state is much smaller, view materialized via dequantize.
+            KVCache tq(4,8,KVPrecision::TurboQ4);
+            check(tq.precision()==KVPrecision::TurboQ4);
+            check(tq.head_dim()==4 && tq.kv_heads()==1);
+            check(tq.storage_bytes()==0u);
+            check(tq.append(kk,vv));
+            // packed bytes: length * kv_heads * (4 norm + (head_dim+1)/2 pack) * 2 (k+v)
+            check(tq.storage_bytes()==1u*1u*(4u+2u)*2u);
+            check(tq.keys()==nullptr && tq.values()==nullptr);  // FP32 views not retained
+            std::vector<float> tk, tv;
+            check(tq.dequantize_full(tk, tv));
+            check(tk.size()==4 && tv.size()==4);
+            check(tk[0]!=3 && tv[3]!=4);  // not bit-identical (approximation)
+            double n_exact=std::sqrt(1*1+2*2+3*3+4*4);
+            double n_view=std::sqrt(tk[0]*tk[0]+tk[1]*tk[1]+tk[2]*tk[2]+tk[3]*tk[3]);
+            check(std::abs(n_view-n_exact)<0.5);  // norm nearly preserved
+            check(tq.rewind(1) && tq.size()==1 && !tq.rewind(2));
+            tq.reset(); check(tq.size()==0 && tq.storage_bytes()==0u);
+            check(tq.append(vv,kk) && tq.append(vv,kk));
+            check(tq.rewind(1) && tq.size()==1);
+            tq.reset();
+            check(tq.append(kk,vv) && tq.append(vv,kk));
+            std::vector<float> k2, v2;
+            check(tq.dequantize_full(k2, v2) && k2.size()==8);
+            double dot=0; for(std::size_t i=0;i<8;++i) dot += double(k2[i])*k2[i];
+            check(dot>0);
+            // Determinism: two identical caches keep identical packed state.
+            { KVCache a(4,8,KVPrecision::TurboQ4), b(4,8,KVPrecision::TurboQ4);
+              check(a.append(kk,vv) && b.append(kk,vv) && a.append(vv,kk) && b.append(vv,kk));
+              check(a.storage_bytes()==b.storage_bytes());
+              std::vector<float> ka, va, kb, vb;
+              check(a.dequantize_full(ka, va) && b.dequantize_full(kb, vb));
+              for(std::size_t i=0;i<4;++i) check(ka[i]==kb[i] && va[i]==vb[i]);
+              // Reset then re-append: re-derives identical packed state.
+              a.reset();b.reset();
+              check(a.append(kk,vv) && b.append(kk,vv));
+              check(a.dequantize_full(ka, va) && b.dequantize_full(kb, vb));
+              for(std::size_t i=0;i<4;++i) check(ka[i]==kb[i] && va[i]==vb[i]);
+              check(a.storage_bytes()==b.storage_bytes()); }
+            // set_precision requires an empty cache and cannot run on committed KV.
+            { KVCache c(4,8);
+              c.set_precision(KVPrecision::TurboQ4);
+              check(c.precision()==KVPrecision::TurboQ4);
+              bool threw2=false; try { c.append(kk,vv); c.set_precision(KVPrecision::FP32);} catch (const std::logic_error&) { threw2=true; }
+              check(threw2);
+              c.reset(); c.set_precision(KVPrecision::FP32);
+              check(c.precision()==KVPrecision::FP32 && c.size()==0 && c.storage_bytes()==0u); }
+            // FP32 cache unaffected by storage-bytes semantics and stays exact.
+            { KVCache c(4,8);
+              check(c.append(kk,vv));
+              check(c.storage_bytes()==4u*2u*4u);
+              check(c.keys()[3]==4 && c.values()[0]==5); }
+        }
+        // Rewind trims the packed state in TurboQ4 mode.
+        { KVCache tq2(8,8,KVPrecision::TurboQ4);
+          std::vector<float> kb(8), vb(8);
+          for(std::size_t t=0;t<8;++t)
+          for(std::size_t i=0;i<8;++i){ float v=float(int((t*13+i*7)%23)-11)/9; kb[i]=v; vb[i]=v+1; }
+            check(tq2.append(kb.data(),vb.data()));
+            // Width 8, head_dim 8 → 1 kv head, pack_head 4; view trimmed after rewind.
+            check(tq2.rewind(1) && tq2.size()==1);
+            std::vector<float> tk, tv;
+            check(tq2.dequantize_full(tk, tv) && tk.size()==8 && tv.size()==8);
+            check(tq2.storage_bytes()==1u*(4u+4u)*2u); }
+        // Per-kv-head slice: width 8, head_dim 2 → 4 kv heads, one pack byte each.
+        { KVCache tq3(8,8,KVPrecision::TurboQ4,2);
+          check(tq3.kv_heads()==4 && tq3.head_dim()==2);
+          check(tq3.storage_bytes()==0u);
+          const float k0[]={1,2,3,4,5,6,7,8}, v0[]={0.5f,-0.5f,1.5f,-1.5f,2.5f,-2.5f,3.5f,-3.5f};
+          check(tq3.append(k0,v0));
+          // storage: 1 position * 4 heads * (4 norm + 1 pack) * 2 = 40 bytes
+          check(tq3.storage_bytes()==1u*4u*(4u+1u)*2u);
+          std::vector<float> tmp(2);
+          for(std::size_t h=0;h<4;++h) {
+              check(tq3.dequantize_head_range(h, 0, 1, tmp.data()));
+              const double n_exact=std::sqrt(k0[h*2]*k0[h*2]+k0[h*2+1]*k0[h*2+1]);
+              const double n_view=std::sqrt(tmp[0]*tmp[0]+tmp[1]*tmp[1]);
+              check(std::abs(n_view-n_exact)<0.5);  // slice norm nearly preserved
+              check(tq3.dequantize_value_head_range(h, 0, 1, tmp.data()));
+              const double v_exact=std::sqrt(v0[h*2]*v0[h*2]+v0[h*2+1]*v0[h*2+1]);
+              const double v_view=std::sqrt(tmp[0]*tmp[0]+tmp[1]*tmp[1]);
+              check(std::abs(v_view-v_exact)<0.5);
+          }
+          // Bounds: dequantize out-of-range or overflowing ranges fails.
+          check(!tq3.dequantize_head_range(4, 0, 1, tmp.data()));
+          check(!tq3.dequantize_head_range(1, 0, 2, tmp.data()));
+          check(!tq3.dequantize_head_range(1, 1, 1, tmp.data())); }
+        // Packed attention kernels match the FP32 kernels (approximation).
+        { std::vector<float> q(4), kn(4), vc(4);
+          for(std::size_t i=0;i<4;++i){ q[i]=1.0f+float(i)*0.5f; kn[i]=0.5f*float(i+2); vc[i]=0.25f*float(5-i); }
+          KVCache fp2(4,4,KVPrecision::FP32);
+          KVCache tq4(4,4,KVPrecision::TurboQ4);
+          check(fp2.append(kn.data(), vc.data()));
+          check(tq4.append(kn.data(), vc.data()));
+          for (std::size_t j = 0; j < 2; ++j) {
+              for (std::size_t i = 0; i < 4; ++i) { kn[i] = 0.3f + float(j * 4 + i); vc[i] = 0.6f - 0.1f * float(i); }
+              check(fp2.append(kn.data(), vc.data()));
+              check(tq4.append(kn.data(), vc.data()));
+          }
+          const std::size_t n_pos = fp2.size();
+          std::vector<float> scratch_k(128 * 4), scratch_v(128 * 4);
+          std::vector<float> out_fp(4), out_tq(4);
+          std::vector<double> s_fp(n_pos + 4), s_tq(n_pos + 4);
+          check(attention_strided(q.data(), fp2.keys(), fp2.values(), out_fp.data(), s_fp.data(), n_pos, 4, 4));
+          check(attention_strided_packed(q.data(), tq4, 0, out_tq.data(), s_tq.data(), n_pos, 128, scratch_k.data(), scratch_v.data()));
+          for (std::size_t i = 0; i < 4; ++i)
+              check(std::abs(out_tq[i] - out_fp[i]) < 0.1);  // approximation, not parity
+          // Sinks + window variant.
+          const std::size_t total = fp2.size();
+          std::vector<float> ws_k((1 + 3) * 4), ws_v((1 + 3) * 4);
+          check(attention_windowed(q.data(), fp2.keys(), fp2.values(), out_fp.data(), s_fp.data(), total, 1, 3, 4, 4, false, 0.0));
+          check(attention_windowed_packed(q.data(), tq4, 0, out_tq.data(), s_tq.data(), total, 1, 3, ws_k.data(), ws_v.data(), false, 0.0));
+          for (std::size_t i = 0; i < 4; ++i)
+              check(std::abs(out_tq[i] - out_fp[i]) < 0.1);
+          // Bounds: packed kernels reject invalid head / empty length.
+          check(!attention_strided_packed(q.data(), tq4, 4, out_tq.data(), s_tq.data(), total, 128, scratch_k.data(), scratch_v.data()));
+          check(!attention_strided_packed(nullptr, tq4, 0, out_tq.data(), s_tq.data(), total, 128, scratch_k.data(), scratch_v.data()));
+          check(!attention_strided_packed(q.data(), tq4, 0, out_tq.data(), s_tq.data(), 0, 128, scratch_k.data(), scratch_v.data())); }
         std::cout << "CPU transformer ops tests passed\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

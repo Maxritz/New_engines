@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "engine/ops.h"
 #include "engine/trace.h"
 #include "engine/expert_file_cache.h"
 
@@ -68,6 +69,18 @@ public:
     // overload; cached and transient expert buffers and KV are additional.
     LlamaModel(const std::string& path, std::size_t context, std::uint64_t max_weight_bytes,
                CpuExpertOffload offload);
+    // Opt-in 4-bit planar-inspired KV quantization (approximation, not
+    // lossless parity). TurboQ4 (PlanarQuant-inspired) stores K/V positions as
+    // FP32 norms + nibble-packed indices over a deterministic seeded 2D block
+    // rotation. Requires every default/sequence cache to be empty (size==0);
+    // throws otherwise. New sequences inherit the precision set here.
+    // Default is FP32 (exact); this remains opt-in. Drift is quantized-KV
+    // approximation, never parity.
+    void set_kv_precision(KVPrecision precision);
+    KVPrecision kv_precision() const;
+    // Sum of packed logical storage bytes across default-sequence layer caches
+    // (packed norm+pack bytes in TurboQ4 mode, exact FP32 bytes otherwise).
+    std::uint64_t kv_storage_bytes() const;
     // Snapshot does not wait for background hints.
     ExpertFileCacheStats expert_cache_stats() const;
     // Wait for the single optional cross-layer hint job, if any.

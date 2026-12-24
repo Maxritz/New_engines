@@ -827,6 +827,90 @@ int main(int argc,char** argv) {
         }
         make_model(path,32);prompt_lookup_model_test(path);greedy_tree_test(path);
         make_model(path,32,true,4,8,true);prompt_lookup_model_test(path);greedy_tree_test(path);
+        // TurboQ4 engine opt-in (planar-inspired 4-bit KV, approximation not parity).
+        make_model(path,8,true,4,8);
+        engine::cpu::LlamaModel exact(path,8,1024*1024);
+        engine::cpu::LlamaModel fast(path,8,1024*1024);
+        check(exact.kv_precision() == engine::cpu::KVPrecision::FP32);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::FP32);
+        auto exact_logits = exact.prefill({1,2,3});
+        check(exact_logits.size() == 8);
+        const auto exact_storage = exact.kv_storage_bytes();
+        fast.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::TurboQ4);
+        check(fast.kv_storage_bytes() == 0ull);
+        auto fast_logits = fast.prefill({1,2,3});
+        check(fast_logits.size() == 8 && fast.position() == 3);
+        for (auto x : fast_logits) check(std::isfinite(x));
+        check(fast.kv_storage_bytes() > 0ull && fast.kv_storage_bytes() < exact_storage);
+        // Bitwise determinism across identical instances (seeded angles + codebook).
+        engine::cpu::LlamaModel fast2(path,8,1024*1024);
+        fast2.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+        auto fast_logits2 = fast2.prefill({1,2,3});
+        for (std::size_t i = 0; i < fast_logits.size(); ++i) check(fast_logits2[i] == fast_logits[i]);
+        std::vector<float> fk, fv; fast.copy_kv_cache(0, fk, fv);
+        check(fk.size() == 3 * 2 && fv.size() == 3 * 2);  // kv_width(2) * 3 positions
+        double max_abs = 0;
+        for (std::size_t i = 0; i < fast_logits.size(); ++i) max_abs = std::max(max_abs, double(std::abs(fast_logits[i] - exact_logits[i])));
+        std::cout << "  [turboq4 engine test] storage: exact=" << exact_storage << " turboq4=" << fast.kv_storage_bytes()
+                  << " ratio=" << (exact_storage ? double(fast.kv_storage_bytes()) / double(exact_storage) : 0.0)
+                  << " max_abs_logit_delta=" << max_abs << " (approximation, not parity)\n";
+        // Single-token decode path (step) with packed KV: logits stay finite and
+        // drift stays small vs the exact engine (approximation, not parity).
+        { engine::cpu::LlamaModel exact_d(path,8,1024*1024), fast_d(path,8,1024*1024);
+          fast_d.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+          exact_d.prefill({1,2,3});
+          fast_d.prefill({1,2,3});
+          double decode_max = 0;
+          for (int i = 0; i < 3; ++i) {
+              auto el = exact_d.decode(1);
+              auto fl = fast_d.decode(1);
+              check(el.size() == fl.size());
+              for (std::size_t k = 0; k < fl.size(); ++k) {
+                  check(std::isfinite(fl[k]));
+                  decode_max = std::max(decode_max, double(std::abs(el[k] - fl[k])));
+              }
+              std::cout << "  [turboq4 decode test] step " << (i+1) << " max_abs_delta=" << decode_max << " (approximation, not parity)\n";
+          }
+          check(decode_max < 0.2);
+          for (std::size_t layer = 0; layer < 2; ++layer) { std::vector<float> ek, ev, fk2, fv2; exact_d.copy_kv_cache(layer, ek, ev); fast_d.copy_kv_cache(layer, fk2, fv2); check(ek.size() == fk2.size() && ev.size() == fv2.size()); } }
+        // Windowed decode path with packed KV (sinks + window, 4/8 fixture).
+        { engine::cpu::LlamaModel exact_w(path,8,1024*1024), fast_w(path,8,1024*1024);
+          exact_w.set_windowed_sink_attention(6, 1);
+          fast_w.set_windowed_sink_attention(6, 1);
+          fast_w.set_kv_precision(engine::cpu::KVPrecision::TurboQ4);
+          exact_w.prefill({1,2,3});
+          fast_w.prefill({1,2,3});
+          double wmax = 0;
+          for (int i = 0; i < 2; ++i) {
+              auto el = exact_w.decode(1);
+              auto fl = fast_w.decode(1);
+              for (std::size_t k = 0; k < fl.size(); ++k) {
+                  check(std::isfinite(fl[k]));
+                  wmax = std::max(wmax, double(std::abs(el[k] - fl[k])));
+              }
+          }
+          std::cout << "  [turboq4 windowed decode test] max_abs_delta=" << wmax << " (approximation, not parity)\n";
+          check(wmax < 0.2); }
+        // Rollback on error leaves committed KV unchanged.
+        bool threw = false;
+        try { (void)fast.prefill({8}); } catch (const std::out_of_range&) { threw = true; }
+        check(threw && fast.position() == 3);
+        // Sequences inherit the precision set at creation.
+        fast.create_sequence(42);
+        auto seq_logits = fast.prefill_sequence_all_logits(42, {1,2});
+        check(seq_logits.size() == 16 && fast.sequence_position(42) == 2);
+        std::vector<float> atsk, atsv; fast.copy_sequence_kv(42, 0, atsk, atsv);
+        check(atsk.size() == 2 * 2 && atsv.size() == 2 * 2);
+        // Precision switches are refused while KV (default or sequence) is committed.
+        bool refused = false;
+        try { fast.set_kv_precision(engine::cpu::KVPrecision::FP32); } catch (const std::logic_error&) { refused = true; }
+        check(refused);
+        // Empty default sequence after reset allows a switch; sequence removal included.
+        fast.reset();
+        fast.remove_sequence(42);
+        fast.set_kv_precision(engine::cpu::KVPrecision::FP32);
+        check(fast.kv_precision() == engine::cpu::KVPrecision::FP32 && fast.position() == 0 && fast.kv_storage_bytes() == 0ull);
         std::remove(path.c_str()); std::cout<<"Llama and restricted MoE model tests passed\n";return 0;
     } catch(const std::exception& e) {std::remove(path.c_str());std::cerr<<e.what()<<'\n';return 1;}
 }

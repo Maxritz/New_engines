@@ -6,6 +6,8 @@
 #include <functional>
 #include <limits>
 #include <stdexcept>
+#include <unordered_map>
+#include <random>
 #if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
 #include <immintrin.h>
 #define ENGINE_OPS_X86 1
@@ -337,13 +339,161 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
     }
     return true;
 }
-KVCache::KVCache(std::size_t width, std::size_t capacity) : width_(width), capacity_(capacity) {
+// Planar-inspired 4-bit KV quantization (NOT the upstream kernel).
+// Deterministic seeded 2D block rotations + Gaussian Lloyd-Max 16-level codebook
+// (ported offline from bench/kv_planar_probe.cpp; estimation machinery, not a
+// lossless format). One L2 norm per kv-head slice, then nibble-packed indices,
+// 2 components per byte.
+static const std::vector<double>& turboq4_centroids() {
+    static const std::vector<double> c = []() {
+        std::vector<double> cents(16);
+        for (int i = 0; i < 16; ++i) cents[i] = -3.5 + 7.0 * (i + 0.5) / 16;
+        const double invsqrt2 = 1 / std::sqrt(2.0), invroot2pi = 1 / std::sqrt(2 * std::acos(-1.0));
+        for (int it = 0; it < 200; ++it) {
+            auto old = cents;
+            for (int i = 0; i < 16; ++i) {
+                double a = i ? (old[i-1]+old[i])/2 : -10.5;
+                double b = i < 15 ? (old[i]+old[i+1])/2 : 10.5;
+                double mass = 0.5 * (std::erf(b * invsqrt2) - std::erf(a * invsqrt2));
+                if (mass > 1e-15) cents[i] = invroot2pi * (std::exp(-a*a/2) - std::exp(-b*b/2)) / mass;
+            }
+        }
+        return cents;
+    }();
+    return c;
+}
+static std::vector<std::pair<double,double>> turboq4_trig(std::size_t blocks) {
+    if(blocks==0) return {};
+    // Cached by pair count: identical angles for every position and cache.
+    static std::unordered_map<std::size_t,std::vector<std::pair<double,double>> > cache;
+    auto it = cache.find(blocks);
+    if(it != cache.end()) return it->second;
+    std::mt19937 gen(42);
+    std::uniform_real_distribution<double> dist(0, 2 * std::acos(-1.0));
+    std::vector<std::pair<double,double>> out;
+    out.reserve(blocks);
+    for (std::size_t i = 0; i < blocks; ++i) { const double a = dist(gen); out.emplace_back(std::cos(a), std::sin(a)); }
+    cache.emplace(blocks, out);
+    return out;
+}
+static bool turboq4_quantize(const float* x, std::size_t n, float* norm_out, std::uint8_t* packed) {
+    double norm = 0;
+    for (std::size_t i = 0; i < n; ++i) norm += double(x[i]) * x[i];
+    norm = std::sqrt(norm);
+    *norm_out = float(norm);
+    std::fill(packed, packed + (n + 1) / 2, 0);
+    if (norm < 1e-8) return true;
+    const auto& cents = turboq4_centroids();
+    auto trig = turboq4_trig((n + 1) / 2);
+    const double scale = std::sqrt(double(n));
+    for (std::size_t i = 0; i < n; i += 2) {
+        const double cs = trig[i / 2].first, sn = trig[i / 2].second;
+        double a = x[i] / norm, b = (i + 1 < n ? x[i + 1] / norm : 0.0);
+        double w1 = (cs * a - sn * b) * scale, w2 = (sn * a + cs * b) * scale;
+        int bi = 0;
+        for (int j = 1; j < 16; ++j) if (std::abs(w1 - cents[j]) < std::abs(w1 - cents[bi])) bi = j;
+        int bj = 0;
+        for (int j = 1; j < 16; ++j) if (std::abs(w2 - cents[j]) < std::abs(w2 - cents[bj])) bj = j;
+        packed[i / 2] = static_cast<std::uint8_t>((bi << 4) | bj);
+    }
+    return true;
+}
+static bool turboq4_dequantize(const std::uint8_t* packed, std::size_t n, float norm, float* out) {
+    if (norm < 1e-8) { std::fill(out, out + n, 0.0f); return true; }
+    const auto& cents = turboq4_centroids();
+    auto trig = turboq4_trig((n + 1) / 2);
+    const double scale = std::sqrt(double(n));
+    for (std::size_t i = 0; i < n; i += 2) {
+        double u = cents[packed[i / 2] >> 4] / scale * norm;
+        double v = cents[packed[i / 2] & 0xF] / scale * norm;
+        const double cs = trig[i / 2].first, sn = trig[i / 2].second;
+        out[i] = float(cs * u + sn * v);
+        if (i + 1 < n) out[i + 1] = float(-sn * u + cs * v);
+    }
+    return true;
+}
+KVCache::KVCache(std::size_t width, std::size_t capacity, KVPrecision precision, std::size_t head_dim)
+    : width_(width), capacity_(capacity), precision_(precision) {
     if (!width || !capacity || width > std::numeric_limits<std::size_t>::max() / capacity)
         throw std::invalid_argument("invalid KV cache dimensions");
+    head_dim_ = head_dim ? head_dim : width_;
+    if (head_dim_ > width || width % head_dim_)
+        throw std::invalid_argument("invalid TurboQ4 head dimension");
+    kv_heads_ = width / head_dim_;
+    pack_head_ = (head_dim_ + 1) / 2;
     // Backing storage grows with use; logical capacity remains fixed.
+}
+static std::size_t kv_cache_next_capacity(std::size_t allocated, std::size_t capacity) {
+    if (allocated == 0) return std::min(std::size_t(8), capacity);
+    return allocated + std::min(allocated, capacity - allocated);
+}
+const float* KVCache::keys() const {
+    if (precision_ != KVPrecision::FP32) return nullptr;
+    return keys_.data();
+}
+const float* KVCache::values() const {
+    if (precision_ != KVPrecision::FP32) return nullptr;
+    return values_.data();
+}
+bool KVCache::dequantize_head_range(std::size_t kv_head, std::size_t start, std::size_t length, float* scratch) const {
+    if (precision_ != KVPrecision::TurboQ4 || kv_head >= kv_heads_ || !scratch || length == 0 ||
+        start + length > length_ || length > std::numeric_limits<std::size_t>::max() / head_dim_)
+        return false;
+    for (std::size_t t = start; t < start + length; ++t) {
+        const std::size_t off = t * kv_heads_ + kv_head;
+        turboq4_dequantize(k_pack_.data() + off * pack_head_, head_dim_, k_norms_[off],
+                           scratch + (t - start) * head_dim_);
+    }
+    return true;
+}
+bool KVCache::dequantize_value_head_range(std::size_t kv_head, std::size_t start, std::size_t length, float* scratch) const {
+    if (precision_ != KVPrecision::TurboQ4 || kv_head >= kv_heads_ || !scratch || length == 0 ||
+        start + length > length_ || length > std::numeric_limits<std::size_t>::max() / head_dim_)
+        return false;
+    for (std::size_t t = start; t < start + length; ++t) {
+        const std::size_t off = t * kv_heads_ + kv_head;
+        turboq4_dequantize(v_pack_.data() + off * pack_head_, head_dim_, v_norms_[off],
+                           scratch + (t - start) * head_dim_);
+    }
+    return true;
+}
+bool KVCache::dequantize_full(std::vector<float>& keys, std::vector<float>& values) const {
+    if (precision_ != KVPrecision::TurboQ4) {
+        const auto count = length_ * width_;
+        keys.assign(keys_.data(), keys_.data() + count);
+        values.assign(values_.data(), values_.data() + count);
+        return true;
+    }
+    const std::size_t need = length_ * width_;
+    keys.resize(need); values.resize(need);
+    for (std::size_t t = 0; t < length_; ++t) {
+        for (std::size_t h = 0; h < kv_heads_; ++h) {
+            // Per-position, per-kv-head slice dequantized into the full view.
+            float* krow = keys.data() + t * width_ + h * head_dim_;
+            float* vrow = values.data() + t * width_ + h * head_dim_;
+            const std::size_t off = t * kv_heads_ + h;
+            turboq4_dequantize(k_pack_.data() + off * pack_head_, head_dim_, k_norms_[off], krow);
+            turboq4_dequantize(v_pack_.data() + off * pack_head_, head_dim_, v_norms_[off], vrow);
+        }
+    }
+    return true;
 }
 bool KVCache::append(const float* key, const float* value) {
     if (length_ == capacity_ || !key || !value) return false;
+    if (precision_ == KVPrecision::TurboQ4) {
+        const auto need = length_ + 1;
+        // Per-kv-head slice: one norm + one pack per head per position.
+        k_norms_.resize(need * kv_heads_); v_norms_.resize(need * kv_heads_);
+        k_pack_.resize(need * kv_heads_ * pack_head_); v_pack_.resize(need * kv_heads_ * pack_head_);
+        for (std::size_t h = 0; h < kv_heads_; ++h) {
+            const std::size_t off = length_ * kv_heads_ + h;
+            turboq4_quantize(key + h * head_dim_, head_dim_, &k_norms_[off],
+                             k_pack_.data() + off * pack_head_);
+            turboq4_quantize(value + h * head_dim_, head_dim_, &v_norms_[off],
+                             v_pack_.data() + off * pack_head_);
+        }
+        ++length_; return true;
+    }
     const auto needed=(length_+1)*width_;
     std::vector<float> key_copy,value_copy;
     if(needed>keys_.size() || needed>values_.size()) {
@@ -355,7 +505,7 @@ bool KVCache::append(const float* key, const float* value) {
         if(in(key,keys_) || in(key,values_)){key_copy.assign(key,key+width_);key=key_copy.data();}
         if(in(value,keys_) || in(value,values_)){value_copy.assign(value,value+width_);value=value_copy.data();}
         const auto allocated=std::min(keys_.size(),values_.size())/width_;
-        const auto next=allocated==0?std::min<std::size_t>(8,capacity_):allocated+std::min(allocated,capacity_-allocated);
+        const auto next=kv_cache_next_capacity(allocated,capacity_);
         keys_.resize(next*width_);values_.resize(next*width_);
     }
     std::copy_n(key, width_, keys_.data() + length_ * width_);
@@ -364,7 +514,152 @@ bool KVCache::append(const float* key, const float* value) {
 }
 bool KVCache::rewind(std::size_t length) {
     if (length > length_) return false;
-    length_ = length; return true;
+    length_ = length;
+    if (precision_ == KVPrecision::TurboQ4) {
+        // Trim packed storage to the live length.
+        k_norms_.resize(length * kv_heads_); v_norms_.resize(length * kv_heads_);
+        k_pack_.resize(length * kv_heads_ * pack_head_); v_pack_.resize(length * kv_heads_ * pack_head_);
+    }
+    return true;
 }
-void KVCache::reset() { length_ = 0; }
+void KVCache::reset() {
+    length_ = 0;
+    if (precision_ == KVPrecision::TurboQ4) {
+        k_norms_.clear(); v_norms_.clear(); k_pack_.clear(); v_pack_.clear();
+    }
+}
+std::uint64_t KVCache::storage_bytes() const {
+    if (precision_ == KVPrecision::TurboQ4) {
+        return std::uint64_t(length_) * kv_heads_ * (sizeof(float) + pack_head_) * 2;
+    }
+    return std::uint64_t(length_) * width_ * sizeof(float) * 2;
+}
+void KVCache::set_precision(KVPrecision precision) {
+    if (precision_ == precision) return;
+    if (length_) throw std::logic_error("reset before changing KV cache precision");
+    precision_ = precision;
+    keys_.clear(); values_.clear();
+    k_norms_.clear(); v_norms_.clear(); k_pack_.clear(); v_pack_.clear();
+}
+// ---------------------------------------------------------------------------
+// TurboQ4 packed-read attention kernels.
+// Identical two-pass arithmetic to the FP32 attention kernels (scores pass,
+// then weighted-V pass); the cache is read via dequantize_head_range/
+// dequantize_value_head_range so the engine never retains a full FP32 view.
+// Memory: packed storage + scratch_k/v (chunk * head_dim) + scores.
+bool attention_strided_packed(const float* query, const KVCache& cache, std::size_t kv_head,
+                              float* out, double* scores, std::size_t length,
+                              std::size_t chunk, float* scratch_k, float* scratch_v) {
+    const auto head_dim = cache.head_dim();
+    if (!query || !out || !scores || !scratch_k || !scratch_v || !length || !head_dim ||
+        chunk == 0 || kv_head >= cache.kv_heads() || length > cache.size() ||
+        cache.precision() != KVPrecision::TurboQ4) return false;
+    const double scale = 1.0 / std::sqrt(double(head_dim));
+    double maximum = -std::numeric_limits<double>::infinity();
+    for (std::size_t start = 0; start < length;) {
+        const auto take = std::min(chunk, length - start);
+        if (!cache.dequantize_head_range(kv_head, start, take, scratch_k)) return false;
+        for (std::size_t t = 0; t < take; ++t) {
+            double sum = 0; const auto* key = scratch_k + t * head_dim;
+#ifdef ENGINE_OPS_X86
+            static const bool avx = cpu_features().avx2;
+            if(avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
+#endif
+            for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
+            scores[start + t] = sum * scale;
+            if (!std::isfinite(scores[start + t])) return false;
+            maximum = std::max(maximum, scores[start + t]);
+        }
+        start += take;
+    }
+    double denom = 0.0;
+    auto* sums = scores + length; std::fill_n(sums, head_dim, 0.0);
+    for (std::size_t start = 0; start < length;) {
+        const auto take = std::min(chunk, length - start);
+        if (!cache.dequantize_value_head_range(kv_head, start, take, scratch_v)) return false;
+        for (std::size_t t = 0; t < take; ++t) {
+            const double w = std::exp(scores[start + t] - maximum);
+            denom += w;
+            const auto* row = scratch_v + t * head_dim;
+            for (std::size_t i = 0; i < head_dim; ++i) sums[i] += w * row[i];
+        }
+        start += take;
+    }
+    if (denom <= 0.0) return false;
+    for (std::size_t i = 0; i < head_dim; ++i) out[i] = float(sums[i] / denom);
+    return true;
+}
+
+bool attention_windowed_packed(const float* query, const KVCache& cache, std::size_t kv_head,
+                               float* out, double* scores, std::size_t total,
+                               std::size_t sinks, std::size_t window,
+                               float* scratch_k, float* scratch_v,
+                               bool v_prune, double v_margin) {
+    const auto head_dim = cache.head_dim();
+    if (!query || !out || !scores || !scratch_k || !scratch_v || !total || !head_dim ||
+        window < 1 || total > cache.size() || kv_head >= cache.kv_heads() ||
+        cache.precision() != KVPrecision::TurboQ4) return false;
+    if (!std::isfinite(v_margin)) return false;
+    const bool prune = v_prune && v_margin > 0.0;
+    const double scale = 1.0 / std::sqrt(double(head_dim));
+    const auto sink_hi = std::min(sinks, total);
+    const auto roll_lo = (total > window) ? total - window : 0;
+    const auto win_lo = std::max(sinks, roll_lo);
+    const auto win_count = (total > win_lo) ? total - win_lo : 0;
+    // scratch layout: [sinks region | window region]; each position is head_dim.
+    double maximum = -std::numeric_limits<double>::infinity();
+    if (sink_hi > 0 && !cache.dequantize_head_range(kv_head, 0, sink_hi, scratch_k)) return false;
+    if (win_count > 0 && !cache.dequantize_head_range(kv_head, win_lo, win_count, scratch_k + sink_hi * head_dim)) return false;
+    for (std::size_t t = 0; t < sink_hi; ++t) {
+        double sum = 0; const auto* key = scratch_k + t * head_dim;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx2;
+        if (avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
+#endif
+        for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
+        const double score = sum * scale;
+        if (!std::isfinite(score)) return false;
+        scores[t] = score; maximum = std::max(maximum, score);
+    }
+    for (std::size_t t = win_lo; t < total; ++t) {
+        double sum = 0; const auto* key = scratch_k + sink_hi * head_dim + (t - win_lo) * head_dim;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx2;
+        if (avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
+#endif
+        for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
+        const double score = sum * scale;
+        if (!std::isfinite(score)) return false;
+        scores[t] = score; maximum = std::max(maximum, score);
+    }
+    if (sink_hi > 0 && !cache.dequantize_value_head_range(kv_head, 0, sink_hi, scratch_v)) return false;
+    if (win_count > 0 && !cache.dequantize_value_head_range(kv_head, win_lo, win_count, scratch_v + sink_hi * head_dim)) return false;
+    double denom = 0.0;
+    for (std::size_t t = 0; t < sink_hi; ++t) {
+        // Sinks are pinned (never pruned).
+        const double w = std::exp(scores[t] - maximum);
+        scores[t] = w; denom += w;
+    }
+    for (std::size_t t = win_lo; t < total; ++t) {
+        const double w = prune && scores[t] < maximum - v_margin ? 0.0 : std::exp(scores[t] - maximum);
+        scores[t] = w; denom += w;
+    }
+    if (denom <= 0.0) return false;
+    auto* sums = scores + total; std::fill_n(sums, head_dim, 0.0);
+    for (std::size_t t = 0; t < sink_hi; ++t) {
+        const double w = scores[t];
+        if (w == 0.0) continue;
+        const auto* row = scratch_v + t * head_dim;
+        for (std::size_t i = 0; i < head_dim; ++i) sums[i] += w * row[i];
+    }
+    for (std::size_t t = win_lo; t < total; ++t) {
+        const double w = scores[t];
+        if (w == 0.0) continue;
+        const auto* row = scratch_v + sink_hi * head_dim + (t - win_lo) * head_dim;
+        for (std::size_t i = 0; i < head_dim; ++i) sums[i] += w * row[i];
+    }
+    for (std::size_t i = 0; i < head_dim; ++i) out[i] = float(sums[i] / denom);
+    return true;
+}
+
 }

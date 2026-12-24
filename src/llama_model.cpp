@@ -80,8 +80,8 @@ struct Layer {
     Matrix q,k,v,o,gate,up,down;
     std::unique_ptr<Matrix> router; // Present only for supported Llama MoE layers.
     KVCache cache;
-    Layer(std::vector<float> a,std::vector<float> f,Matrix q_,Matrix k_,Matrix v_,Matrix o_,Matrix gate_,Matrix up_,Matrix down_,std::size_t kv_width,std::size_t context)
-      : anorm(std::move(a)),fnorm(std::move(f)),q(std::move(q_)),k(std::move(k_)),v(std::move(v_)),o(std::move(o_)),gate(std::move(gate_)),up(std::move(up_)),down(std::move(down_)),cache(kv_width,context) {}
+    Layer(std::vector<float> a,std::vector<float> f,Matrix q_,Matrix k_,Matrix v_,Matrix o_,Matrix gate_,Matrix up_,Matrix down_,std::size_t kv_width,std::size_t context,std::size_t head_dim)
+      : anorm(std::move(a)),fnorm(std::move(f)),q(std::move(q_)),k(std::move(k_)),v(std::move(v_)),o(std::move(o_)),gate(std::move(gate_)),up(std::move(up_)),down(std::move(down_)),cache(kv_width,context,KVPrecision::FP32,head_dim) {}
 };
 }
 struct LlamaModel::Impl {
@@ -124,10 +124,11 @@ struct LlamaModel::Impl {
     struct Sequence {
         std::size_t position=0;
         std::vector<KVCache> caches;
-        Sequence(std::size_t count,std::size_t width,std::size_t context) {
-            caches.reserve(count);for(std::size_t i=0;i<count;++i)caches.emplace_back(width,context);
+        Sequence(std::size_t count,std::size_t width,std::size_t context,KVPrecision precision=KVPrecision::FP32,std::size_t head_dim=0) {
+            caches.reserve(count);for(std::size_t i=0;i<count;++i)caches.emplace_back(width,context,precision,head_dim);
         }
     };
+    KVPrecision kv_precision_ = KVPrecision::FP32;
     std::unordered_map<std::uint64_t,Sequence> sequences;
     bool any_position() const {
         if(pos)return true;
@@ -135,7 +136,7 @@ struct LlamaModel::Impl {
         return false;
     }
     // Reused per-instance buffers. A model is single-submitter/non-reentrant.
-    struct Scratch {std::vector<float> x,norm,q,k,v,attn,proj,gate,up,down;std::vector<double> scores;} scratch;
+    struct Scratch {std::vector<float> x,norm,q,k,v,attn,proj,gate,up,down,kv_k,kv_v;std::vector<double> scores;} scratch;
     std::vector<float> rope_cache;
     std::vector<float> moe_gate,moe_up,moe_out,moe_weights,continuous_logits;
     struct MoeWorkerScratch {std::vector<float> in,gate,up,out;std::vector<std::size_t> slots;};
@@ -255,7 +256,7 @@ struct LlamaModel::Impl {
             auto gate=expert_count?expert_matrix(prefix+"ffn_gate_exps.weight",width,hidden):matrix(prefix+"ffn_gate.weight",width,hidden);
             auto up=expert_count?expert_matrix(prefix+"ffn_up_exps.weight",width,hidden):matrix(prefix+"ffn_up.weight",width,hidden);
             auto down=expert_count?expert_matrix(prefix+"ffn_down_exps.weight",hidden,width):matrix(prefix+"ffn_down.weight",hidden,width);
-            layers.emplace_back(std::move(a),std::move(f),std::move(q),std::move(k),std::move(v),std::move(o),std::move(gate),std::move(up),std::move(down),kv_width,context);
+            layers.emplace_back(std::move(a),std::move(f),std::move(q),std::move(k),std::move(v),std::move(o),std::move(gate),std::move(up),std::move(down),kv_width,context,head_dim);
             if(expert_split_hidden && (!expert_count || expert_split_hidden>=hidden || expert_split_hidden%layers.back().down.column_block()))
                 throw std::invalid_argument("expert split must be within hidden width and quantization aligned");
             if(qwen3moe){layers.back().qnorm=norm(prefix+"attn_q_norm.weight",head_dim);layers.back().knorm=norm(prefix+"attn_k_norm.weight",head_dim);}
@@ -674,7 +675,7 @@ struct LlamaModel::Impl {
         const auto n=tokens.size(), start=pos;
         if(n>std::numeric_limits<std::size_t>::max()/std::max({width,hidden,q_width,kv_width}))
             throw std::overflow_error("prefill scratch dimensions overflow");
-        auto& [x,norm,q,k,v,attn,proj,gate,up,down,scores]=scratch;
+        auto& [x,norm,q,k,v,attn,proj,gate,up,down,kv_k,kv_v,scores]=scratch;
         { TraceScope scope(trace,TraceOp::Scratch);
           x.resize(n*width);norm.resize(n*width);q.resize(n*q_width);k.resize(n*kv_width);v.resize(n*kv_width);
           attn.resize(n*q_width);proj.resize(n*width);gate.resize(n*hidden);up.resize(n*hidden);down.resize(n*width); }
@@ -727,24 +728,42 @@ struct LlamaModel::Impl {
                   observe_prefill("Qcur",li,q.data(),q_width,n);
                   observe_prefill("Kcur",li,k.data(),kv_width,n);
                   observe_prefill("Vcur",li,v.data(),kv_width,n);
+                  // TurboQ4: dequantize the per-head slice into scratch (live
+                  // view, never persistent) and read from it. The packed cache
+                  // is the persistent state; no full FP32 view is retained.
+                  const bool tq4 = l.cache.precision() == KVPrecision::TurboQ4;
+                  if (tq4) {
+                      const auto view_len = start + n;
+                      kv_k.resize(view_len * head_dim); kv_v.resize(view_len * head_dim);
+                  }
+                  std::size_t last_kh = std::numeric_limits<std::size_t>::max();
                   for(std::size_t h=0;h<heads;++h) {
                     const auto kh=h/(heads/kv_heads);
+                    const float* keys = l.cache.keys() + (tq4 ? 0 : kh * head_dim);
+                    const float* values = l.cache.values() + (tq4 ? 0 : kh * head_dim);
+                    const auto kv_stride = tq4 ? head_dim : kv_width;
+                    if (tq4 && kh != last_kh) {
+                        if(!l.cache.dequantize_head_range(kh, 0, start + n, kv_k.data())) throw std::runtime_error("invalid packed attention (keys)");
+                        if(!l.cache.dequantize_value_head_range(kh, 0, start + n, kv_v.data())) throw std::runtime_error("invalid packed attention (values)");
+                        last_kh = kh;
+                    }
+                    if (tq4) { keys = kv_k.data(); values = kv_v.data(); }
                     if(windowed_window) {
                         if(prefill_attention==PrefillAttention::Strided) {
                             for(std::size_t t=0;t<n;++t) {
-                                if(!attention_windowed(q.data()+t*q_width+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
-                                    attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,windowed_sinks,windowed_window,head_dim,kv_width)) throw std::runtime_error("invalid windowed sink attention");
+                                if(!attention_windowed(q.data()+t*q_width+h*head_dim,keys,values,
+                                    attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,windowed_sinks,windowed_window,head_dim,kv_stride)) throw std::runtime_error("invalid windowed sink attention");
                             }
                         } else {
-                            if(!attention_windowed_causal(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
-                                attn.data()+h*head_dim,scores.data(),n,start,windowed_sinks,windowed_window,head_dim,q_width,kv_width)) throw std::runtime_error("invalid windowed sink attention");
+                            if(!attention_windowed_causal(q.data()+h*head_dim,keys,values,
+                                attn.data()+h*head_dim,scores.data(),n,start,windowed_sinks,windowed_window,head_dim,q_width,kv_stride)) throw std::runtime_error("invalid windowed sink attention");
                         }
                     } else if(prefill_attention==PrefillAttention::TiledOnline) {
-                        if(!attention_tiled_causal(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
-                            attn.data()+h*head_dim,scores.data(),n,start,head_dim,q_width,kv_width)) throw std::runtime_error("invalid tiled attention");
+                        if(!attention_tiled_causal(q.data()+h*head_dim,keys,values,
+                            attn.data()+h*head_dim,scores.data(),n,start,head_dim,q_width,kv_stride)) throw std::runtime_error("invalid tiled attention");
                     } else for(std::size_t t=0;t<n;++t) {
-                        if(!attention_strided(q.data()+t*q_width+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,
-                            attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,head_dim,kv_width)) throw std::runtime_error("invalid attention");
+                        if(!attention_strided(q.data()+t*q_width+h*head_dim,keys,values,
+                            attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,head_dim,kv_stride)) throw std::runtime_error("invalid attention");
                     }
                   }
                 }
@@ -812,7 +831,7 @@ struct LlamaModel::Impl {
             auto position=it->second.position+count++;seq.push_back(&it->second);rowpos.push_back(position);maxpos=std::max(maxpos,position);
         }
         if(maxpos>std::numeric_limits<std::size_t>::max()-1-head_dim)throw std::overflow_error("attention scratch overflow");
-        auto& [x,norm,q,k,v,attn,proj,gate,up,down,scores]=scratch;
+        auto& [x,norm,q,k,v,attn,proj,gate,up,down,kv_k,kv_v,scores]=scratch;
         x.resize(n*width);norm.resize(n*width);q.resize(n*q_width);k.resize(n*kv_width);v.resize(n*kv_width);
         attn.resize(n*q_width);proj.resize(n*width);gate.resize(n*hidden);up.resize(n*hidden);down.resize(n*width);
         scores.resize(maxpos+1+head_dim);
@@ -839,14 +858,32 @@ struct LlamaModel::Impl {
                     prepare_qk(l,q.data()+t*q_width,k.data()+t*kv_width,a);
                     auto& cache=seq[t]->caches[li];
                     if(cache.size()!=rowpos[t] || !cache.append(k.data()+t*kv_width,v.data()+t*kv_width))throw std::runtime_error("sequence KV append failed");
+                    const bool tq4 = cache.precision() == KVPrecision::TurboQ4;
+                    if (tq4) {
+                        if (windowed_window) {
+                            kv_k.resize((windowed_sinks + windowed_window) * head_dim);
+                            kv_v.resize((windowed_sinks + windowed_window) * head_dim);
+                        } else {
+                            kv_k.resize(128 * head_dim); kv_v.resize(128 * head_dim);
+                        }
+                    }
                     for(std::size_t h=0;h<heads;++h) {
                         const auto kh=h/(heads/kv_heads);
-                        const bool ok = windowed_window
-                            ? attention_windowed(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
-                                attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,windowed_sinks,windowed_window,head_dim,kv_width,
-                                v_prune_margin>0.f,v_prune_margin)
-                            : attention_strided(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
-                                attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,head_dim,kv_width);
+                        const bool ok = tq4
+                            ? (windowed_window
+                                ? attention_windowed_packed(q.data()+t*q_width+h*head_dim, cache, kh,
+                                    attn.data()+t*q_width+h*head_dim, scores.data(), rowpos[t]+1,
+                                    windowed_sinks, windowed_window, kv_k.data(), kv_v.data(),
+                                    v_prune_margin > 0.f, v_prune_margin)
+                                : attention_strided_packed(q.data()+t*q_width+h*head_dim, cache, kh,
+                                    attn.data()+t*q_width+h*head_dim, scores.data(), rowpos[t]+1,
+                                    128, kv_k.data(), kv_v.data()))
+                            : (windowed_window
+                                ? attention_windowed(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
+                                    attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,windowed_sinks,windowed_window,head_dim,kv_width,
+                                    v_prune_margin>0.f,v_prune_margin)
+                                : attention_strided(q.data()+t*q_width+h*head_dim,cache.keys()+kh*head_dim,cache.values()+kh*head_dim,
+                                    attn.data()+t*q_width+h*head_dim,scores.data(),rowpos[t]+1,head_dim,kv_width));
                         if(!ok)throw std::runtime_error("invalid sequence attention");
                     }
                  }}
@@ -917,7 +954,7 @@ struct LlamaModel::Impl {
     }
     std::vector<float> step(std::int32_t token,bool want_logits=true) {
         if(token<0 || std::size_t(token)>=vocab || pos>=context) throw std::out_of_range("token or context out of range");
-        auto& [x,norm,q,k,v,attn,proj,gate,up,down,scores]=scratch;
+        auto& [x,norm,q,k,v,attn,proj,gate,up,down,kv_k,kv_v,scores]=scratch;
         std::vector<float> logits;
         { TraceScope scope(trace,TraceOp::Scratch); x.resize(width);norm.resize(width);q.resize(q_width);k.resize(kv_width);v.resize(kv_width);attn.resize(q_width);proj.resize(width);gate.resize(hidden);up.resize(hidden);down.resize(width);if(want_logits) logits.resize(vocab); }
         if(pos+1>std::numeric_limits<std::size_t>::max()-head_dim) throw std::overflow_error("attention scratch overflow");
@@ -938,13 +975,34 @@ struct LlamaModel::Impl {
                 observe("Qcur",li,q.data(),q_width);observe("Kcur",li,k.data(),kv_width);observe("Vcur",li,v.data(),kv_width);
                 if(!l.cache.append(k.data(),v.data())) throw std::runtime_error("KV cache append failed");
                 { TraceScope scope(trace,TraceOp::Attention);
+                const bool tq4 = l.cache.precision() == KVPrecision::TurboQ4;
+                if (tq4) {
+                    if (split_history_attention && pool && pool->size() > 1 && !windowed_window) {
+                        // split-history path: dequantize the full head slice
+                        // into scratch, never into persistent engine memory.
+                        kv_k.resize((pos + 1) * head_dim); kv_v.resize((pos + 1) * head_dim);
+                    } else if (windowed_window) {
+                        kv_k.resize((windowed_sinks + windowed_window) * head_dim);
+                        kv_v.resize((windowed_sinks + windowed_window) * head_dim);
+                    } else {
+                        kv_k.resize(128 * head_dim); kv_v.resize(128 * head_dim);
+                    }
+                }
                 for(std::size_t h=0;h<heads;++h) {
                     auto kh=h/(heads/kv_heads);
-                    const bool ok = windowed_window
-                        ? attention_windowed(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,windowed_sinks,windowed_window,head_dim,kv_width,v_prune_margin>0.f,v_prune_margin)
-                        : (split_history_attention && pool && pool->size()>1
-                            ? attention_split_history(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,pos+1,head_dim,kv_width,*pool)
-                            : attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width));
+                    const bool ok = tq4
+                        ? (windowed_window
+                            ? attention_windowed_packed(q.data()+h*head_dim,l.cache,kh,attn.data()+h*head_dim,scores.data(),pos+1,windowed_sinks,windowed_window,kv_k.data(),kv_v.data(),v_prune_margin>0.f,v_prune_margin)
+                            : (split_history_attention && pool && pool->size()>1
+                                ? l.cache.dequantize_head_range(kh, 0, pos + 1, kv_k.data()) &&
+                                  l.cache.dequantize_value_head_range(kh, 0, pos + 1, kv_v.data()) &&
+                                  attention_split_history(q.data()+h*head_dim,kv_k.data(),kv_v.data(),attn.data()+h*head_dim,pos+1,head_dim,head_dim,*pool)
+                                : attention_strided_packed(q.data()+h*head_dim,l.cache,kh,attn.data()+h*head_dim,scores.data(),pos+1,128,kv_k.data(),kv_v.data())))
+                        : (windowed_window
+                            ? attention_windowed(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,windowed_sinks,windowed_window,head_dim,kv_width,v_prune_margin>0.f,v_prune_margin)
+                            : (split_history_attention && pool && pool->size()>1
+                                ? attention_split_history(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,pos+1,head_dim,kv_width,*pool)
+                                : attention_strided(q.data()+h*head_dim,l.cache.keys()+kh*head_dim,l.cache.values()+kh*head_dim,attn.data()+h*head_dim,scores.data(),pos+1,head_dim,kv_width)));
                     if(!ok)throw std::runtime_error("invalid attention");
                 }
                 }
@@ -1039,9 +1097,22 @@ void LlamaModel::rewind(std::size_t position) {
     for(auto& l:impl_->layers)l.cache.rewind(position);
     impl_->pos=position;
 }
+void LlamaModel::set_kv_precision(KVPrecision precision) {
+    for(auto& l:impl_->layers)if(l.cache.size())throw std::logic_error("cannot change KV precision with committed KV");
+    for(auto& kv:impl_->sequences)for(auto& c:kv.second.caches)if(c.size())throw std::logic_error("cannot change KV precision with committed KV");
+    impl_->kv_precision_ = precision;
+    for(auto& l:impl_->layers)l.cache.set_precision(precision);
+    for(auto& kv:impl_->sequences)for(auto& c:kv.second.caches)c.set_precision(precision);
+}
+KVPrecision LlamaModel::kv_precision() const {return impl_->kv_precision_;}
+std::uint64_t LlamaModel::kv_storage_bytes() const {
+    std::uint64_t total = 0;
+    for (const auto& l : impl_->layers) total += l.cache.storage_bytes();
+    return total;
+}
 void LlamaModel::create_sequence(std::uint64_t id) {
     if(impl_->sequences.count(id))throw std::invalid_argument("sequence already exists");
-    impl_->sequences.emplace(std::piecewise_construct,std::forward_as_tuple(id),std::forward_as_tuple(impl_->layers.size(),impl_->kv_width,impl_->context));
+    impl_->sequences.emplace(std::piecewise_construct,std::forward_as_tuple(id),std::forward_as_tuple(impl_->layers.size(),impl_->kv_width,impl_->context,impl_->kv_precision_,impl_->head_dim));
 }
 void LlamaModel::remove_sequence(std::uint64_t id) {if(!impl_->sequences.erase(id))throw std::out_of_range("unknown sequence");}
 void LlamaModel::reset_sequence(std::uint64_t id) {auto& s=impl_->sequences.at(id);for(auto& c:s.caches)c.reset();s.position=0;}
@@ -1077,6 +1148,7 @@ void LlamaModel::copy_sequence_kv(std::uint64_t id,std::size_t layer,std::vector
     const auto& state=impl_->sequences.at(id);if(layer>=state.caches.size())throw std::out_of_range("invalid KV layer");
     const auto& c=state.caches[layer];const auto count=c.size()*impl_->kv_width;
     if(!count){keys.clear();values.clear();return;}
+    if(c.precision() == KVPrecision::TurboQ4) { if (!c.dequantize_full(keys, values)) throw std::runtime_error("KV dequantize failed"); return; }
     keys.assign(c.keys(),c.keys()+count);values.assign(c.values(),c.values()+count);
 }
 std::vector<std::vector<float>> LlamaModel::decode_sequences(const std::vector<SequenceToken>& batch) {
@@ -1111,6 +1183,7 @@ void LlamaModel::copy_kv_cache(std::size_t layer,std::vector<float>& keys,std::v
     const auto& cache=impl_->layers[layer].cache;
     const auto count=cache.size()*impl_->kv_width;
     if(!count){keys.clear();values.clear();return;}
+    if(cache.precision() == KVPrecision::TurboQ4) { if (!cache.dequantize_full(keys, values)) throw std::runtime_error("KV dequantize failed"); return; }
     keys.assign(cache.keys(),cache.keys()+count); values.assign(cache.values(),cache.values()+count);
 }
 void LlamaModel::set_trace(Trace* trace) { impl_->trace=trace; if(impl_->pool) impl_->pool->set_trace(trace); }
