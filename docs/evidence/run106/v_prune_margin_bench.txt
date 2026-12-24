@@ -1,0 +1,20 @@
+=== V-pruning margin measurement ===
+command: ./v_prune_margin_bench google_drive/tinyllama-15M-stories-Q3_K_M.gguf --margins 0.25,0.5,1.0,2.0 --max-tokens 16 --decode 4 --threads 2 --working-set 256
+model_sha256: 58e4a0c44851897f4007f9c9018822348f7d74851790fa0ea1370ed82c36e003
+git_head: 309636f3f500b6e67a540ec8b8fdb91fbccb30de
+=== V-pruning margin measurement (default-exact vs windowed+margin) ===
+machine_cpu= Intel(R) Xeon(R) Processor @ 2.60GHz
+git_head=309636f3f500b6e67a540ec8b8fdb91fbccb30de
+model=google_drive/tinyllama-15M-stories-Q3_K_M.gguf
+counts: prefill=16 decode=4 threads=2 working_set=268435456 context=24 (window>=context: windowed pipeline is exact; ONLY V-pruning varies)
+
+margin | KL(ref->flag) | argmax_identity | argmax_matches/total | max|delta| | prefill_max|delta| | positions
+--------+-----------------+-----------------+----------------------+------------+------------------+----------
+  0.25 |        0.736574 |             0.8 | 4/5 |    8.14658 |                0 | 5
+   0.5 |        0.466584 |             0.8 | 4/5 |    6.20808 |                0 | 5
+     1 |        0.252078 |             0.8 | 4/5 |    5.48813 |                0 | 5
+     2 |       0.0818103 |             0.8 | 4/5 |    2.23843 |                0 | 5
+
+Prefill max|delta| must be 0.0: prefill never prunes (exact pipeline).
+argmax_identity counts positions whose argmax matches the default-exact baseline;
+this is NOT a parity claim — it is a drift measurement (approximation, decode-time).
