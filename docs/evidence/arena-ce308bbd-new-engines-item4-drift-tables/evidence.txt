@@ -1,0 +1,9 @@
+=== drift_table self-test ===
+=== SELF-TEST (synthetic measurement math, NOT a model measurement) ===
+identical: kl=0 max_abs_delta=0 argmax_match=PASS
+perturbed (+5.0 on one logit): kl=2.41744 max_abs_delta=5 argmax_match=CHANGED
+SELF-TEST PASS (measurement math plumbing proven)
+exit=0
+
+=== CLI without model (fail-closed path) ===
+exit=1
