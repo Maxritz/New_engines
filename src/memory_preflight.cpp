@@ -4,6 +4,12 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace engine::cpu {
 
@@ -26,7 +32,12 @@ static std::uint64_t parse_kb_line(const std::string& line, std::uint64_t* out) 
 }
 
 std::uint64_t read_available_memory_bytes() noexcept {
-#ifndef __linux__
+#ifdef _WIN32
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    if (!GlobalMemoryStatusEx(&status)) return 0;
+    return static_cast<std::uint64_t>(status.ullAvailPhys);
+#elif !defined(__linux__)
     return 0;  // unsupported platform: no reliable source — caller must fail closed
 #else
     std::ifstream in("/proc/meminfo");
@@ -65,7 +76,7 @@ PreflightResult check_preflight_impl(const PreflightOptions& options,
     if (!source_available) {
         result.ok = false;
         result.reason = "unavailable-source";
-        result.message = "memory preflight source unavailable (unsupported platform or unreadable /proc/meminfo); refusing to load (fail-closed). Set NEW_ENGINE_PREFLIGHT_OVERRIDE=1 to override — this will be printed as a notice every load";
+        result.message = "memory preflight source unavailable (unsupported platform or unreadable OS memory source); refusing to load (fail-closed). Set NEW_ENGINE_PREFLIGHT_OVERRIDE=1 to override — this will be printed as a notice every load";
         return result;
     }
 

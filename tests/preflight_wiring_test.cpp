@@ -35,10 +35,10 @@ static void check_refused(const char* path, std::uint64_t limit, const char* mod
 
 int main() {
     try {
-        // 8 GiB weight cap exceeds ~3.7 GiB available RAM on this host.
-        check_refused("does-not-exist.gguf", 8ull << 30, "llama");
-        check_refused("does-not-exist.gguf", 8ull << 30, "falcon");
-        check_refused("does-not-exist.gguf", 8ull << 30, "qwen35");
+        // A 1 PiB weight cap exceeds any real host's available RAM.
+        check_refused("does-not-exist.gguf", 1ull << 50, "llama");
+        check_refused("does-not-exist.gguf", 1ull << 50, "falcon");
+        check_refused("does-not-exist.gguf", 1ull << 50, "qwen35");
         std::cout << "preflight wiring test passed (all three model ctors refuse oversized load)\n";
         return 0;
     } catch (const std::exception& e) {
