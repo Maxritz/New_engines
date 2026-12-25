@@ -319,6 +319,44 @@ void test_int8_kquant_parity() {
     }
 }
 
+void test_gemv_q2_k_simd() {
+    using namespace engine::cpu;
+    const std::size_t rows = 32, cols = 1024, blocks = cols / 256;
+    std::mt19937 rng(777);
+    std::vector<std::uint8_t> w(rows * blocks * 84);
+    for (auto& byte : w) byte = static_cast<std::uint8_t>(rng() & 0xff);
+    for (std::size_t i = 0; i < rows * blocks; ++i) {
+        std::uint16_t d = 0x2c00, m = 0x2800;
+        std::memcpy(&w[i * 84 + 80], &d, 2);
+        std::memcpy(&w[i * 84 + 82], &m, 2);
+    }
+    std::vector<float> x(cols), ref(rows), got(rows);
+    for (auto& v : x) v = float(int(rng() % 2001) - 1000) / 500.f;
+
+    check(!gemv_q2_k(nullptr, x.data(), got.data(), rows, cols), "gemv_q2_k null weights");
+    check(!gemv_q2_k(w.data(), x.data(), got.data(), rows, 128), "gemv_q2_k bad cols");
+    check(gemv_q2_k_scalar(w.data(), x.data(), ref.data(), rows, cols), "gemv_q2_k_scalar");
+    check(gemv_q2_k(w.data(), x.data(), got.data(), rows, cols), "gemv_q2_k");
+
+    float max_rel_to_gross = 0.f;
+    for (std::size_t r = 0; r < rows; ++r) {
+        double oracle = 0.0, gross = 0.0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            float dec[256];
+            check(dequant_k_block(10, w.data() + (r * blocks + b) * 84, dec), "dequant_k_block Q2_K");
+            for (std::size_t j = 0; j < 256; ++j) {
+                const double term = double(dec[j]) * double(x[b * 256 + j]);
+                oracle += term;
+                gross += std::fabs(term);
+            }
+        }
+        const float rel = static_cast<float>(std::fabs(double(got[r]) - oracle) / std::max(gross, 1.0));
+        max_rel_to_gross = std::max(max_rel_to_gross, rel);
+        check(std::fabs(got[r] - ref[r]) < 1e-4f, "gemv_q2_k SIMD abs diff vs scalar");
+    }
+    check(max_rel_to_gross < 1e-6f, "gemv_q2_k SIMD parity vs FP64 oracle");
+}
+
 void test_dflash_schema() {
     const std::string valid = "kraken_p3_dflash_valid.gguf";
     const std::string bad_arch = "kraken_p3_dflash_bad_arch.gguf";
@@ -397,6 +435,7 @@ int main() {
               << " avx512vnni=" << f.avx512vnni << '\n';
     test_gqa_head_blocked();
     test_int8_kquant_parity();
+    test_gemv_q2_k_simd();
     test_dflash_schema();
     test_qwen35_mtp_head_info();
     std::cout << "kraken_p3_test passed\n";

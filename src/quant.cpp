@@ -1947,9 +1947,6 @@ bool gemv_q2_k_scalar(const std::uint8_t* a, const float* x, float* y, std::size
     }
     return true;
 }
-bool gemv_q2_k(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
-    return gemv_q2_k_scalar(a, x, y, rows, cols);
-}
 const char* quant_int8_backend_name() {
 #ifdef ENGINE_QUANT_X86
     static const bool avx512vnni = has_avx512_vnni();
@@ -2415,7 +2412,167 @@ static bool gemv_q3_k_avx1(const std::uint8_t* a, const float* x, float* y, std:
     }
     return true;
 }
+__attribute__((target("avx2,fma")))
+static bool gemv_q2_k_avx(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 84;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    if (rows && cols && (!a || !x || !y)) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask3 = _mm_set1_epi8(3);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* scales = p;
+            const auto* qs = p + 16;
+            const float d = fp16_to_fp32(p + 80);
+            const float dmin = fp16_to_fp32(p + 82);
+            std::size_t is = 0, out_i = 0;
+            for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+                const __m128i q_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32));
+                const __m128i q_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32 + 16));
+                for (int shift = 0; shift < 8; shift += 2) {
+                    const __m128i ql = _mm_and_si128(_mm_srli_epi16(q_lo, shift), mask3);
+                    const __m128i qh = _mm_and_si128(_mm_srli_epi16(q_hi, shift), mask3);
+                    const __m256 dl0 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml0 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v0 = x + b * 256 + out_i;
+                    const __m256 w0 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(ql)), dl0, ml0);
+                    const __m256 w1 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(ql, 8))), dl0, ml0);
+                    s0 = _mm256_fmadd_ps(w0, _mm256_loadu_ps(v0), s0);
+                    s1 = _mm256_fmadd_ps(w1, _mm256_loadu_ps(v0 + 8), s1);
+                    out_i += 16;
+
+                    const __m256 dl1 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml1 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v1 = x + b * 256 + out_i;
+                    const __m256 w2 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(qh)), dl1, ml1);
+                    const __m256 w3 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(qh, 8))), dl1, ml1);
+                    s0 = _mm256_fmadd_ps(w2, _mm256_loadu_ps(v1), s0);
+                    s1 = _mm256_fmadd_ps(w3, _mm256_loadu_ps(v1 + 8), s1);
+                    out_i += 16;
+                }
+            }
+        }
+        y[r] = sum8(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+
+__attribute__((target("avx2,fma,f16c")))
+static bool gemv_q2_k_avx_f16c(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 84;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    if (rows && cols && (!a || !x || !y)) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask3 = _mm_set1_epi8(3);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* scales = p;
+            const auto* qs = p + 16;
+            const float d = fp16_to_fp32_f16c(p + 80);
+            const float dmin = fp16_to_fp32_f16c(p + 82);
+            std::size_t is = 0, out_i = 0;
+            for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+                const __m128i q_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32));
+                const __m128i q_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32 + 16));
+                for (int shift = 0; shift < 8; shift += 2) {
+                    const __m128i ql = _mm_and_si128(_mm_srli_epi16(q_lo, shift), mask3);
+                    const __m128i qh = _mm_and_si128(_mm_srli_epi16(q_hi, shift), mask3);
+                    const __m256 dl0 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml0 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v0 = x + b * 256 + out_i;
+                    const __m256 w0 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(ql)), dl0, ml0);
+                    const __m256 w1 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(ql, 8))), dl0, ml0);
+                    s0 = _mm256_fmadd_ps(w0, _mm256_loadu_ps(v0), s0);
+                    s1 = _mm256_fmadd_ps(w1, _mm256_loadu_ps(v0 + 8), s1);
+                    out_i += 16;
+
+                    const __m256 dl1 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml1 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v1 = x + b * 256 + out_i;
+                    const __m256 w2 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(qh)), dl1, ml1);
+                    const __m256 w3 = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_cvtepu8_epi32(_mm_srli_si128(qh, 8))), dl1, ml1);
+                    s0 = _mm256_fmadd_ps(w2, _mm256_loadu_ps(v1), s0);
+                    s1 = _mm256_fmadd_ps(w3, _mm256_loadu_ps(v1 + 8), s1);
+                    out_i += 16;
+                }
+            }
+        }
+        y[r] = sum8(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_q2_k_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 84;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    if (rows && cols && (!a || !x || !y)) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask3 = _mm_set1_epi8(3);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* scales = p;
+            const auto* qs = p + 16;
+            const float d = fp16_to_fp32_avx1(p + 80);
+            const float dmin = fp16_to_fp32_avx1(p + 82);
+            std::size_t is = 0, out_i = 0;
+            for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+                const __m128i q_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32));
+                const __m128i q_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32 + 16));
+                for (int shift = 0; shift < 8; shift += 2) {
+                    const __m128i ql = _mm_and_si128(_mm_srli_epi16(q_lo, shift), mask3);
+                    const __m128i qh = _mm_and_si128(_mm_srli_epi16(q_hi, shift), mask3);
+                    const __m256 dl0 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml0 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v0 = x + b * 256 + out_i;
+                    const __m256 q0f = cvt8_i32_to_ps_avx1(_mm_cvtepu8_epi32(ql), _mm_cvtepu8_epi32(_mm_srli_si128(ql, 4)));
+                    const __m256 q1f = cvt8_i32_to_ps_avx1(_mm_cvtepu8_epi32(_mm_srli_si128(ql, 8)), _mm_cvtepu8_epi32(_mm_srli_si128(ql, 12)));
+                    s0 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(q0f, dl0), ml0), _mm256_loadu_ps(v0), s0);
+                    s1 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(q1f, dl0), ml0), _mm256_loadu_ps(v0 + 8), s1);
+                    out_i += 16;
+
+                    const __m256 dl1 = _mm256_set1_ps(d * float(scales[is] & 15));
+                    const __m256 ml1 = _mm256_set1_ps(dmin * float(scales[is] >> 4));
+                    ++is;
+                    const float* v1 = x + b * 256 + out_i;
+                    const __m256 q2f = cvt8_i32_to_ps_avx1(_mm_cvtepu8_epi32(qh), _mm_cvtepu8_epi32(_mm_srli_si128(qh, 4)));
+                    const __m256 q3f = cvt8_i32_to_ps_avx1(_mm_cvtepu8_epi32(_mm_srli_si128(qh, 8)), _mm_cvtepu8_epi32(_mm_srli_si128(qh, 12)));
+                    s0 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(q2f, dl1), ml1), _mm256_loadu_ps(v1), s0);
+                    s1 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(q3f, dl1), ml1), _mm256_loadu_ps(v1 + 8), s1);
+                    out_i += 16;
+                }
+            }
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
 #endif
+bool gemv_q2_k(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx = has_avx2_fma();
+    static const bool f16c = avx && cpu_features().f16c;
+    static const bool avx1 = has_avx1_sse42();
+    if (f16c) return gemv_q2_k_avx_f16c(a, x, y, rows, cols);
+    if (avx) return gemv_q2_k_avx(a, x, y, rows, cols);
+    if (avx1) return gemv_q2_k_avx1(a, x, y, rows, cols);
+#endif
+    return gemv_q2_k_scalar(a, x, y, rows, cols);
+}
 bool gemv_iq4_xs(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
