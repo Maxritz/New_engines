@@ -79,7 +79,7 @@ void Matrix::multiply_batch_column_rows(const float* input,float* output,std::si
     slice.bytes.resize(rows*slice_bytes);
     for(std::size_t r=0;r<rows;++r){
         const auto off=(first+r)*row_bytes_+start_bytes;
-        if(file_cache_){auto bytes=file_cache_->read(file_offset_+off,slice_bytes,priority);std::copy(bytes.begin(),bytes.end(),slice.bytes.begin()+r*slice_bytes);}
+        if(file_cache_)file_cache_->read_into(file_offset_+off,slice_bytes,slice.bytes.data()+r*slice_bytes,priority);
         else std::copy_n(data_.bytes.data()+off,slice_bytes,slice.bytes.data()+r*slice_bytes);
     }
     Matrix part(std::move(slice));part.set_q4k_scale_cache(q4k_scale_cache_);part.multiply_batch(input,output,batch);
@@ -96,7 +96,7 @@ void Matrix::multiply_q8_column_rows(const Q8ActivationBlock* input,float* outpu
     gguf::TensorData slice;slice.descriptor=data_.descriptor;slice.descriptor.dimensions={columns,rows};slice.descriptor.byte_size=rows*slice_bytes;
     slice.bytes.resize(rows*slice_bytes);
     for(std::size_t r=0;r<rows;++r){const auto off=(first+r)*row_bytes_+start_bytes;
-        if(file_cache_){auto bytes=file_cache_->read(file_offset_+off,slice_bytes,priority);std::copy(bytes.begin(),bytes.end(),slice.bytes.begin()+r*slice_bytes);}
+        if(file_cache_)file_cache_->read_into(file_offset_+off,slice_bytes,slice.bytes.data()+r*slice_bytes,priority);
         else std::copy_n(data_.bytes.data()+off,slice_bytes,slice.bytes.data()+r*slice_bytes);
     }
     Matrix part(std::move(slice));part.set_q4k_scale_cache(q4k_scale_cache_);part.multiply_q8(input,output,batch);
@@ -118,9 +118,8 @@ void Matrix::multiply_q8_split_rows(const Q8ActivationBlock* input,float* output
         gguf::TensorData tile;tile.descriptor=data_.descriptor;tile.descriptor.dimensions={cols_,nr};
         tile.descriptor.byte_size=nr*row_bytes_;tile.bytes.resize(nr*row_bytes_);
         for(std::size_t r=0;r<nr;++r){const auto off=(first+begin+r)*row_bytes_;auto* dst=tile.bytes.data()+r*row_bytes_;
-            if(file_cache_){auto top=file_cache_->read(file_offset_+off,top_bytes,true);
-                auto bottom=file_cache_->read(file_offset_+off+top_bytes,bottom_bytes,false,false);
-                std::copy(top.begin(),top.end(),dst);std::copy(bottom.begin(),bottom.end(),dst+top_bytes);}
+            if(file_cache_){file_cache_->read_into(file_offset_+off,top_bytes,dst,true);
+                file_cache_->read_into(file_offset_+off+top_bytes,bottom_bytes,dst+top_bytes,false,false);}
             else std::copy_n(data_.bytes.data()+off,row_bytes_,dst);
         }
         Matrix part(std::move(tile));part.set_q4k_scale_cache(q4k_scale_cache_);
@@ -578,7 +577,8 @@ void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t co
         if(!input || !output)throw std::invalid_argument("null matrix batch");
         gguf::TensorData slice; slice.descriptor=data_.descriptor;
         slice.descriptor.dimensions={cols_,row_count};slice.descriptor.byte_size=row_count*row_bytes_;
-        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_,priority);
+        slice.bytes.resize(row_count*row_bytes_);
+        file_cache_->read_into(file_offset_+first_row*row_bytes_,row_count*row_bytes_,slice.bytes.data(),priority);
         Matrix resident(std::move(slice));resident.set_q4k_scale_cache(q4k_scale_cache_);
         resident.multiply_batch_rows(input,output,count,0,row_count,conversion);return;
     }
@@ -653,7 +653,8 @@ void Matrix::multiply_q8_rows(const Q8ActivationBlock* packed,float* output,std:
         if(!count || !row_count)return;
         gguf::TensorData slice; slice.descriptor=data_.descriptor;
         slice.descriptor.dimensions={cols_,row_count};slice.descriptor.byte_size=row_count*row_bytes_;
-        slice.bytes=file_cache_->read(file_offset_+first_row*row_bytes_,row_count*row_bytes_,priority);
+        slice.bytes.resize(row_count*row_bytes_);
+        file_cache_->read_into(file_offset_+first_row*row_bytes_,row_count*row_bytes_,slice.bytes.data(),priority);
         Matrix resident(std::move(slice));resident.set_q4k_scale_cache(q4k_scale_cache_);
         resident.multiply_q8_rows(packed,output,count,0,row_count);return;
     }
