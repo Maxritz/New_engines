@@ -359,8 +359,8 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     switch(data_.descriptor.type) {
     case 2: gemv_q4_0(p,input,output,count,cols_); return;
     case 8: gemv_q8_0(p,input,output,count,cols_); return;
-    case 11: gemv_q3_k_scalar(p,input,output,count,cols_); return;
-    case 23: gemv_iq4_xs_scalar(p,input,output,count,cols_); return;
+    case 11: gemv_q3_k(p,input,output,count,cols_); return;
+    case 23: gemv_iq4_xs(p,input,output,count,cols_); return;
     case 20: gemv_iq4_nl(p,input,output,count,cols_); return;
     case 6: gemv_q5_0(p,input,output,count,cols_); return;
     case 7: gemv_q5_1(p,input,output,count,cols_); return;
@@ -479,6 +479,39 @@ static void q6_f32_gemm4(const std::uint8_t* weights,const float* input,float* o
         }
     }
 }
+// Q6_K nibble/high-bit expansion is shared across four FP32 token dots (F16C scale).
+__attribute__((target("avx2,fma,f16c")))
+static void q6_f32_gemm4_f16c(const std::uint8_t* weights,const float* input,float* output,std::size_t rows,std::size_t cols,std::size_t stride) {
+    const auto blocks=cols/256;const auto mask15=_mm256_set1_epi8(15),mask3=_mm256_set1_epi8(3);
+    for(std::size_t r=0;r<rows;++r) {
+        __m256 sums[4]={_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps(),_mm256_setzero_ps()};
+        for(std::size_t b=0;b<blocks;++b) {
+            const auto* p=weights+(r*blocks+b)*210;
+            std::uint16_t dh;std::memcpy(&dh,p+208,2);const float d=_cvtsh_ss(dh);
+            for(std::size_t g=0;g<8;++g) {
+                const auto half=g/4,part=g%4;
+                auto lo=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+half*64+(part%2)*32));
+                if(part>=2)lo=_mm256_srli_epi16(lo,4);
+                lo=_mm256_and_si256(lo,mask15);
+                auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+128+half*32));
+                hi=_mm256_and_si256(_mm256_srlv_epi32(hi,_mm256_set1_epi32(int(2*part))),mask3);
+                const auto q=_mm256_sub_epi8(_mm256_or_si256(lo,_mm256_slli_epi16(hi,4)),_mm256_set1_epi8(32));
+                const auto* scales=p+192+half*8+part*2;
+                const int s0=scales[0]<128?scales[0]:int(scales[0])-256,s1=scales[1]<128?scales[1]:int(scales[1])-256;
+                const auto low=_mm256_castsi256_si128(q),high=_mm256_extracti128_si256(q,1);
+                for(int k=0;k<4;++k) {
+                    auto lane=k<2?low:high;if(k%2)lane=_mm_srli_si128(lane,8);
+                    const auto w=_mm256_mul_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(lane)),_mm256_set1_ps(d*(k<2?s0:s1)));
+                    const auto base=b*256+g*32+8*k;
+                    for(std::size_t t=0;t<4;++t)sums[t]=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+t*cols+base),sums[t]);
+                }
+            }
+        }
+        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t) {
+            _mm256_store_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
+        }
+    }
+}
 #endif
 bool Matrix::multiply_batch4_q8_rows_strided(const float* input,float* output,std::size_t first,std::size_t count,std::size_t stride) const {
     if(file_cache_)return false;
@@ -502,7 +535,13 @@ bool Matrix::multiply_batch4_q6_rows_strided(const float* input,float* output,st
     if(!input || !output)throw std::invalid_argument("null Q6 strided batch");
     if(cols_>std::numeric_limits<std::size_t>::max()/4 || stride>(std::numeric_limits<std::size_t>::max()-count)/3)throw std::overflow_error("Q6 strided batch too large");
 #ifdef ENGINE_TENSOR_X86
-    if(type()==14 && can_f32_avx()) {if(count)q6_f32_gemm4(data_.bytes.data()+first*row_bytes_,input,output,count,cols_,stride);return true;}
+    if(type()==14 && can_f32_avx()) {
+        if(count) {
+            if(cpu_features().f16c)q6_f32_gemm4_f16c(data_.bytes.data()+first*row_bytes_,input,output,count,cols_,stride);
+            else q6_f32_gemm4(data_.bytes.data()+first*row_bytes_,input,output,count,cols_,stride);
+        }
+        return true;
+    }
 #endif
     return false;
 }
@@ -557,12 +596,20 @@ void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t co
 #endif
         f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_);
     }
-    if((type()==8 || type()==14) && can_f32_avx())for(;count-t>=4;t+=4) {
+    if((type()==8 || type()==14) && can_f32_avx()) {
+        static const bool use_f16c=cpu_features().f16c;
+        for(;count-t>=4;t+=4) {
 #ifdef ENGINE_BATCH_AUDIT
-        if(audit)audit->n4+=4;
+            if(audit)audit->n4+=4;
 #endif
-        if(type()==8)q8_f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
-        else q6_f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
+            if(type()==8) {
+                if(use_f16c)q8_f32_gemm4_f16c(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
+                else q8_f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
+            } else {
+                if(use_f16c)q6_f32_gemm4_f16c(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
+                else q6_f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_,row_count);
+            }
+        }
     }
 #endif
     if(data_.descriptor.type==20 || data_.descriptor.type==12 || data_.descriptor.type==6 || data_.descriptor.type==7) for(;t+7<count;t+=8) {

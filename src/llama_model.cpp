@@ -422,6 +422,30 @@ struct LlamaModel::Impl {
                 matrix.multiply_q8(packed+start*(matrix.cols()/32),output+start*matrix.rows(),end-start);});
             return;
         }
+        // Partition prefill/batch projections by output rows instead of token
+        // tiles so each worker streams only its 1/P share of the weight matrix
+        // from DRAM/L3 rather than every worker re-reading the full matrix.
+        if(pool && pool->size()>1 && matrix.rows()>=pool->size()*8 &&
+           (!q8_activations || (packed && matrix.supports_q8_activations()))) {
+            const auto rows=matrix.rows();
+            const auto rows_per_block=(packed && matrix.supports_q8_activations() && matrix.type()==8)?std::size_t(8):std::size_t(1);
+            const auto groups=(rows+rows_per_block-1)/rows_per_block;
+            if(groups>=pool->size()) {
+                std::vector<float> scratch(n*rows);
+                pool->run(groups,[&](std::size_t ga,std::size_t gb){
+                    const auto a=ga*rows_per_block,b=std::min(rows,gb*rows_per_block);
+                    const auto count=b-a;if(!count)return;
+                    auto* tmp=scratch.data()+n*a;
+                    if(packed && matrix.supports_q8_activations())
+                        matrix.multiply_q8_rows(packed,tmp,n,a,count);
+                    else
+                        matrix.multiply_batch_rows(input,tmp,n,a,count,BatchConversion::Default);
+                    for(std::size_t t=0;t<n;++t)
+                        std::copy_n(tmp+t*count,count,output+t*rows+a);
+                });
+                return;
+            }
+        }
         const auto tiles=n/4+(n%4!=0);
         auto work=[&](std::size_t start,std::size_t count) {
             if(packed && matrix.supports_q8_activations()) matrix.multiply_q8(packed+start*(matrix.cols()/32),output+start*matrix.rows(),count);
