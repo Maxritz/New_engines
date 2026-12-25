@@ -150,6 +150,20 @@ int main() {
         }
 
         // 8. AutoTune wiring: env resolution, config guard, report
+        const auto set_env_var = [](const char* k, const char* v) {
+#ifdef _WIN32
+            _putenv_s(k, v);
+#else
+            setenv(k, v, 1);
+#endif
+        };
+        const auto unset_env_var = [](const char* k) {
+#ifdef _WIN32
+            _putenv_s(k, "");
+#else
+            unsetenv(k);
+#endif
+        };
         {
             // Save/restore any test-defined env vars (single-process test).
             struct EnvGuard {
@@ -157,20 +171,22 @@ int main() {
                 const char* decode = "NEW_ENGINE_DECODE_THREADS";
                 const char* profile = "NEW_ENGINE_TUNING_PROFILE";
                 std::string saved_prefill, saved_decode, saved_profile;
-                EnvGuard() {
-                    if (const char* v = getenv(prefill)) saved_prefill = v;
-                    if (const char* v = getenv(decode)) saved_decode = v;
-                    if (const char* v = getenv(profile)) saved_profile = v;
-                    unsetenv(prefill); unsetenv(decode); unsetenv(profile);
+                void (*set_fn)(const char*, const char*);
+                void (*unset_fn)(const char*);
+                EnvGuard(void (*s)(const char*, const char*), void (*u)(const char*)) : set_fn(s), unset_fn(u) {
+                    if (const char* v = std::getenv(prefill)) saved_prefill = v;
+                    if (const char* v = std::getenv(decode)) saved_decode = v;
+                    if (const char* v = std::getenv(profile)) saved_profile = v;
+                    unset_fn(prefill); unset_fn(decode); unset_fn(profile);
                 }
                 ~EnvGuard() {
-                    if (saved_prefill.empty()) unsetenv(prefill); else setenv(prefill, saved_prefill.c_str(), 1);
-                    if (saved_decode.empty()) unsetenv(decode); else setenv(decode, saved_decode.c_str(), 1);
-                    if (saved_profile.empty()) unsetenv(profile); else setenv(profile, saved_profile.c_str(), 1);
+                    if (saved_prefill.empty()) unset_fn(prefill); else set_fn(prefill, saved_prefill.c_str());
+                    if (saved_decode.empty()) unset_fn(decode); else set_fn(decode, saved_decode.c_str());
+                    if (saved_profile.empty()) unset_fn(profile); else set_fn(profile, saved_profile.c_str());
                 }
-            } guard;
-            setenv("NEW_ENGINE_PREFILL_THREADS", "2", 1);
-            setenv("NEW_ENGINE_DECODE_THREADS", "1", 1);
+            } guard(+set_env_var, +unset_env_var);
+            set_env_var("NEW_ENGINE_PREFILL_THREADS", "2");
+            set_env_var("NEW_ENGINE_DECODE_THREADS", "1");
             AutoTuneRequest req{std::nullopt, std::nullopt, nullptr, false, true};
             auto r = auto_tune_threads(req);
             check(r.resolution.prefill_threads == 2 && r.resolution.prefill_source == "env");
@@ -187,19 +203,21 @@ int main() {
                 const char* decode = "NEW_ENGINE_DECODE_THREADS";
                 const char* profile = "NEW_ENGINE_TUNING_PROFILE";
                 std::string saved_prefill, saved_decode, saved_profile;
-                EnvGuard2() {
-                    if (const char* v = getenv(prefill)) saved_prefill = v;
-                    if (const char* v = getenv(decode)) saved_decode = v;
-                    if (const char* v = getenv(profile)) saved_profile = v;
-                    unsetenv(prefill); unsetenv(decode); unsetenv(profile);
+                void (*set_fn)(const char*, const char*);
+                void (*unset_fn)(const char*);
+                EnvGuard2(void (*s)(const char*, const char*), void (*u)(const char*)) : set_fn(s), unset_fn(u) {
+                    if (const char* v = std::getenv(prefill)) saved_prefill = v;
+                    if (const char* v = std::getenv(decode)) saved_decode = v;
+                    if (const char* v = std::getenv(profile)) saved_profile = v;
+                    unset_fn(prefill); unset_fn(decode); unset_fn(profile);
                 }
                 ~EnvGuard2() {
-                    if (saved_prefill.empty()) unsetenv(prefill); else setenv(prefill, saved_prefill.c_str(), 1);
-                    if (saved_decode.empty()) unsetenv(decode); else setenv(decode, saved_decode.c_str(), 1);
-                    if (saved_profile.empty()) unsetenv(profile); else setenv(profile, saved_profile.c_str(), 1);
+                    if (saved_prefill.empty()) unset_fn(prefill); else set_fn(prefill, saved_prefill.c_str());
+                    if (saved_decode.empty()) unset_fn(decode); else set_fn(decode, saved_decode.c_str());
+                    if (saved_profile.empty()) unset_fn(profile); else set_fn(profile, saved_profile.c_str());
                 }
-            } guard;
-            setenv("NEW_ENGINE_PREFILL_THREADS", "2", 1);
+            } guard(+set_env_var, +unset_env_var);
+            set_env_var("NEW_ENGINE_PREFILL_THREADS", "2");
             AutoTuneRequest req{3, 5, nullptr, false, true};
             auto r = auto_tune_threads(req);
             check(r.resolution.prefill_threads == 3 && r.resolution.prefill_source == "cli");

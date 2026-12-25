@@ -2627,7 +2627,7 @@ static inline float fp16_to_fp32_avx1(const std::uint8_t* p) {
     const std::uint32_t exp = (h >> 10) & 0x1fu;
     const std::uint32_t mant = h & 0x03ffu;
     std::uint32_t bits;
-    if (__builtin_expect(exp != 0 && exp != 31, 1)) {
+    if (exp != 0 && exp != 31) {
         bits = sign | ((exp + 112u) << 23) | (mant << 13);
     } else if (exp == 0) {
         if (mant == 0) {

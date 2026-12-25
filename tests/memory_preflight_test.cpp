@@ -1,8 +1,15 @@
 #include "engine/memory_preflight.h"
 #include <cstdlib>
 #include <iostream>
-#include <unistd.h>
 #include <stdexcept>
+
+static int set_env_var(const char* name, const char* value) {
+#ifdef _WIN32
+    return _putenv_s(name, value);
+#else
+    return setenv(name, value, 1);
+#endif
+}
 
 using namespace engine::cpu;
 #define check(x) do { if(!(x)) throw std::runtime_error("memory preflight test failed at line " + std::to_string(__LINE__)); } while(0)
@@ -69,13 +76,13 @@ int main() {
         // 7. Env override detection (the documented escape hatch)
         check(!env_override_requested());
         check(std::getenv("NEW_ENGINE_PREFLIGHT_OVERRIDE") == nullptr);
-        check(setenv("NEW_ENGINE_PREFLIGHT_OVERRIDE", "1", 1) == 0);
+        check(set_env_var("NEW_ENGINE_PREFLIGHT_OVERRIDE", "1") == 0);
         check(env_override_requested());
-        check(setenv("NEW_ENGINE_PREFLIGHT_OVERRIDE", "true", 1) == 0);
+        check(set_env_var("NEW_ENGINE_PREFLIGHT_OVERRIDE", "true") == 0);
         check(env_override_requested());
-        check(setenv("NEW_ENGINE_PREFLIGHT_OVERRIDE", "0", 1) == 0);
+        check(set_env_var("NEW_ENGINE_PREFLIGHT_OVERRIDE", "0") == 0);
         check(!env_override_requested());
-        check(setenv("NEW_ENGINE_PREFLIGHT_OVERRIDE", "false", 1) == 0);
+        check(set_env_var("NEW_ENGINE_PREFLIGHT_OVERRIDE", "false") == 0);
         check(!env_override_requested());
         std::cout << "  env override detection: PASS\n";
 

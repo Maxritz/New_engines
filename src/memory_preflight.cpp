@@ -1,9 +1,9 @@
 #include "engine/memory_preflight.h"
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <sys/stat.h>
 
 namespace engine::cpu {
 
@@ -116,9 +116,9 @@ void preflight_load(const std::string& model_path,
                     std::uint64_t drafter_bytes,
                     std::uint64_t snapshot_cache_bytes,
                     bool override_enabled) {
-    struct stat st;
-    std::uint64_t file_bytes = 0;
-    if (::stat(model_path.c_str(), &st) == 0 && st.st_size > 0) file_bytes = (std::uint64_t)st.st_size;
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(model_path, ec);
+    const std::uint64_t file_bytes = ec ? 0 : static_cast<std::uint64_t>(sz);
     PreflightOptions opts;
     opts.working_set_bytes = working_set_bytes;
     opts.model_file_bytes = file_bytes;
