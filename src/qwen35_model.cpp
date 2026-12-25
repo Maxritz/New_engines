@@ -4,6 +4,7 @@
 #include "engine/ops.h"
 #include "engine/qwen35_mixer.h"
 #include "engine/tensor.h"
+#include "engine/thread_pool.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -42,6 +43,8 @@ struct Qwen35Model::Impl {
     const std::vector<std::int32_t>& signs(std::size_t width) const {static const std::vector<std::int32_t> empty;if(prism_signs.empty())return empty;auto it=prism_signs.find(width);if(it==prism_signs.end())throw std::runtime_error("missing Prism sign width");return it->second;}
     void rotate(std::vector<float>& data,bool inverse) const {const auto& s=signs(data.size());if(!prism_hadamard(data.data(),data.size(),prism_block,s.empty()?nullptr:s.data(),inverse))throw std::runtime_error("invalid Prism transform");}
     std::shared_ptr<const int> identity=std::make_shared<const int>(0);
+    std::unique_ptr<ThreadPool> pool;
+    std::size_t thread_count=1;
     TensorObserver observer=nullptr;void* observer_user=nullptr;
     void observe(const char* name,std::size_t layer,const std::vector<float>& v){if(observer)observer(observer_user,name,layer,v.data(),v.size());}
     Impl(const std::string& path,std::size_t ctx,std::uint64_t limit,bool q8a):q8_activations(q8a){
@@ -108,9 +111,116 @@ struct Qwen35Model::Impl {
         explicit Transaction(Impl& m):model(m),position(m.pos){for(auto& l:m.layers)if(l.mixer)saved.push_back(l.mixer->snapshot());}
         ~Transaction(){if(committed)return;std::size_t i=0;for(auto& l:model.layers){if(l.mixer)l.mixer->restore(std::move(saved[i++]));else l.cache.rewind(position);}model.pos=position;}
     };
+    void project_batch_raw(const Matrix& m,const float* x,float* y,std::size_t count){
+        const std::size_t rows=m.rows(),cols=m.cols();
+        const bool use_q8=q8_activations && (m.type()==8 || m.type()==143) && cols%32==0;
+        const bool use_pool=pool && pool->size()>1 && rows>=128;
+        if(use_q8){
+            auto packed=pack_ggml_cpu_q8_activations(x,count,cols);
+            if(!use_pool){m.multiply_q8(packed.data(),y,count);return;}
+            if(count==1){
+                pool->run(rows,[&](std::size_t lo,std::size_t hi){m.multiply_q8_rows(packed.data(),y+lo,1,lo,hi-lo);});
+                return;
+            }
+            pool->run(rows,[&](std::size_t lo,std::size_t hi){
+                const std::size_t rc=hi-lo;std::vector<float> tmp(count*rc);
+                m.multiply_q8_rows(packed.data(),tmp.data(),count,lo,rc);
+                for(std::size_t t=0;t<count;++t)std::copy_n(tmp.data()+t*rc,rc,y+t*rows+lo);
+            });
+            return;
+        }
+        if(!use_pool){if(count==1)m.multiply(x,y);else m.multiply_batch(x,y,count);return;}
+        if(count==1){
+            pool->run(rows,[&](std::size_t lo,std::size_t hi){m.multiply_rows(x,y+lo,lo,hi-lo);});
+            return;
+        }
+        pool->run(rows,[&](std::size_t lo,std::size_t hi){
+            const std::size_t rc=hi-lo;std::vector<float> tmp(count*rc);
+            m.multiply_batch_rows(x,tmp.data(),count,lo,rc);
+            for(std::size_t t=0;t<count;++t)std::copy_n(tmp.data()+t*rc,rc,y+t*rows+lo);
+        });
+    }
     void project(const Matrix& m,const float* x,float* y){
         std::vector<float> transformed;if(prism_matrices.count(&m)){transformed.assign(x,x+m.cols());rotate(transformed,false);x=transformed.data();}
-        if(q8_activations && (m.type()==8 || m.type()==143) && m.cols()%32==0){auto packed=pack_ggml_cpu_q8_activations(x,1,m.cols());m.multiply_q8(packed.data(),y,1);}else m.multiply(x,y);
+        project_batch_raw(m,x,y,1);
+    }
+    void project_batch(const Matrix& m,const float* x,float* y,std::size_t count,const float* pre_rotated=nullptr){
+        if(prism_matrices.count(&m)){
+            if(pre_rotated){project_batch_raw(m,pre_rotated,y,count);return;}
+            std::vector<float> transformed(x,x+mul(count,m.cols()));
+            for(std::size_t t=0;t<count;++t){auto& s=signs(m.cols());if(!prism_hadamard(transformed.data()+t*m.cols(),m.cols(),prism_block,s.empty()?nullptr:s.data(),false))throw std::runtime_error("invalid Prism transform");}
+            project_batch_raw(m,transformed.data(),y,count);return;
+        }
+        project_batch_raw(m,x,y,count);
+    }
+    std::vector<float> prefill_batch(const std::vector<std::int32_t>& tokens){
+        const std::size_t T=tokens.size();
+        for(auto tok:tokens)if(tok<0||std::size_t(tok)>=vocab)throw std::out_of_range("token out of range");
+        std::vector<float> X(mul(T,width)),N(mul(T,width)),Nrot,projected(mul(T,width)),
+                           qfull(mul(T,2*qwidth)),q(qwidth),k(mul(T,kvwidth)),v(mul(T,kvwidth)),
+                           attn_all(mul(T,qwidth)),g(mul(T,hidden)),up(mul(T,hidden)),down(mul(T,width)),
+                           logits(vocab);
+        std::vector<double> scores(context+dim);
+        for(std::size_t t=0;t<T;++t){
+            embedding->row(tokens[t],X.data()+t*width);
+            if(prism_inverse_embedding){const auto& s=signs(width);if(!prism_hadamard(X.data()+t*width,width,prism_block,s.empty()?nullptr:s.data(),true))throw std::runtime_error("invalid Prism transform");}
+        }
+        const auto rotate_rows=[&](const std::vector<float>& src,std::vector<float>& dst,std::size_t cols){
+            dst=src;const auto& s=signs(cols);
+            for(std::size_t t=0;t<T;++t)if(!prism_hadamard(dst.data()+t*cols,cols,prism_block,s.empty()?nullptr:s.data(),false))throw std::runtime_error("invalid Prism transform");
+        };
+        const std::size_t start_pos=pos;
+        for(std::size_t li=0;li<layers.size();++li){
+            auto& l=layers[li];
+            for(std::size_t t=0;t<T;++t)rms_norm_ggml(X.data()+t*width,l.anorm.data(),N.data()+t*width,width,eps);
+            if(l.mixer){
+                l.mixer->set_observer(nullptr,nullptr,li);
+                l.mixer->step_batch(N.data(),projected.data(),T);
+            }else{
+                const bool rot_qkv=prism_matrices.count(l.q.get())||prism_matrices.count(l.k.get())||prism_matrices.count(l.v.get());
+                if(rot_qkv)rotate_rows(N,Nrot,width);
+                const float* pr=rot_qkv?Nrot.data():nullptr;
+                project_batch(*l.q,N.data(),qfull.data(),T,prism_matrices.count(l.q.get())?pr:nullptr);
+                project_batch(*l.k,N.data(),k.data(),T,prism_matrices.count(l.k.get())?pr:nullptr);
+                project_batch(*l.v,N.data(),v.data(),T,prism_matrices.count(l.v.get())?pr:nullptr);
+                for(std::size_t t=0;t<T;++t){
+                    const std::size_t tp=start_pos+t;
+                    float* qf=qfull.data()+t*2*qwidth;
+                    float* kt=k.data()+t*kvwidth;
+                    float* vt=v.data()+t*kvwidth;
+                    float* at=attn_all.data()+t*qwidth;
+                    for(std::size_t h=0;h<heads;++h){rms_norm_ggml(qf+2*h*dim,l.qn.data(),q.data()+h*dim,dim,eps);rope_qwen35_text(q.data()+h*dim,dim,rdim,tp,base,1.f);}
+                    for(std::size_t h=0;h<kvheads;++h){rms_norm_ggml(kt+h*dim,l.kn.data(),kt+h*dim,dim,eps);rope_qwen35_text(kt+h*dim,dim,rdim,tp,base,1.f);}
+                    if(!l.cache.append(kt,vt))throw std::runtime_error("KV append failed");
+                    if(heads>kvheads){
+                        const std::size_t group=heads/kvheads;
+                        if(scores.size()<group*(tp+1+dim))scores.resize(group*(tp+1+dim));
+                        if(!attention_gqa_head_blocked(q.data(),l.cache.keys(),l.cache.values(),at,scores.data(),tp+1,heads,kvheads,dim,qwidth,kvwidth))throw std::runtime_error("attention failed");
+                        for(std::size_t h=0;h<heads;++h)for(std::size_t j=0;j<dim;++j)at[h*dim+j]*=sigmoid(qf[(2*h+1)*dim+j]);
+                    }else{
+                        for(std::size_t h=0;h<heads;++h){const auto kh=h/(heads/kvheads);if(!attention_strided(q.data()+h*dim,l.cache.keys()+kh*dim,l.cache.values()+kh*dim,at+h*dim,scores.data(),tp+1,dim,kvwidth))throw std::runtime_error("attention failed");for(std::size_t j=0;j<dim;++j)at[h*dim+j]*=sigmoid(qf[(2*h+1)*dim+j]);}
+                    }
+                }
+                project_batch(*l.o,attn_all.data(),projected.data(),T);
+            }
+            for(std::size_t i=0;i<X.size();++i)X[i]+=projected[i];
+            for(std::size_t t=0;t<T;++t)rms_norm_ggml(X.data()+t*width,l.fnorm.data(),N.data()+t*width,width,eps);
+            const bool rot_gu=prism_matrices.count(l.gate.get())||prism_matrices.count(l.up.get());
+            if(rot_gu)rotate_rows(N,Nrot,width);
+            const float* pgu=rot_gu?Nrot.data():nullptr;
+            project_batch(*l.gate,N.data(),g.data(),T,prism_matrices.count(l.gate.get())?pgu:nullptr);
+            project_batch(*l.up,N.data(),up.data(),T,prism_matrices.count(l.up.get())?pgu:nullptr);
+            silu_multiply(g.data(),up.data(),g.data(),mul(T,hidden));
+            project_batch(*l.down,g.data(),down.data(),T);
+            for(std::size_t i=0;i<X.size();++i)X[i]+=down[i];
+        }
+        // Only compute output_norm + LM head (e.g. 248k-vocab tied embedding) for the final prompt token.
+        std::vector<float> last_n(width);
+        rms_norm_ggml(X.data()+(T-1)*width,outnorm.data(),last_n.data(),width,eps);
+        project(output?*output:*embedding,last_n.data(),logits.data());
+        for(float f:logits)if(!std::isfinite(f))throw std::runtime_error("non-finite logits");
+        pos+=T;
+        return logits;
     }
     std::vector<float> step(std::int32_t token){
         if(token<0||std::size_t(token)>=vocab)throw std::out_of_range("token out of range");if(pos>=context)throw std::out_of_range("context exceeded");
@@ -147,7 +257,23 @@ void Qwen35Model::restore(const Snapshot& s){if(s.owner_!=impl_->identity||s.key
     if(ri!=recurrent.size())throw std::invalid_argument("invalid recurrent snapshot count");ri=0;for(std::size_t i=0;i<impl_->layers.size();++i){auto& l=impl_->layers[i];if(l.mixer)l.mixer->restore(std::move(recurrent[ri++]));else std::swap(l.cache,caches[i]);}impl_->pos=s.position_;
 }
 std::vector<float> Qwen35Model::decode(std::int32_t token){Impl::Transaction txn(*impl_);auto result=impl_->step(token);txn.committed=true;return result;}
-std::vector<float> Qwen35Model::prefill(const std::vector<std::int32_t>& tokens){if(tokens.empty()||tokens.size()>impl_->context-impl_->pos)throw std::invalid_argument("invalid prefill length");Impl::Transaction txn(*impl_);std::vector<float> result;for(auto token:tokens)result=impl_->step(token);txn.committed=true;return result;}
+std::vector<float> Qwen35Model::prefill(const std::vector<std::int32_t>& tokens){
+    if(tokens.empty()||tokens.size()>impl_->context-impl_->pos)throw std::invalid_argument("invalid prefill length");
+    Impl::Transaction txn(*impl_);
+    std::vector<float> result;
+    if(tokens.size()==1 || impl_->observer){for(auto token:tokens)result=impl_->step(token);}
+    else{result=impl_->prefill_batch(tokens);}
+    txn.committed=true;
+    return result;
+}
+void Qwen35Model::set_threads(std::size_t threads){
+    if(!threads)throw std::invalid_argument("threads must be positive");
+    impl_->thread_count=threads;
+    if(threads==1)impl_->pool.reset();
+    else impl_->pool=std::make_unique<ThreadPool>(threads);
+    for(auto& l:impl_->layers)if(l.mixer)l.mixer->set_thread_pool(impl_->pool.get());
+}
+std::size_t Qwen35Model::threads() const noexcept{return impl_->thread_count;}
 void Qwen35Model::reset() noexcept{for(auto& l:impl_->layers){if(l.mixer)l.mixer->reset();else l.cache.reset();}impl_->pos=0;}
 void Qwen35Model::set_tensor_observer(TensorObserver o,void* u) noexcept{impl_->observer=o;impl_->observer_user=u;}
 }

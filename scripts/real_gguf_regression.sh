@@ -6,7 +6,12 @@ MODEL_DIR="${1:-/tmp/gguf_models}"
 BUILD_DIR="${BUILD_DIR:-/tmp/ne_reg_build}"
 mkdir -p "$BUILD_DIR"
 
-CXXFLAGS="-std=c++17 -O3 -DNDEBUG -pthread -I${REPO_ROOT}/include"
+ZEN3_BASE="${ZEN3_BASE:-1}"
+EXTRA_DEFS=""
+if [[ "$ZEN3_BASE" == "1" ]]; then
+  EXTRA_DEFS="-DENGINE_DISABLE_AVX512=1 -DENGINE_DISABLE_AVXVNNI=1"
+fi
+CXXFLAGS="-std=c++17 -O3 -DNDEBUG -pthread ${EXTRA_DEFS} -I${REPO_ROOT}/include"
 SRCS=(
   thread_pool cpu quant tensor ops gguf expert_file_cache memory_preflight
   paged_kv tuning drafter_artifact prefix_cache hybrid qwen35_mixer

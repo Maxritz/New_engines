@@ -19,7 +19,9 @@ const CpuFeatures& cpu_features() {
         // Strictly separate VEX AVX-VNNI (CPUID.7.1:EAX[4]) from EVEX AVX-512-VNNI.
         // Guard AVX-512 flags with OSXSAVE + XCR0 ZMM/opmask state bits (0xE6).
         unsigned int eax=0,ebx=0,ecx=0,edx=0;
+#if !defined(ENGINE_DISABLE_AVXVNNI) || !defined(ENGINE_DISABLE_AVX512)
         const bool has_leaf7=__get_cpuid_max(0,nullptr)>=7;
+#endif
         unsigned int l1_ecx=0;
         if(__get_cpuid(1,&eax,&ebx,&ecx,&edx)) l1_ecx=ecx;
         const bool osxsave=(l1_ecx & (1u<<27))!=0;
@@ -31,10 +33,15 @@ const CpuFeatures& cpu_features() {
         }
         const bool avx_os=(xcr0 & 0x6ull)==0x6ull;
         const bool avx512_os=(xcr0 & 0xe6ull)==0xe6ull;
+#ifndef ENGINE_DISABLE_AVXVNNI
         if(has_leaf7 && avx_os && f.avx2) {
             if(__get_cpuid_count(7,1,&eax,&ebx,&ecx,&edx))
                 f.avx_vnni=(eax & (1u<<4))!=0;
         }
+#else
+        (void)avx_os;
+#endif
+#ifndef ENGINE_DISABLE_AVX512
         if(has_leaf7 && avx512_os) {
             if(__get_cpuid_count(7,0,&eax,&ebx,&ecx,&edx)) {
                 f.avx512f=(ebx & (1u<<16))!=0;
@@ -43,6 +50,9 @@ const CpuFeatures& cpu_features() {
                 f.avx512vnni=(ecx & (1u<<11))!=0;
             }
         }
+#else
+        (void)avx512_os;
+#endif
 #endif
         return f;}();return features;
 }

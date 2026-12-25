@@ -43,6 +43,15 @@ float meta_f32(const gguf::Model& m, const std::string& key, float def = 1e-5f) 
     return std::get<float>(p->typed_value);
 }
 
+bool meta_bool(const gguf::Model& m, const std::string& key, bool def = false) {
+    const auto* p = find_meta(m, key);
+    if (!p) return def;
+    if (p->type == 7) return std::get<bool>(p->typed_value);
+    if (p->type == 4 || p->type == 10) return std::get<std::uint64_t>(p->typed_value) != 0;
+    if (p->type == 5 || p->type == 11) return std::get<std::int64_t>(p->typed_value) != 0;
+    throw std::runtime_error("expected bool/integer metadata: " + key);
+}
+
 std::string meta_str(const gguf::Model& m, const std::string& key, bool required = true, const std::string& def = "") {
     const auto* p = find_meta(m, key);
     if (!p) {
@@ -107,7 +116,7 @@ Dory2Spec parse_and_validate_spec(const gguf::Model& m) {
     s.loop_adapter_rank = meta_u32(m, a + "loop_adapter_rank");
     s.loop_cond_hidden = meta_u32(m, a + "loop_conditioning.hidden_size");
     s.loop_cond_max_loops = meta_u32(m, a + "loop_conditioning.max_loops", false, s.num_loops);
-    s.loop_input_mixing = meta_u32(m, a + "loop_input_mixing", false, 0) != 0;
+    s.loop_input_mixing = meta_bool(m, a + "loop_input_mixing", false);
     s.ssm_conv_kernel = meta_u32(m, a + "ssm.conv_kernel");
     s.ssm_group_count = meta_u32(m, a + "ssm.group_count");
     s.ssm_householder_count = meta_u32(m, a + "ssm.householder_count");
@@ -265,7 +274,7 @@ struct Block {
 } // namespace
 
 Dory2Spec inspect_dory2_gguf(const std::string& path) {
-    const auto m = gguf::inspect(path);
+    const auto m = gguf::inspect_header(path);
     return parse_and_validate_spec(m);
 }
 

@@ -324,7 +324,65 @@ static void f32_gemv(const std::uint8_t* weights,const float* input,float* outpu
         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
     }
 }
+__attribute__((target("avx2,fma,f16c")))
+static void f16_gemv_f16c(const std::uint8_t* weights, const float* input, float* output,
+                          std::size_t rows, std::size_t cols) {
+    // Zen 3 baseline: 4 independent YMM accumulators hide the 4-cycle FMA latency
+    // and saturate dual 256-bit FMA + F16C units (32 FP16 weights per iteration).
+    for (std::size_t r = 0; r < rows; ++r) {
+        const std::uint8_t* row = weights + r * cols * 2;
+        __m256 a0 = _mm256_setzero_ps(), a1 = a0, a2 = a0, a3 = a0;
+        std::size_t c = 0;
+        for (; c + 32 <= cols; c += 32) {
+            const __m256 w0 = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + c * 2)));
+            const __m256 w1 = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + (c + 8) * 2)));
+            const __m256 w2 = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + (c + 16) * 2)));
+            const __m256 w3 = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + (c + 24) * 2)));
+            a0 = _mm256_fmadd_ps(w0, _mm256_loadu_ps(input + c), a0);
+            a1 = _mm256_fmadd_ps(w1, _mm256_loadu_ps(input + c + 8), a1);
+            a2 = _mm256_fmadd_ps(w2, _mm256_loadu_ps(input + c + 16), a2);
+            a3 = _mm256_fmadd_ps(w3, _mm256_loadu_ps(input + c + 24), a3);
+        }
+        a0 = _mm256_add_ps(_mm256_add_ps(a0, a1), _mm256_add_ps(a2, a3));
+        for (; c + 8 <= cols; c += 8) {
+            const __m256 w0 = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + c * 2)));
+            a0 = _mm256_fmadd_ps(w0, _mm256_loadu_ps(input + c), a0);
+        }
+        const __m128 s4 = _mm_add_ps(_mm256_castps256_ps128(a0), _mm256_extractf128_ps(a0, 1));
+        const __m128 s2 = _mm_add_ps(s4, _mm_movehl_ps(s4, s4));
+        const __m128 s1 = _mm_add_ss(s2, _mm_shuffle_ps(s2, s2, 1));
+        float sum = _mm_cvtss_f32(s1);
+        for (; c < cols; ++c) sum += fp16_to_fp32(row + c * 2) * input[c];
+        output[r] = sum;
+    }
+}
+__attribute__((target("avx2,fma,f16c")))
+static void f16_gemm4_f16c(const std::uint8_t* weights, const float* input, float* output,
+                           std::size_t rows, std::size_t cols) {
+    for (std::size_t r = 0; r < rows; ++r) {
+        const std::uint8_t* row = weights + r * cols * 2;
+        __m256 a0 = _mm256_setzero_ps(), a1 = a0, a2 = a0, a3 = a0;
+        std::size_t c = 0;
+        for (; c + 8 <= cols; c += 8) {
+            const __m256 w = _mm256_cvtph_ps(_mm_loadu_si128(reinterpret_cast<const __m128i*>(row + c * 2)));
+            a0 = _mm256_fmadd_ps(w, _mm256_loadu_ps(input + c), a0);
+            a1 = _mm256_fmadd_ps(w, _mm256_loadu_ps(input + cols + c), a1);
+            a2 = _mm256_fmadd_ps(w, _mm256_loadu_ps(input + 2 * cols + c), a2);
+            a3 = _mm256_fmadd_ps(w, _mm256_loadu_ps(input + 3 * cols + c), a3);
+        }
+        const __m256 accs[4] = {a0, a1, a2, a3};
+        for (std::size_t t = 0; t < 4; ++t) {
+            const __m128 s4 = _mm_add_ps(_mm256_castps256_ps128(accs[t]), _mm256_extractf128_ps(accs[t], 1));
+            const __m128 s2 = _mm_add_ps(s4, _mm_movehl_ps(s4, s4));
+            const __m128 s1 = _mm_add_ss(s2, _mm_shuffle_ps(s2, s2, 1));
+            float sum = _mm_cvtss_f32(s1);
+            for (std::size_t j = c; j < cols; ++j) sum += fp16_to_fp32(row + j * 2) * input[t * cols + j];
+            output[t * rows + r] = sum;
+        }
+    }
+}
 static bool can_f32_avx(){return cpu_features().avx2 && cpu_features().fma;}
+static bool can_f16_f16c(){return cpu_features().avx2 && cpu_features().fma && cpu_features().f16c;}
 #endif
 void Matrix::multiply(const float* input, float* output) const { multiply_rows(input,output,0,rows_); }
 void Matrix::multiply_rows(const float* input,float* output,std::size_t first,std::size_t count,bool f16c) const {
@@ -346,6 +404,7 @@ void Matrix::multiply_rows(const float* input,float* output,std::size_t first,st
     const auto* p=data_.bytes.data()+first*row_bytes_;
 #ifdef ENGINE_TENSOR_X86
     if(type()==0 && cols_>=32 && can_f32_avx()){f32_gemv(p,input,output,count,cols_);return;}
+    if(type()==1 && cols_>=8 && can_f16_f16c()){f16_gemv_f16c(p,input,output,count,cols_);return;}
 #endif
     // Q5 projection scales are converted for every block. On F16C CPUs use
     // the existing FP32-activation kernel with hardware half conversion;
@@ -595,6 +654,12 @@ void Matrix::multiply_batch_rows(const float* input,float* output,std::size_t co
         if(audit)audit->n4+=4;
 #endif
         f32_gemm4(weights,input+t*cols_,output+t*row_count,row_count,cols_);
+    }
+    if(type()==1 && can_f16_f16c() && cols_>=8)for(;count-t>=4;t+=4){
+#ifdef ENGINE_BATCH_AUDIT
+        if(audit)audit->n4+=4;
+#endif
+        f16_gemm4_f16c(weights,input+t*cols_,output+t*row_count,row_count,cols_);
     }
     if((type()==8 || type()==14) && can_f32_avx()) {
         static const bool use_f16c=cpu_features().f16c;
