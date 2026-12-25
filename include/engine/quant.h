@@ -48,7 +48,9 @@ bool dequant_32_block(std::uint32_t type, const std::uint8_t* bytes, float* outp
 // Matrix, x and y must not overlap. Returns false on unsupported column count.
 // Buffers must contain rows*(cols/32)*(18 or 34), cols, and rows elements.
 // Q3_K uses 256-element blocks of 110 bytes; cols must be divisible by 256.
+bool gemv_iq4_xs(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_iq4_xs_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
+bool gemv_q3_k(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_q3_k_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 // Runtime-dispatched versions; AVX2/FMA on supported GCC/Clang x86,
 // otherwise scalar. Same buffer and column constraints as scalar variants.
