@@ -65,6 +65,40 @@ int main(){const char* path="expert_file_cache_test.tmp";try{
   for(unsigned id=0;id<4;++id)threads.emplace_back([&,id]{try{std::mt19937 g(200+id);for(int j=0;j<3000;++j){auto off=std::size_t(g()%60)*16;bool priority=g()%2;if(j%3==0)shared.prefetch(off,32,priority);auto got=shared.read(off,32,priority);if(!std::equal(got.begin(),got.end(),bytes.begin()+off))failed=true;}}catch(...){failed=true;}});
   for(auto& t:threads)t.join();check(!failed && shared.stats().resident_bytes<=256);
  }
+ // Zero-copy read_view() returns the same immutable buffer on cache hits and
+ // keeps leased bytes valid even after eviction or clear().
+ {ExpertFileCache leased(path,128);
+  auto v1=leased.read_view(0,64);
+  auto v2=leased.read_view(0,64);
+  check(v1.get()==v2.get());
+  check(std::equal(v1->begin(),v1->end(),bytes.begin()));
+  leased.read_view(64,64);
+  leased.read_view(128,64); // evicts [0,64)
+  leased.clear();
+  check(std::equal(v1->begin(),v1->end(),bytes.begin()));
+  // read_into() matches bytes on cache hit, admitted miss, and direct Streaming read.
+  std::vector<std::uint8_t> dst(200,0xaa);
+  leased.read_into(256,64,dst.data());
+  check(std::equal(bytes.begin()+256,bytes.begin()+320,dst.begin()));
+  leased.read_into(256,64,dst.data()); // hit
+  check(std::equal(bytes.begin()+256,bytes.begin()+320,dst.begin()));
+  leased.set_phase(ExpertCachePhase::Streaming);
+  leased.read_into(320,160,dst.data(),false,false); // direct read (> budget & Streaming)
+  check(std::equal(bytes.begin()+320,bytes.begin()+480,dst.begin()));
+  auto zero_view=leased.read_view(1024,0);
+  check(zero_view && zero_view->empty());
+ }
+ // Concurrent read_view() + read_into() stress check: leases stay valid under eviction.
+ {ExpertFileCache shared(path,256);std::atomic<bool> failed{false};std::vector<std::thread> threads;
+  for(unsigned id=0;id<4;++id)threads.emplace_back([&,id]{try{
+   std::mt19937 g(500+id);std::vector<std::uint8_t> scratch(64);
+   for(int j=0;j<2000;++j){
+    auto off=std::size_t(g()%60)*16;bool pri=g()%2;
+    if(j%2==0){auto view=shared.read_view(off,32,pri);if(!std::equal(view->begin(),view->end(),bytes.begin()+off))failed=true;}
+    else{shared.read_into(off,32,scratch.data(),pri);if(!std::equal(bytes.begin()+off,bytes.begin()+off+32,scratch.begin()))failed=true;}
+   }}catch(...){failed=true;}});
+  for(auto& t:threads)t.join();check(!failed && shared.stats().resident_bytes<=256);
+ }
  ExpertFileCache zero(path,0);check(!zero.prefetch(0,1));check(zero.read(0,1)[0]==bytes[0] && zero.stats().resident_bytes==0);
  // An unexpectedly shortened file produces an error, not zero-filled data.
  {ExpertFileCache truncated(path,128);{std::ofstream f(path,std::ios::binary|std::ios::trunc);f.put('x');check(bool(f));}
