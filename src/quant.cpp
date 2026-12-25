@@ -1640,12 +1640,322 @@ bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8
     }
     return true;
 }
+#ifdef ENGINE_QUANT_X86
+static bool has_avx1_sse42() {
+    const auto& f = cpu_features();
+    return f.avx && f.sse4_2 && f.ssse3;
+}
+
+// Helper for Sandy Bridge / Xeon E5-2470 (AVX1 + SSE4.2 + SSSE3; no AVX2, FMA, or F16C).
+// Inlined FP16->FP32 avoids catastrophic AVX-to-legacy-SSE transition stalls on out-of-line calls.
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline float fp16_to_fp32_avx1(const std::uint8_t* p) {
+    std::uint16_t h; std::memcpy(&h, p, 2);
+    const std::uint32_t sign = std::uint32_t(h & 0x8000u) << 16;
+    const std::uint32_t exp = (h >> 10) & 0x1fu;
+    const std::uint32_t mant = h & 0x03ffu;
+    std::uint32_t bits;
+    if (__builtin_expect(exp != 0 && exp != 31, 1)) {
+        bits = sign | ((exp + 112u) << 23) | (mant << 13);
+    } else if (exp == 0) {
+        if (mant == 0) {
+            bits = sign;
+        } else {
+            int e = -14; std::uint32_t m = mant;
+            while ((m & 0x0400u) == 0) { m <<= 1; --e; }
+            bits = sign | (std::uint32_t(e + 127) << 23) | ((m & 0x03ffu) << 13);
+        }
+    } else {
+        bits = sign | 0x7f800000u | (mant << 13);
+    }
+    float out; std::memcpy(&out, &bits, 4); return out;
+}
+// Converts 8 x int32 (in two 128-bit SSE registers) to one 256-bit AVX float vector.
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline __m256 cvt8_i32_to_ps_avx1(__m128i lo4, __m128i hi4) {
+    return _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_cvtepi32_ps(lo4)), _mm_cvtepi32_ps(hi4), 1);
+}
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline __m256 cvt8_s8_to_ps_avx1(__m128i bytes) {
+    return cvt8_i32_to_ps_avx1(_mm_cvtepi8_epi32(bytes), _mm_cvtepi8_epi32(_mm_srli_si128(bytes, 4)));
+}
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline __m256 cvt8_u8_to_ps_avx1(__m128i bytes) {
+    return cvt8_i32_to_ps_avx1(_mm_cvtepu8_epi32(bytes), _mm_cvtepu8_epi32(_mm_srli_si128(bytes, 4)));
+}
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline float sum8_avx1(__m256 v) {
+    __m128 x = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
+    x = _mm_add_ps(x, _mm_movehl_ps(x, x));
+    x = _mm_add_ss(x, _mm_shuffle_ps(x, x, 1));
+    return _mm_cvtss_f32(x);
+}
+__attribute__((target("avx,sse4.2,ssse3"), always_inline))
+static inline __m256 macc_avx1(__m256 a, __m256 b, __m256 acc) {
+    return _mm256_add_ps(acc, _mm256_mul_ps(a, b));
+}
+
+template<bool q4>
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = q4 ? 18 : 34;
+    if (cols % 32 || (cols / 32 && rows > std::numeric_limits<std::size_t>::max() / (cols / 32)) ||
+        rows * (cols / 32) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const auto blocks = cols / 32;
+    const __m128i mask = _mm_set1_epi8(15);
+    const __m128i eight = _mm_set1_epi32(8);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const __m256 scale = _mm256_set1_ps(fp16_to_fp32_avx1(p));
+            const float* v = x + b * 32;
+            __m256 b0 = _mm256_setzero_ps(), b1 = b0;
+            if constexpr (q4) {
+                const __m128i raw = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 2));
+                const __m128i lo = _mm_and_si128(raw, mask);
+                const __m128i hi = _mm_and_si128(_mm_srli_epi16(raw, 4), mask);
+                const __m256 w0 = cvt8_i32_to_ps_avx1(_mm_sub_epi32(_mm_cvtepu8_epi32(lo), eight),
+                                                     _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(lo, 4)), eight));
+                const __m256 w1 = cvt8_i32_to_ps_avx1(_mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(lo, 8)), eight),
+                                                     _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(lo, 12)), eight));
+                const __m256 w2 = cvt8_i32_to_ps_avx1(_mm_sub_epi32(_mm_cvtepu8_epi32(hi), eight),
+                                                     _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(hi, 4)), eight));
+                const __m256 w3 = cvt8_i32_to_ps_avx1(_mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(hi, 8)), eight),
+                                                     _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(hi, 12)), eight));
+                b0 = macc_avx1(w2, _mm256_loadu_ps(v + 16), _mm256_mul_ps(w0, _mm256_loadu_ps(v)));
+                b1 = macc_avx1(w3, _mm256_loadu_ps(v + 24), _mm256_mul_ps(w1, _mm256_loadu_ps(v + 8)));
+            } else {
+                const __m128i r0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 2));
+                const __m128i r1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 18));
+                b0 = macc_avx1(cvt8_s8_to_ps_avx1(_mm_srli_si128(r0, 8)), _mm256_loadu_ps(v + 8),
+                               _mm256_mul_ps(cvt8_s8_to_ps_avx1(r0), _mm256_loadu_ps(v)));
+                b1 = macc_avx1(cvt8_s8_to_ps_avx1(_mm_srli_si128(r1, 8)), _mm256_loadu_ps(v + 24),
+                               _mm256_mul_ps(cvt8_s8_to_ps_avx1(r1), _mm256_loadu_ps(v + 16)));
+            }
+            s0 = macc_avx1(b0, scale, s0);
+            s1 = macc_avx1(b1, scale, s1);
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_iq4_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 18;
+    if (cols % 32 || (cols / 32 && rows > std::numeric_limits<std::size_t>::max() / (cols / 32)) ||
+        rows * (cols / 32) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const __m128i table = _mm_setr_epi8(-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113);
+    const __m128i mask = _mm_set1_epi8(15);
+    const auto blocks = cols / 32;
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const __m128i raw = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 2));
+            const __m128i lo = _mm_shuffle_epi8(table, _mm_and_si128(raw, mask));
+            const __m128i hi = _mm_shuffle_epi8(table, _mm_and_si128(_mm_srli_epi16(raw, 4), mask));
+            const __m256 scale = _mm256_set1_ps(fp16_to_fp32_avx1(p));
+            const float* v = x + b * 32;
+            __m256 b0 = macc_avx1(cvt8_s8_to_ps_avx1(hi), _mm256_loadu_ps(v + 16),
+                                  _mm256_mul_ps(cvt8_s8_to_ps_avx1(lo), _mm256_loadu_ps(v)));
+            __m256 b1 = macc_avx1(cvt8_s8_to_ps_avx1(_mm_srli_si128(hi, 8)), _mm256_loadu_ps(v + 24),
+                                  _mm256_mul_ps(cvt8_s8_to_ps_avx1(_mm_srli_si128(lo, 8)), _mm256_loadu_ps(v + 8)));
+            s0 = macc_avx1(b0, scale, s0);
+            s1 = macc_avx1(b1, scale, s1);
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_q4_k_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 144;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask = _mm_set1_epi8(15);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0, s2 = s0, s3 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* sc = p + 4; const auto* qs = p + 16;
+            const float d = fp16_to_fp32_avx1(p), dmin = fp16_to_fp32_avx1(p + 2);
+            for (std::size_t j = 0; j < 4; ++j) {
+                const __m128i raw0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + j * 32));
+                const __m128i raw1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + j * 32 + 16));
+                for (std::size_t side = 0; side < 2; ++side) {
+                    const std::size_t g = j * 2 + side;
+                    const unsigned sca = g < 4 ? (sc[g] & 63) : ((sc[g + 4] & 15) | ((sc[g - 4] >> 6) << 4));
+                    const unsigned mn = g < 4 ? (sc[g + 4] & 63) : ((sc[g + 4] >> 4) | ((sc[g] >> 6) << 4));
+                    const __m256 vs = _mm256_set1_ps(d * sca), vm = _mm256_set1_ps(dmin * mn);
+                    const __m128i a0 = _mm_and_si128(side ? _mm_srli_epi16(raw0, 4) : raw0, mask);
+                    const __m128i a1 = _mm_and_si128(side ? _mm_srli_epi16(raw1, 4) : raw1, mask);
+                    const float* v = x + b * 256 + g * 32;
+                    s0 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(vs, cvt8_u8_to_ps_avx1(a0)), vm), _mm256_loadu_ps(v), s0);
+                    s1 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(vs, cvt8_u8_to_ps_avx1(_mm_srli_si128(a0, 8))), vm), _mm256_loadu_ps(v + 8), s1);
+                    s2 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(vs, cvt8_u8_to_ps_avx1(a1)), vm), _mm256_loadu_ps(v + 16), s2);
+                    s3 = macc_avx1(_mm256_sub_ps(_mm256_mul_ps(vs, cvt8_u8_to_ps_avx1(_mm_srli_si128(a1, 8))), vm), _mm256_loadu_ps(v + 24), s3);
+                }
+            }
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(_mm256_add_ps(s0, s1), _mm256_add_ps(s2, s3)));
+    }
+    return true;
+}
+
+template<int type>
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_k_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = type == 13 ? 176 : 210;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask15 = _mm_set1_epi8(15), mask3 = _mm_set1_epi8(3), zero = _mm_setzero_si128();
+    const __m128i bit16 = _mm_set1_epi8(16), c32 = _mm_set1_epi8(32);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 sum[4] = {_mm256_setzero_ps(), _mm256_setzero_ps(), _mm256_setzero_ps(), _mm256_setzero_ps()};
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const float d = fp16_to_fp32_avx1(p + (type == 13 ? 0 : 208));
+            const float dmin = type == 13 ? fp16_to_fp32_avx1(p + 2) : 0.f;
+            for (std::size_t g = 0; g < 8; ++g) {
+                __m128i qlo, qhi; float scale0, scale1, offset = 0;
+                if constexpr (type == 13) {
+                    const auto* sc = p + 4;
+                    const int sca = g < 4 ? (sc[g] & 63) : ((sc[g + 4] & 15) | ((sc[g - 4] >> 6) << 4));
+                    const int mn = g < 4 ? (sc[g + 4] & 63) : ((sc[g + 4] >> 4) | ((sc[g] >> 6) << 4));
+                    scale0 = scale1 = d * sca; offset = dmin * mn;
+                    const __m128i bit = _mm_set1_epi8(static_cast<char>(1u << g));
+                    __m128i l0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 48 + (g / 2) * 32));
+                    __m128i l1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 64 + (g / 2) * 32));
+                    if (g % 2) { l0 = _mm_srli_epi16(l0, 4); l1 = _mm_srli_epi16(l1, 4); }
+                    l0 = _mm_and_si128(l0, mask15); l1 = _mm_and_si128(l1, mask15);
+                    const __m128i h0 = _mm_andnot_si128(_mm_cmpeq_epi8(_mm_and_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16)), bit), zero), bit16);
+                    const __m128i h1 = _mm_andnot_si128(_mm_cmpeq_epi8(_mm_and_si128(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 32)), bit), zero), bit16);
+                    qlo = _mm_or_si128(l0, h0); qhi = _mm_or_si128(l1, h1);
+                } else {
+                    const auto half = g / 4, part = g % 4;
+                    __m128i l0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + half * 64 + (part % 2) * 32));
+                    __m128i l1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + half * 64 + (part % 2) * 32 + 16));
+                    if (part >= 2) { l0 = _mm_srli_epi16(l0, 4); l1 = _mm_srli_epi16(l1, 4); }
+                    l0 = _mm_and_si128(l0, mask15); l1 = _mm_and_si128(l1, mask15);
+                    const __m128i h0 = _mm_and_si128(_mm_srli_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 128 + half * 32)), int(2 * part)), mask3);
+                    const __m128i h1 = _mm_and_si128(_mm_srli_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 144 + half * 32)), int(2 * part)), mask3);
+                    qlo = _mm_sub_epi8(_mm_or_si128(l0, _mm_slli_epi16(h0, 4)), c32);
+                    qhi = _mm_sub_epi8(_mm_or_si128(l1, _mm_slli_epi16(h1, 4)), c32);
+                    const auto* scales = p + 192 + half * 8 + part * 2;
+                    const int s0 = scales[0] < 128 ? scales[0] : int(scales[0]) - 256;
+                    const int s1 = scales[1] < 128 ? scales[1] : int(scales[1]) - 256;
+                    scale0 = d * s0; scale1 = d * s1;
+                }
+                const float* v = x + b * 256 + g * 32;
+                const __m256 vs0 = _mm256_set1_ps(scale0), vs1 = _mm256_set1_ps(scale1), vm = _mm256_set1_ps(offset);
+                for (int k = 0; k < 4; ++k) {
+                    __m128i lane = k < 2 ? qlo : qhi;
+                    if (k % 2) lane = _mm_srli_si128(lane, 8);
+                    __m256 w = _mm256_mul_ps(type == 13 ? cvt8_u8_to_ps_avx1(lane) : cvt8_s8_to_ps_avx1(lane), k < 2 ? vs0 : vs1);
+                    if constexpr (type == 13) w = _mm256_sub_ps(w, vm);
+                    sum[k] = macc_avx1(w, _mm256_loadu_ps(v + 8 * k), sum[k]);
+                }
+            }
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(_mm256_add_ps(sum[0], sum[1]), _mm256_add_ps(sum[2], sum[3])));
+    }
+    return true;
+}
+
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_iq4_xs_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 136, block = 256;
+    const auto max = std::numeric_limits<std::size_t>::max();
+    if (cols % block || (cols / block && rows > max / (cols / block)) || rows * (cols / block) > max / bytes) return false;
+    const auto blocks = cols / block;
+    const __m128i table = _mm_setr_epi8(-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113);
+    const __m128i mask = _mm_set1_epi8(15);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const float d = fp16_to_fp32_avx1(p);
+            const unsigned high = unsigned(p[2]) | (unsigned(p[3]) << 8);
+            for (std::size_t g = 0; g < 8; ++g) {
+                const unsigned ls = ((p[4 + g / 2] >> (4 * (g % 2))) & 15) | (((high >> (2 * g)) & 3) << 4);
+                const __m256 scale = _mm256_set1_ps(d * (int(ls) - 32));
+                const __m128i raw = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 8 + g * 16));
+                const __m128i lo = _mm_shuffle_epi8(table, _mm_and_si128(raw, mask));
+                const __m128i hi = _mm_shuffle_epi8(table, _mm_and_si128(_mm_srli_epi16(raw, 4), mask));
+                const float* v = x + b * 256 + g * 32;
+                __m256 b0 = macc_avx1(cvt8_s8_to_ps_avx1(hi), _mm256_loadu_ps(v + 16),
+                                      _mm256_mul_ps(cvt8_s8_to_ps_avx1(lo), _mm256_loadu_ps(v)));
+                __m256 b1 = macc_avx1(cvt8_s8_to_ps_avx1(_mm_srli_si128(hi, 8)), _mm256_loadu_ps(v + 24),
+                                      _mm256_mul_ps(cvt8_s8_to_ps_avx1(_mm_srli_si128(lo, 8)), _mm256_loadu_ps(v + 8)));
+                s0 = macc_avx1(b0, scale, s0);
+                s1 = macc_avx1(b1, scale, s1);
+            }
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+
+__attribute__((target("avx,sse4.2,ssse3")))
+static bool gemv_q3_k_avx1(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 110;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    const auto blocks = cols / 256;
+    const __m128i mask3 = _mm_set1_epi8(3), zero128 = _mm_setzero_si128(), four = _mm_set1_epi32(4);
+    for (std::size_t r = 0; r < rows; ++r) {
+        __m256 s0 = _mm256_setzero_ps(), s1 = s0;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            const auto* p = a + (r * blocks + b) * bytes;
+            const auto* masks = p; const auto* qs = p + 32; const auto* scales = p + 96;
+            const float d = fp16_to_fp32_avx1(p + 108);
+            const __m128i hm_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(masks));
+            const __m128i hm_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(masks + 16));
+            for (std::size_t half_index = 0; half_index < 2; ++half_index) {
+                const __m128i q_lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + half_index * 32));
+                const __m128i q_hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + half_index * 32 + 16));
+                for (std::size_t chunk = 0; chunk < 4; ++chunk) {
+                    const __m128i ql = _mm_and_si128(_mm_srli_epi16(q_lo, int(2 * chunk)), mask3);
+                    const __m128i qh = _mm_and_si128(_mm_srli_epi16(q_hi, int(2 * chunk)), mask3);
+                    const __m128i bit = _mm_set1_epi8(static_cast<char>(1u << (half_index * 4 + chunk)));
+                    const __m128i sub_lo = _mm_cmpeq_epi8(_mm_and_si128(hm_lo, bit), zero128);
+                    const __m128i sub_hi = _mm_cmpeq_epi8(_mm_and_si128(hm_hi, bit), zero128);
+                    for (std::size_t side = 0; side < 2; ++side) {
+                        const std::size_t group = half_index * 8 + chunk * 2 + side;
+                        const unsigned lo = (scales[group % 8] >> (group < 8 ? 0 : 4)) & 15;
+                        const unsigned hi = (scales[8 + group % 4] >> (2 * (group / 4))) & 3;
+                        const __m256 scale = _mm256_set1_ps(d * (int(lo | (hi << 4)) - 32));
+                        const __m128i qb = side ? qh : ql;
+                        const __m128i sb = side ? sub_hi : sub_lo;
+                        const __m128i i0a = _mm_sub_epi32(_mm_cvtepu8_epi32(qb), _mm_and_si128(_mm_cvtepi8_epi32(sb), four));
+                        const __m128i i0b = _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(qb, 4)), _mm_and_si128(_mm_cvtepi8_epi32(_mm_srli_si128(sb, 4)), four));
+                        const __m128i i1a = _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(qb, 8)), _mm_and_si128(_mm_cvtepi8_epi32(_mm_srli_si128(sb, 8)), four));
+                        const __m128i i1b = _mm_sub_epi32(_mm_cvtepu8_epi32(_mm_srli_si128(qb, 12)), _mm_and_si128(_mm_cvtepi8_epi32(_mm_srli_si128(sb, 12)), four));
+                        const float* v = x + b * 256 + group * 16;
+                        s0 = macc_avx1(_mm256_mul_ps(cvt8_i32_to_ps_avx1(i0a, i0b), scale), _mm256_loadu_ps(v), s0);
+                        s1 = macc_avx1(_mm256_mul_ps(cvt8_i32_to_ps_avx1(i1a, i1b), scale), _mm256_loadu_ps(v + 8), s1);
+                    }
+                }
+            }
+        }
+        y[r] = sum8_avx1(_mm256_add_ps(s0, s1));
+    }
+    return true;
+}
+#endif
 bool gemv_iq4_xs(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols){
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c)return gemv_iq4_xs_avx_f16c(a,x,y,rows,cols);
     if(avx)return gemv_iq4_xs_avx(a,x,y,rows,cols);
+    if(avx1)return gemv_iq4_xs_avx1(a,x,y,rows,cols);
 #endif
     return gemv_iq4_xs_scalar(a,x,y,rows,cols);
 }
@@ -1653,8 +1963,10 @@ bool gemv_q3_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c)return gemv_q3_k_avx_f16c(a,x,y,rows,cols);
     if(avx)return gemv_q3_k_avx(a,x,y,rows,cols);
+    if(avx1)return gemv_q3_k_avx1(a,x,y,rows,cols);
 #endif
     return gemv_q3_k_scalar(a,x,y,rows,cols);
 }
@@ -1662,8 +1974,10 @@ bool gemv_q5_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c)return gemv_k_avx_f16c<13>(a,x,y,rows,cols);
     if(avx)return gemv_k_avx<13>(a,x,y,rows,cols);
+    if(avx1)return gemv_k_avx1<13>(a,x,y,rows,cols);
 #endif
     return gemv_q5_k_scalar(a,x,y,rows,cols);
 }
@@ -1671,8 +1985,10 @@ bool gemv_q6_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c)return gemv_k_avx_f16c<14>(a,x,y,rows,cols);
     if(avx)return gemv_k_avx<14>(a,x,y,rows,cols);
+    if(avx1)return gemv_k_avx1<14>(a,x,y,rows,cols);
 #endif
     return gemv_q6_k_scalar(a,x,y,rows,cols);
 }
@@ -1680,8 +1996,10 @@ bool gemv_q4_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c) return gemv_avx_f16c<true>(a,x,y,rows,cols);
     if(avx) return gemv_avx<true>(a,x,y,rows,cols);
+    if(avx1) return gemv_avx1<true>(a,x,y,rows,cols);
 #endif
     return gemv_q4_0_scalar(a,x,y,rows,cols);
 }
@@ -1689,8 +2007,10 @@ bool gemv_q8_0(const std::uint8_t* a,const float* x,float* y,std::size_t rows,st
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c) return gemv_avx_f16c<false>(a,x,y,rows,cols);
     if(avx) return gemv_avx<false>(a,x,y,rows,cols);
+    if(avx1) return gemv_avx1<false>(a,x,y,rows,cols);
 #endif
     return gemv_q8_0_scalar(a,x,y,rows,cols);
 }
@@ -1814,8 +2134,10 @@ bool gemv2_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,s
 bool gemv_q4_k(const std::uint8_t* a,const float* x,float* y,std::size_t rows,std::size_t cols) {
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
+    static const bool avx1=has_avx1_sse42();
     if(avx && cpu_features().f16c) return gemv_q4_k_avx_f16c(a,x,y,rows,cols);
     if(avx) return gemv_q4_k_avx(a,x,y,rows,cols);
+    if(avx1) return gemv_q4_k_avx1(a,x,y,rows,cols);
 #endif
     return gemv_q4_k_scalar(a,x,y,rows,cols);
 }
@@ -1834,15 +2156,19 @@ bool gemv_iq4_nl(const std::uint8_t* a,const float* x,float* y,std::size_t rows,
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
     static const bool f16c=avx && cpu_features().f16c;
+    static const bool avx1=has_avx1_sse42();
     if(f16c) return gemv_iq4_avx_f16c(a,x,y,rows,cols);
     if(avx) return gemv_iq4_avx(a,x,y,rows,cols);
+    if(avx1) return gemv_iq4_avx1(a,x,y,rows,cols);
 #endif
     return gemv_iq4_nl_scalar(a,x,y,rows,cols);
 }
 const char* quant_backend_name() {
 #ifdef ENGINE_QUANT_X86
     static const bool avx=has_avx2_fma();
+    static const bool avx1=has_avx1_sse42();
     if(avx) return "avx2-fma";
+    if(avx1) return "avx-sse4.2";
 #endif
     return "scalar";
 }
