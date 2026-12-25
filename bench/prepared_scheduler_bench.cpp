@@ -7,10 +7,18 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#if defined(__unix__) || defined(__APPLE__)
 #include <sys/resource.h>
+#endif
 #include <vector>
 using Clock=std::chrono::steady_clock;
-static long rss(){rusage u{};getrusage(RUSAGE_SELF,&u);return u.ru_maxrss;}
+static long rss(){
+#if defined(__unix__) || defined(__APPLE__)
+ rusage u{};getrusage(RUSAGE_SELF,&u);return u.ru_maxrss;
+#else
+ return 0;
+#endif
+}
 int main(int argc,char** argv){try{
  if(argc!=3){std::cerr<<"usage: prepared_scheduler_bench MODEL cache|scheduler\n";return 2;}
  const std::string mode=argv[2];
