@@ -232,7 +232,42 @@ bool dequant_32_block(std::uint32_t type, const std::uint8_t* p, float* out) {
     return true;
 }
 bool dequant_k_block(std::uint32_t type, const std::uint8_t* p, float* out) {
-    if ((type != 12 && type != 13 && type != 14 && type != 23) || !p || !out) return false;
+    if ((type != 10 && type != 11 && type != 12 && type != 13 && type != 14 && type != 23) || !p || !out) return false;
+    if (type == 11) {
+        // GGUF Q3_K (110 bytes): hmask[32], qs[64], scales[12], fp16 d (108..109).
+        const auto* masks = p; const auto* qs = p + 32; const auto* scales = p + 96;
+        const float d = fp16_to_fp32(p + 108);
+        for (std::size_t group = 0; group < 16; ++group) {
+            const unsigned lo = (scales[group % 8] >> (group < 8 ? 0 : 4)) & 15;
+            const unsigned hi = (scales[8 + group % 4] >> (2 * (group / 4))) & 3;
+            const float scale = d * (int(lo | (hi << 4)) - 32);
+            const std::size_t half_index = group / 8, chunk = (group % 8) / 2, first_lane = (group % 2) * 16;
+            const auto* packed = qs + half_index * 32 + first_lane;
+            const auto* high = masks + first_lane;
+            const auto mask = 1u << (half_index * 4 + chunk);
+            for (std::size_t i = 0; i < 16; ++i) {
+                const int q = int((packed[i] >> (2 * chunk)) & 3) - ((high[i] & mask) ? 0 : 4);
+                out[group * 16 + i] = scale * float(q);
+            }
+        }
+        return true;
+    }
+    if(type==10) {
+        // GGUF Q2_K (84 bytes): scales[16], qs[64], fp16 d (80..81), fp16 dmin (82..83).
+        const auto* scales=p; const auto* qs=p+16;
+        const float d=fp16_to_fp32(p+80), dmin=fp16_to_fp32(p+82);
+        std::size_t is=0, out_i=0;
+        for(std::size_t chunk=0;chunk<2;++chunk) {
+            const auto* q=qs+chunk*32;
+            for(unsigned shift=0;shift<8;shift+=2) {
+                const float dl0=d*float(scales[is]&15), ml0=dmin*float(scales[is]>>4); ++is;
+                for(std::size_t l=0;l<16;++l) out[out_i++]=dl0*float((q[l]>>shift)&3)-ml0;
+                const float dl1=d*float(scales[is]&15), ml1=dmin*float(scales[is]>>4); ++is;
+                for(std::size_t l=16;l<32;++l) out[out_i++]=dl1*float((q[l]>>shift)&3)-ml1;
+            }
+        }
+        return true;
+    }
     if(type==23){
         constexpr int table[16]={-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113};
         const float d=fp16_to_fp32(p);const unsigned high=unsigned(p[2])|(unsigned(p[3])<<8);
@@ -1576,14 +1611,442 @@ static void ptq_q8_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,fl
     }y[t*rows+r]=sum;}
 }
 #endif
+// Shared Q3_K scale decoder: 16 signed 6-bit scales in [-32, 31] from 12 packed bytes.
+static inline void decode_q3_k_scales(const std::uint8_t* p, int out[16]) {
+    std::uint32_t aux[3];
+    std::memcpy(aux, p + 96, 12);
+    const std::uint32_t km1 = 0x03030303u, km2 = 0x0f0f0f0fu;
+    const std::uint32_t tmp = aux[2];
+    aux[2] = ((aux[0] >> 4) & km2) | (((tmp >> 4) & km1) << 4);
+    const std::uint32_t a0 = (aux[0] & km2) | ((tmp & km1) << 4);
+    const std::uint32_t a1 = (aux[1] & km2) | (((tmp >> 2) & km1) << 4);
+    const std::uint32_t a3 = ((aux[1] >> 4) & km2) | (((tmp >> 6) & km1) << 4);
+    const std::uint32_t words[4] = {a0, a1, aux[2], a3};
+    std::uint8_t raw[16];
+    std::memcpy(raw, words, 16);
+    for (int i = 0; i < 16; ++i) out[i] = int(raw[i]) - 32;
+}
+#ifdef ENGINE_QUANT_X86
+namespace {
+bool has_avx_vnni() {
+    const auto& f = cpu_features();
+    return f.avx2 && f.fma && f.f16c && f.avx_vnni;
+}
+bool has_avx512_vnni() {
+    const auto& f = cpu_features();
+    return f.avx512f && f.avx512bw && f.avx512vl && f.avx512vnni && f.f16c;
+}
+// Register-only horizontal sum of 4 int32 lanes (avoids store-to-load forwarding stalls).
+__attribute__((target("avx2"), always_inline))
+static inline int hsum128_i32(__m128i v) {
+    v = _mm_add_epi32(v, _mm_shuffle_epi32(v, _MM_SHUFFLE(1, 0, 3, 2)));
+    v = _mm_add_epi32(v, _mm_shuffle_epi32(v, _MM_SHUFFLE(2, 3, 0, 1)));
+    return _mm_cvtsi128_si32(v);
+}
+__attribute__((target("avx2"), always_inline))
+static inline int hsum256_i32(__m256i v) {
+    return hsum128_i32(_mm_add_epi32(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1)));
+}
+// Exact signed 16-bit-safe unsigned(u8) * signed(s8) dot for 16 elements via VPMADDUBSW + VPMADDWD.
+// Works even for s8 == -128 because first operand is always unsigned in [0, 3] or [0, 15] or [0, 63].
+__attribute__((target("avx2"), always_inline))
+static inline __m128i dot16_u8_s8_avx2(__m128i u, __m128i s) {
+    return _mm_madd_epi16(_mm_maddubs_epi16(u, s), _mm_set1_epi16(1));
+}
+// AVX2 (VPMADDUBSW) Q2_K x Q8 dot: unsigned 2-bit plane in [0,3], no +128 bias.
+__attribute__((target("avx2,fma,f16c")))
+static void q2_k_q8_avx2(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                         std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 84;
+    const __m128i m3 = _mm_set1_epi8(3), ones = _mm_set1_epi8(1);
+    for (std::size_t r = 0; r < rows; ++r) {
+        const std::uint8_t* row = weights + r * rowbytes;
+        for (std::size_t t = 0; t < count; ++t) {
+            const Q8ActivationBlock* ax = x + t * xb;
+            float total = 0.0f;
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 84;
+                const std::uint8_t* sc = p;
+                const std::uint8_t* qs = p + 16;
+                const float d = fp16_to_fp32_f16c(p + 80), dmin = fp16_to_fp32_f16c(p + 82);
+                int is = 0;
+                float sumd = 0.0f, summ = 0.0f;
+                for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+                    const __m128i q0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32));
+                    const __m128i q1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32 + 16));
+                    for (int s = 0; s < 4; ++s) {
+                        const int shift = s * 2;
+                        const __m128i w0 = _mm_and_si128(_mm_srli_epi16(q0, shift), m3);
+                        const __m128i w1 = _mm_and_si128(_mm_srli_epi16(q1, shift), m3);
+                        const auto& act = ax[b * 8 + chunk * 4 + s];
+                        const __m128i x0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(act.values));
+                        const __m128i x1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(act.values + 16));
+                        const int dq0 = hsum128_i32(dot16_u8_s8_avx2(w0, x0));
+                        const int sx0 = hsum128_i32(dot16_u8_s8_avx2(ones, x0));
+                        sumd += act.scale * float((sc[is] & 15) * dq0);
+                        summ += act.scale * float((sc[is] >> 4) * sx0);
+                        ++is;
+                        const int dq1 = hsum128_i32(dot16_u8_s8_avx2(w1, x1));
+                        const int sx1 = hsum128_i32(dot16_u8_s8_avx2(ones, x1));
+                        sumd += act.scale * float((sc[is] & 15) * dq1);
+                        summ += act.scale * float((sc[is] >> 4) * sx1);
+                        ++is;
+                    }
+                }
+                total += d * sumd - dmin * summ;
+            }
+            y[t * rows + r] = total;
+        }
+    }
+}
+// AVX2 (VPMADDUBSW) Q3_K x Q8 dot via unsigned plane decomposition:
+//   v = q2 + 4*hbit - 4  ==>  sum(v*x) = sum(q2*x) + 4*sum(hbit*x) - 4*sum(x).
+// Exact even when activation bytes include -128 (zero saturation, zero +128 bias).
+__attribute__((target("avx2,fma,f16c")))
+static void q3_k_q8_avx2(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                         std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 110;
+    const __m128i m3 = _mm_set1_epi8(3), m1 = _mm_set1_epi8(1);
+    for (std::size_t r = 0; r < rows; ++r) {
+        const std::uint8_t* row = weights + r * rowbytes;
+        for (std::size_t t = 0; t < count; ++t) {
+            const Q8ActivationBlock* ax = x + t * xb;
+            float total = 0.0f;
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 110;
+                const std::uint8_t* hmask = p;
+                const std::uint8_t* qs = p + 32;
+                int scales[16]; decode_q3_k_scales(p, scales);
+                const float d_all = fp16_to_fp32_f16c(p + 108);
+                int is = 0;
+                float bsum = 0.0f;
+                for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+                    const __m128i q0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32));
+                    const __m128i q1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(qs + chunk * 32 + 16));
+                    const __m128i h0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(hmask));
+                    const __m128i h1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(hmask + 16));
+                    for (int s = 0; s < 4; ++s) {
+                        const int bit = int(chunk) * 4 + s;
+                        const int shift = s * 2;
+                        const __m128i w0 = _mm_and_si128(_mm_srli_epi16(q0, shift), m3);
+                        const __m128i w1 = _mm_and_si128(_mm_srli_epi16(q1, shift), m3);
+                        const __m128i hb0 = _mm_and_si128(_mm_srli_epi16(h0, bit), m1);
+                        const __m128i hb1 = _mm_and_si128(_mm_srli_epi16(h1, bit), m1);
+                        const auto& act = ax[b * 8 + chunk * 4 + s];
+                        const __m128i x0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(act.values));
+                        const __m128i x1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(act.values + 16));
+                        const int d0 = hsum128_i32(dot16_u8_s8_avx2(w0, x0))
+                                     + 4 * hsum128_i32(dot16_u8_s8_avx2(hb0, x0))
+                                     - 4 * hsum128_i32(dot16_u8_s8_avx2(m1, x0));
+                        bsum += act.scale * float(scales[is++] * d0);
+                        const int d1 = hsum128_i32(dot16_u8_s8_avx2(w1, x1))
+                                     + 4 * hsum128_i32(dot16_u8_s8_avx2(hb1, x1))
+                                     - 4 * hsum128_i32(dot16_u8_s8_avx2(m1, x1));
+                        bsum += act.scale * float(scales[is++] * d1);
+                    }
+                }
+                total += d_all * bsum;
+            }
+            y[t * rows + r] = total;
+        }
+    }
+}
+// --- VEX AVX-VNNI (Alder Lake / Meteor Lake / Zen 5): 256-bit VEX VPDPBUSD ---
+// NEVER mixes with EVEX AVX-512-VNNI; guarded strictly by has_avx_vnni().
+__attribute__((target("avx2,fma,f16c,avxvnni")))
+static void q4_k_q8_avxvnni(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                            std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 144;
+    const __m128i mask = _mm_set1_epi8(15);
+    for (std::size_t t0 = 0; t0 < count; t0 += 8) {
+        const std::size_t tn = std::min<std::size_t>(8, count - t0);
+        for (std::size_t r = 0; r < rows; ++r) {
+            const std::uint8_t* row = weights + r * rowbytes;
+            float totals[8] = {};
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 144;
+                const std::uint8_t* sc = p + 4;
+                const float d = fp16_to_fp32_f16c(p), dmin = fp16_to_fp32_f16c(p + 2);
+                float sumd[8] = {}, summ[8] = {};
+                for (std::size_t g = 0; g < 8; ++g) {
+                    const int sca = g < 4 ? sc[g] & 63 : (sc[g + 4] & 15) | ((sc[g - 4] >> 6) << 4);
+                    const int mn = g < 4 ? sc[g + 4] & 63 : (sc[g + 4] >> 4) | ((sc[g] >> 6) << 4);
+                    auto lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16 + (g / 2) * 32));
+                    auto hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 32 + (g / 2) * 32));
+                    if (g % 2) { lo = _mm_srli_epi16(lo, 4); hi = _mm_srli_epi16(hi, 4); }
+                    // Unsigned 4-bit nibbles [0..15] go directly into VPDPBUSD: zero +128 bias!
+                    const __m256i wu = _mm256_set_m128i(_mm_and_si128(hi, mask), _mm_and_si128(lo, mask));
+                    for (std::size_t ti = 0; ti < tn; ++ti) {
+                        const auto& act = x[(t0 + ti) * xb + b * 8 + g];
+                        const __m256i xv = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
+                        const int dot = hsum256_i32(_mm256_dpbusd_epi32(_mm256_setzero_si256(), wu, xv));
+                        sumd[ti] += act.scale * float(sca * dot);
+                        summ[ti] += act.scale * float(mn * act.sum);
+                    }
+                }
+                for (std::size_t ti = 0; ti < tn; ++ti) totals[ti] += d * sumd[ti] - dmin * summ[ti];
+            }
+            for (std::size_t ti = 0; ti < tn; ++ti) y[(t0 + ti) * rows + r] = totals[ti];
+        }
+    }
+}
+__attribute__((target("avx2,fma,f16c,avxvnni")))
+static void q6_k_q8_avxvnni(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                            std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 210;
+    const __m256i mask15 = _mm256_set1_epi8(15), mask3 = _mm256_set1_epi8(3), ones = _mm256_set1_epi8(1);
+    for (std::size_t t0 = 0; t0 < count; t0 += 8) {
+        const std::size_t tn = std::min<std::size_t>(8, count - t0);
+        for (std::size_t r = 0; r < rows; ++r) {
+            const std::uint8_t* row = weights + r * rowbytes;
+            float totals[8] = {};
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 210;
+                const float d_blk = fp16_to_fp32_f16c(p + 208);
+                int bsum[8] = {};
+                for (std::size_t half = 0; half < 2; ++half) {
+                    const __m256i ql = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + half * 64));
+                    const __m256i qh0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + half * 64 + 32));
+                    const __m256i hi = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + 128 + half * 32));
+                    const __m256i qs[4] = {
+                        _mm256_or_si256(_mm256_and_si256(ql, mask15), _mm256_slli_epi16(_mm256_and_si256(hi, mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(qh0, mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 2), mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(ql, 4), mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 4), mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(qh0, 4), mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 6), mask3), 4)),
+                    };
+                    for (int part = 0; part < 4; ++part) {
+                        const int s0 = int(static_cast<std::int8_t>(p[192 + half * 8 + part * 2]));
+                        const int s1 = int(static_cast<std::int8_t>(p[192 + half * 8 + part * 2 + 1]));
+                        for (std::size_t ti = 0; ti < tn; ++ti) {
+                            const auto& act = x[(t0 + ti) * xb + b * 8 + half * 4 + part];
+                            const __m256i xv = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
+                            // Unsigned 6-bit [0..63] directly in VPDPBUSD, subtract 32*sum(x): zero +128 bias!
+                            const __m256i dp = _mm256_dpbusd_epi32(_mm256_setzero_si256(), qs[part], xv);
+                            const __m256i sx = _mm256_dpbusd_epi32(_mm256_setzero_si256(), ones, xv);
+                            const __m256i adj = _mm256_sub_epi32(dp, _mm256_slli_epi32(sx, 5));
+                            bsum[ti] += s0 * hsum128_i32(_mm256_castsi256_si128(adj))
+                                      + s1 * hsum128_i32(_mm256_extracti128_si256(adj, 1));
+                        }
+                    }
+                }
+                for (std::size_t ti = 0; ti < tn; ++ti)
+                    totals[ti] += (d_blk * x[(t0 + ti) * xb + b * 8].scale) * float(bsum[ti]);
+            }
+            for (std::size_t ti = 0; ti < tn; ++ti) y[(t0 + ti) * rows + r] = totals[ti];
+        }
+    }
+}
+// --- EVEX AVX-512-VNNI (Cascade Lake / Ice Lake / Zen 4/5): EVEX VPDPBUSD ---
+// Distinct symbol and target attribute from VEX AVX-VNNI; guarded by has_avx512_vnni().
+__attribute__((target("avx512f,avx512bw,avx512vl,avx512vnni,f16c")))
+static void q4_k_q8_avx512vnni(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                               std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 144;
+    const __m128i mask = _mm_set1_epi8(15);
+    for (std::size_t t0 = 0; t0 < count; t0 += 8) {
+        const std::size_t tn = std::min<std::size_t>(8, count - t0);
+        for (std::size_t r = 0; r < rows; ++r) {
+            const std::uint8_t* row = weights + r * rowbytes;
+            float totals[8] = {};
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 144;
+                const std::uint8_t* sc = p + 4;
+                std::uint16_t dh, mh; std::memcpy(&dh, p, 2); std::memcpy(&mh, p + 2, 2);
+                const float d = _cvtsh_ss(dh), dmin = _cvtsh_ss(mh);
+                float sumd[8] = {}, summ[8] = {};
+                for (std::size_t g = 0; g < 8; ++g) {
+                    const int sca = g < 4 ? sc[g] & 63 : (sc[g + 4] & 15) | ((sc[g - 4] >> 6) << 4);
+                    const int mn = g < 4 ? sc[g + 4] & 63 : (sc[g + 4] >> 4) | ((sc[g] >> 6) << 4);
+                    auto lo = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 16 + (g / 2) * 32));
+                    auto hi = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 32 + (g / 2) * 32));
+                    if (g % 2) { lo = _mm_srli_epi16(lo, 4); hi = _mm_srli_epi16(hi, 4); }
+                    const __m256i wu = _mm256_set_m128i(_mm_and_si128(hi, mask), _mm_and_si128(lo, mask));
+                    for (std::size_t ti = 0; ti < tn; ++ti) {
+                        const auto& act = x[(t0 + ti) * xb + b * 8 + g];
+                        const __m256i xv = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
+                        const __m256i dp = _mm256_dpbusd_epi32(_mm256_setzero_si256(), wu, xv);
+                        const __m128i s4 = _mm_add_epi32(_mm256_castsi256_si128(dp), _mm256_extracti128_si256(dp, 1));
+                        const __m128i s2 = _mm_add_epi32(s4, _mm_shuffle_epi32(s4, _MM_SHUFFLE(1, 0, 3, 2)));
+                        const int dot = _mm_cvtsi128_si32(_mm_add_epi32(s2, _mm_shuffle_epi32(s2, _MM_SHUFFLE(2, 3, 0, 1))));
+                        sumd[ti] += act.scale * float(sca * dot);
+                        summ[ti] += act.scale * float(mn * act.sum);
+                    }
+                }
+                for (std::size_t ti = 0; ti < tn; ++ti) totals[ti] += d * sumd[ti] - dmin * summ[ti];
+            }
+            for (std::size_t ti = 0; ti < tn; ++ti) y[(t0 + ti) * rows + r] = totals[ti];
+        }
+    }
+}
+__attribute__((target("avx512f,avx512bw,avx512vl,avx512vnni,f16c")))
+static void q6_k_q8_avx512vnni(const std::uint8_t* weights, const Q8ActivationBlock* x, float* y,
+                               std::size_t rows, std::size_t cols, std::size_t count) {
+    const std::size_t blocks = cols / 256, xb = cols / 32, rowbytes = blocks * 210;
+    const __m256i mask15 = _mm256_set1_epi8(15), mask3 = _mm256_set1_epi8(3), ones = _mm256_set1_epi8(1);
+    for (std::size_t t0 = 0; t0 < count; t0 += 8) {
+        const std::size_t tn = std::min<std::size_t>(8, count - t0);
+        for (std::size_t r = 0; r < rows; ++r) {
+            const std::uint8_t* row = weights + r * rowbytes;
+            float totals[8] = {};
+            for (std::size_t b = 0; b < blocks; ++b) {
+                const std::uint8_t* p = row + b * 210;
+                std::uint16_t dh; std::memcpy(&dh, p + 208, 2);
+                const float d_blk = _cvtsh_ss(dh);
+                int bsum[8] = {};
+                for (std::size_t half = 0; half < 2; ++half) {
+                    const __m256i ql = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + half * 64));
+                    const __m256i qh0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + half * 64 + 32));
+                    const __m256i hi = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(p + 128 + half * 32));
+                    const __m256i qs[4] = {
+                        _mm256_or_si256(_mm256_and_si256(ql, mask15), _mm256_slli_epi16(_mm256_and_si256(hi, mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(qh0, mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 2), mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(ql, 4), mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 4), mask3), 4)),
+                        _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(qh0, 4), mask15), _mm256_slli_epi16(_mm256_and_si256(_mm256_srli_epi16(hi, 6), mask3), 4)),
+                    };
+                    for (int part = 0; part < 4; ++part) {
+                        const int s0 = int(static_cast<std::int8_t>(p[192 + half * 8 + part * 2]));
+                        const int s1 = int(static_cast<std::int8_t>(p[192 + half * 8 + part * 2 + 1]));
+                        for (std::size_t ti = 0; ti < tn; ++ti) {
+                            const auto& act = x[(t0 + ti) * xb + b * 8 + half * 4 + part];
+                            const __m256i xv = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
+                            const __m256i dp = _mm256_dpbusd_epi32(_mm256_setzero_si256(), qs[part], xv);
+                            const __m256i sx = _mm256_dpbusd_epi32(_mm256_setzero_si256(), ones, xv);
+                            const __m256i adj = _mm256_sub_epi32(dp, _mm256_slli_epi32(sx, 5));
+                            __m128i lo = _mm256_castsi256_si128(adj), h2 = _mm256_extracti128_si256(adj, 1);
+                            lo = _mm_add_epi32(lo, _mm_shuffle_epi32(lo, _MM_SHUFFLE(1, 0, 3, 2)));
+                            lo = _mm_add_epi32(lo, _mm_shuffle_epi32(lo, _MM_SHUFFLE(2, 3, 0, 1)));
+                            h2 = _mm_add_epi32(h2, _mm_shuffle_epi32(h2, _MM_SHUFFLE(1, 0, 3, 2)));
+                            h2 = _mm_add_epi32(h2, _mm_shuffle_epi32(h2, _MM_SHUFFLE(2, 3, 0, 1)));
+                            bsum[ti] += s0 * _mm_cvtsi128_si32(lo) + s1 * _mm_cvtsi128_si32(h2);
+                        }
+                    }
+                }
+                for (std::size_t ti = 0; ti < tn; ++ti)
+                    totals[ti] += (d_blk * x[(t0 + ti) * xb + b * 8].scale) * float(bsum[ti]);
+            }
+            for (std::size_t ti = 0; ti < tn; ++ti) y[(t0 + ti) * rows + r] = totals[ti];
+        }
+    }
+}
+} // namespace
+#endif
+bool gemv_q2_k_scalar(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    constexpr std::size_t bytes = 84;
+    if (cols % 256 || (cols / 256 && rows > std::numeric_limits<std::size_t>::max() / (cols / 256)) ||
+        rows * (cols / 256) > std::numeric_limits<std::size_t>::max() / bytes) return false;
+    if (rows && cols && (!a || !x || !y)) return false;
+    const auto blocks = cols / 256;
+    for (std::size_t r = 0; r < rows; ++r) {
+        float sum = 0.0f;
+        for (std::size_t b = 0; b < blocks; ++b) {
+            float vals[256];
+            dequant_k_block(10, a + (r * blocks + b) * bytes, vals);
+            for (std::size_t j = 0; j < 256; ++j) sum += vals[j] * x[b * 256 + j];
+        }
+        y[r] = sum;
+    }
+    return true;
+}
+bool gemv_q2_k(const std::uint8_t* a, const float* x, float* y, std::size_t rows, std::size_t cols) {
+    return gemv_q2_k_scalar(a, x, y, rows, cols);
+}
+const char* quant_int8_backend_name() {
+#ifdef ENGINE_QUANT_X86
+    static const bool avx512vnni = has_avx512_vnni();
+    static const bool avxvnni = has_avx_vnni();
+    static const bool avx2 = has_avx2_fma();
+    if (avx512vnni) return "avx512-vnni";
+    if (avxvnni) return "avx-vnni";
+    if (avx2) return "avx2-maddubs";
+#endif
+    return "scalar";
+}
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_k) {
+    if(type==10){
+        const auto max=std::numeric_limits<std::size_t>::max();
+        if(cols%256||(count&&rows&&!y)||(count&&cols&&!x)||(rows&&cols&&!weights)||
+           (rows&&count>max/rows)||(cols/32&&count>max/(cols/32))||
+           (cols/256&&rows>max/(cols/256))||rows*(cols/256)>max/84)return false;
+        if(!count||!rows)return true;
+        if(!cols){std::fill_n(y,rows*count,0.0f);return true;}
+#ifdef ENGINE_QUANT_X86
+        static const bool avx2f16c=has_avx2_fma() && cpu_features().f16c;
+        if(avx2f16c){q2_k_q8_avx2(weights,x,y,rows,cols,count);return true;}
+#endif
+        const auto blocks=cols/256,xb=cols/32;
+        for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){
+            float total=0.0f;
+            for(std::size_t b=0;b<blocks;++b){
+                const auto* p=weights+(r*blocks+b)*84;
+                const auto* sc=p; const auto* qs=p+16;
+                const float d=fp16_to_fp32(p+80), dmin=fp16_to_fp32(p+82);
+                int is=0; float sumd=0.0f, summ=0.0f;
+                for(std::size_t chunk=0;chunk<2;++chunk){
+                    const auto* q=qs+chunk*32;
+                    for(int s=0;s<4;++s){
+                        const int shift=s*2; const auto& act=x[t*xb+b*8+chunk*4+s];
+                        int dq0=0,sx0=0,dq1=0,sx1=0;
+                        for(int l=0;l<16;++l){const int xv=int(act.values[l]); dq0+=int((q[l]>>shift)&3)*xv; sx0+=xv;}
+                        sumd+=act.scale*float((sc[is]&15)*dq0); summ+=act.scale*float((sc[is]>>4)*sx0); ++is;
+                        for(int l=16;l<32;++l){const int xv=int(act.values[l]); dq1+=int((q[l]>>shift)&3)*xv; sx1+=xv;}
+                        sumd+=act.scale*float((sc[is]&15)*dq1); summ+=act.scale*float((sc[is]>>4)*sx1); ++is;
+                    }
+                }
+                total+=d*sumd-dmin*summ;
+            }
+            y[t*rows+r]=total;
+        }
+        return true;
+    }
+    if(type==11){
+        const auto max=std::numeric_limits<std::size_t>::max();
+        if(cols%256||(count&&rows&&!y)||(count&&cols&&!x)||(rows&&cols&&!weights)||
+           (rows&&count>max/rows)||(cols/32&&count>max/(cols/32))||
+           (cols/256&&rows>max/(cols/256))||rows*(cols/256)>max/110)return false;
+        if(!count||!rows)return true;
+        if(!cols){std::fill_n(y,rows*count,0.0f);return true;}
+#ifdef ENGINE_QUANT_X86
+        static const bool avx2f16c=has_avx2_fma() && cpu_features().f16c;
+        if(avx2f16c){q3_k_q8_avx2(weights,x,y,rows,cols,count);return true;}
+#endif
+        const auto blocks=cols/256,xb=cols/32;
+        for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){
+            float total=0.0f;
+            for(std::size_t b=0;b<blocks;++b){
+                const auto* p=weights+(r*blocks+b)*110;
+                const auto* hmask=p; const auto* qs=p+32;
+                int scales[16]; decode_q3_k_scales(p,scales);
+                const float d_all=fp16_to_fp32(p+108);
+                int is=0; float bsum=0.0f;
+                for(std::size_t chunk=0;chunk<2;++chunk){
+                    const auto* q=qs+chunk*32;
+                    for(int s=0;s<4;++s){
+                        const int bit=int(chunk)*4+s, shift=s*2;
+                        const auto& act=x[t*xb+b*8+chunk*4+s];
+                        int d0=0,d1=0;
+                        for(int l=0;l<16;++l){const int v=int((q[l]>>shift)&3)+((hmask[l]&(1u<<bit))?0:-4); d0+=v*int(act.values[l]);}
+                        bsum+=act.scale*float(scales[is++]*d0);
+                        for(int l=16;l<32;++l){const int v=int((q[l]>>shift)&3)+((hmask[l]&(1u<<bit))?0:-4); d1+=v*int(act.values[l]);}
+                        bsum+=act.scale*float(scales[is++]*d1);
+                    }
+                }
+                total+=d_all*bsum;
+            }
+            y[t*rows+r]=total;
+        }
+        return true;
+    }
     if(type==14){
         const auto max=std::numeric_limits<std::size_t>::max();
         if(cols%256||(count&&rows&&!y)||(count&&cols&&!x)||(rows&&cols&&!weights)||(rows&&count>max/rows)||(cols/32&&count>max/(cols/32))||(cols/256&&rows>max/(cols/256))||rows*(cols/256)>max/210)return false;
         // Q8_K has one FP32 scale for each eight consecutive 32-element blocks.
         for(std::size_t t=0;t<count;++t)for(std::size_t b=0;b<cols/256;++b){const auto* blocks=x+t*(cols/32)+b*8;if(!std::isfinite(blocks[0].scale))return false;for(int i=1;i<8;++i)if(blocks[i].scale!=blocks[0].scale)return false;}
 #ifdef ENGINE_QUANT_X86
+        static const bool vnni512=has_avx512_vnni();
+        static const bool vnni256=has_avx_vnni();
+        if(vnni512){q6_k_q8_avx512vnni(weights,x,y,rows,cols,count);return true;}
+        if(vnni256){q6_k_q8_avxvnni(weights,x,y,rows,cols,count);return true;}
         if(cpu_features().avx2){q6_k_q8_avx(weights,x,y,rows,cols,count);return true;}
 #endif
         for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sums[8]={};
@@ -1626,7 +2089,12 @@ bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8
     if(!count || !rows)return true;
     if(!cols){std::fill_n(y,rows*count,0.0f);return true;}
 #ifdef ENGINE_QUANT_X86
-    static const bool avx=has_avx2_fma();if(avx){if(cache_k && type==12)gemm_q8_avx<true>(type,weights,x,y,rows,cols,count);else gemm_q8_avx<false>(type,weights,x,y,rows,cols,count);return true;}
+    static const bool vnni512=has_avx512_vnni();
+    static const bool vnni256=has_avx_vnni();
+    static const bool avx=has_avx2_fma();
+    if(type==12 && vnni512){q4_k_q8_avx512vnni(weights,x,y,rows,cols,count);return true;}
+    if(type==12 && vnni256){q4_k_q8_avxvnni(weights,x,y,rows,cols,count);return true;}
+    if(avx){if(cache_k && type==12)gemm_q8_avx<true>(type,weights,x,y,rows,cols,count);else gemm_q8_avx<false>(type,weights,x,y,rows,cols,count);return true;}
 #endif
     const auto rowbytes=blocks*bytes,xb=cols/32;
     for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sum=0;

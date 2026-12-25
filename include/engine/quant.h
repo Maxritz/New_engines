@@ -17,9 +17,12 @@ std::vector<Q8ActivationBlock> pack_ggml_q8_1_activations(const float* x,std::si
 std::vector<Q8ActivationBlock> pack_ggml_cpu_q8_activations(const float* x,std::size_t count,std::size_t cols);
 std::vector<Q8ActivationBlock> pack_ggml_q8_activations(const float* x,std::size_t count,std::size_t cols,bool k_format);
 std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t count,std::size_t cols);
-// IQ4_NL (20), Q4_K (12), Q6_K (14), Q5_0 (6), Q5_1 (7), Q8_0 (8), or PTQ1_0 (143),
+// Q2_K (10), Q3_K (11), IQ4_NL (20), Q4_K (12), Q6_K (14), Q5_0 (6), Q5_1 (7), Q8_0 (8), or PTQ1_0 (143),
 // output batch-major [count,rows]. No overlap.
 // Signed-weight types 6, 7, 8 and 20 require values in [-127,127].
+// Q2_K/Q3_K/Q4_K/Q6_K use unsigned weight planes directly with VPMADDUBSW (AVX2)
+// and VPDPBUSD (AVX-VNNI VEX or AVX-512-VNNI EVEX, strictly separated at runtime)
+// with zero +128 bias correction.
 // PTQ1_0 requires cols divisible by 128 and four Q8 blocks per weight block.
 // Q6_K requires Q8_K packing with a shared scale for each 256 elements.
 // x must contain count*(cols/32) appropriately formatted blocks, and weights
@@ -27,6 +30,9 @@ std::vector<Q8ActivationBlock> pack_q8_activations(const float* x,std::size_t co
 // unsupported type/dimensions before writing output.
 bool gemm_q8_activations(std::uint32_t type,const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,
                          std::size_t rows,std::size_t cols,std::size_t count,bool cache_q4k_scales=false);
+// Runtime ISA rung selected for K-quant int8 dot kernels:
+// "avx512-vnni" (EVEX) -> "avx-vnni" (VEX) -> "avx2-maddubs" -> "scalar".
+const char* quant_int8_backend_name();
 // Convert a little-endian IEEE binary16 representation.
 float fp16_to_fp32(const std::uint8_t* bytes);
 // Round an f32 through an IEEE-754 binary16 (round-to-nearest-even) and
@@ -38,8 +44,8 @@ std::uint16_t fp32_to_fp16_bits(float v);
 // Decode one PTQ1_0 block (128 weights, 28 bytes).
 bool dequant_ptq1_0_block(const std::uint8_t* block, float* output);
 bool gemv_ptq1_0(const std::uint8_t* weights, const float* input, float* output, std::size_t rows, std::size_t cols);
-// Decode one 256-element GGUF Q4_K/Q5_K/Q6_K/IQ4_XS block. Caller supplies
-// 144/176/210/136 bytes respectively and 256 output floats. Returns false for
+// Decode one 256-element GGUF Q2_K/Q3_K/Q4_K/Q5_K/Q6_K/IQ4_XS block. Caller supplies
+// 84/110/144/176/210/136 bytes respectively and 256 output floats. Returns false for
 // other types, without modifying output.
 bool dequant_k_block(std::uint32_t type, const std::uint8_t* bytes, float* output);
 // Decode a 32-value Q5_0, Q5_1 or IQ4_NL GGUF block.
@@ -47,7 +53,9 @@ bool dequant_32_block(std::uint32_t type, const std::uint8_t* bytes, float* outp
 // GGUF Q4_0/Q8_0 blocks are little-endian. Each row has cols divisible by 32.
 // Matrix, x and y must not overlap. Returns false on unsupported column count.
 // Buffers must contain rows*(cols/32)*(18 or 34), cols, and rows elements.
-// Q3_K uses 256-element blocks of 110 bytes; cols must be divisible by 256.
+// Q2_K uses 256-element blocks of 84 bytes; Q3_K uses 110 bytes; cols % 256 == 0.
+bool gemv_q2_k(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
+bool gemv_q2_k_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_iq4_xs(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_iq4_xs_scalar(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);
 bool gemv_q3_k(const std::uint8_t* matrix, const float* x, float* y, std::size_t rows, std::size_t cols);

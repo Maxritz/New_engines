@@ -325,6 +325,80 @@ bool attention(const float* query,const float* keys,const float* values,
     std::vector<double> scores(length+width);
     return attention_strided(query,keys,values,out,scores.data(),length,width,width);
 }
+bool attention_gqa_head_blocked(const float* query,const float* keys,const float* values,
+                                float* out,double* scores,std::size_t length,
+                                std::size_t q_heads,std::size_t kv_heads,
+                                std::size_t head_dim,std::size_t q_stride,
+                                std::size_t kv_stride) {
+    const auto max_sz=std::numeric_limits<std::size_t>::max();
+    if(!query || !keys || !values || !out || !length || !q_heads || !kv_heads ||
+       !head_dim || (q_heads%kv_heads)!=0) return false;
+    if(q_heads>max_sz/head_dim || kv_heads>max_sz/head_dim) return false;
+    const std::size_t q_width=q_heads*head_dim, kv_width=kv_heads*head_dim;
+    if(q_stride<q_width || kv_stride<kv_width || length>max_sz-head_dim ||
+       (length-1)>(max_sz-kv_width)/kv_stride) return false;
+    const std::size_t group=q_heads/kv_heads;
+    if(group>max_sz/(length+head_dim)) return false;
+    std::vector<double> internal_scratch;
+    double* buf=scores;
+    if(!buf){ internal_scratch.resize(group*(length+head_dim)); buf=internal_scratch.data(); }
+    const double scale=1.0/std::sqrt(double(head_dim));
+    // Reorder loop to (kv_head, key_pos, group_member) so each K and V row is
+    // loaded into L1 once and reused across all `group` query heads.
+    std::vector<double> maxima(group), denoms(group);
+    for(std::size_t kh=0;kh<kv_heads;++kh) {
+        const std::size_t h_base=kh*group;
+        std::fill(maxima.begin(),maxima.end(),-std::numeric_limits<double>::infinity());
+        std::fill(denoms.begin(),denoms.end(),0.0);
+        double* const s_base=buf;
+        double* const a_base=buf+group*length;
+        std::fill_n(a_base,group*head_dim,0.0);
+        for(std::size_t t=0;t<length;++t) {
+            const float* const key=keys+t*kv_stride+kh*head_dim;
+            for(std::size_t g=0;g<group;++g) {
+                const float* const q=query+(h_base+g)*head_dim;
+                double sum=0;
+#ifdef ENGINE_OPS_X86
+                static const bool avx=cpu_features().avx;
+                if(avx && head_dim>=16) sum=dot_attention_avx(q,key,head_dim);
+                else
+#endif
+                for(std::size_t i=0;i<head_dim;++i) sum+=double(q[i])*key[i];
+                const double sc=sum*scale;
+                if(!std::isfinite(sc)) return false;
+                s_base[g*length+t]=sc;
+                if(sc>maxima[g]) maxima[g]=sc;
+            }
+        }
+        for(std::size_t g=0;g<group;++g) {
+            double* const sg=s_base+g*length;
+            const double m=maxima[g];
+            double d=0.0;
+            for(std::size_t t=0;t<length;++t) { const double w=std::exp(sg[t]-m); sg[t]=w; d+=w; }
+            denoms[g]=d;
+        }
+        for(std::size_t t=0;t<length;++t) {
+            const float* const val=values+t*kv_stride+kh*head_dim;
+            for(std::size_t g=0;g<group;++g) {
+                const double w=s_base[g*length+t];
+                double* const dst=a_base+g*head_dim;
+#ifdef ENGINE_OPS_X86
+                static const bool avx=cpu_features().avx;
+                if(avx && head_dim>=16) axpy_attention_avx(dst,val,w,head_dim);
+                else
+#endif
+                for(std::size_t i=0;i<head_dim;++i) dst[i]+=w*double(val[i]);
+            }
+        }
+        for(std::size_t g=0;g<group;++g) {
+            const double d=denoms[g];
+            const double* const src=a_base+g*head_dim;
+            float* const dst=out+(h_base+g)*head_dim;
+            for(std::size_t i=0;i<head_dim;++i) dst[i]=float(src[i]/d);
+        }
+    }
+    return true;
+}
 bool attention_split_history(const float* query,const float* keys,const float* values,
                              float* out,std::size_t length,std::size_t width,
                              std::size_t stride,ThreadPool& pool) {

@@ -31,6 +31,18 @@ bool attention_strided(const float* query, const float* keys, const float* value
                        float* out, double* scores, std::size_t length,
                        std::size_t width, std::size_t stride);
 
+// GQA head-blocked attention for one query token across all (q_heads, kv_heads):
+// loops (kv_head, key_pos) outer and the GQA group g = 0..(q_heads/kv_heads - 1)
+// inner so each cached K/V row is read once instead of q_heads/kv_heads times.
+// Exact FP64 accumulation matching attention_strided.
+// `scores` is caller-owned scratch of at least group * (length + head_dim) doubles,
+// where group = q_heads / kv_heads. If nullptr, internal scratch is used.
+bool attention_gqa_head_blocked(const float* query, const float* keys, const float* values,
+                                float* out, double* scores, std::size_t length,
+                                std::size_t q_heads, std::size_t kv_heads,
+                                std::size_t head_dim, std::size_t q_stride,
+                                std::size_t kv_stride);
+
 // TurboQ4 packed-read attention: dequantize the head slice from the packed
 // cache instead of reading a retained FP32 view. Dequantizes per chunk
 // (kernel allocates via scratch_k/scratch_v, chunked internally).scores layout
