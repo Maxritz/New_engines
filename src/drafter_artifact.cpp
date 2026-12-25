@@ -1,10 +1,14 @@
 #include "engine/drafter_artifact.h"
+#include "engine/gguf.h"
 #include "engine/tuning.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <set>
 #include <sstream>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <stdexcept>
 
 namespace engine::cpu {
@@ -363,6 +367,94 @@ std::vector<float> propose_logits(const DrafterArtifact& artifact, const std::ve
         logits[v] = acc;
     }
     return logits;
+}
+
+// ---------------- Unified arch = "dflash" GGUF schema inspector ----------------
+// DFlash, DFlash2, and DSpark all share the same GGUF contract:
+// general.architecture = "dflash", dflash.* metadata, and blk.N.* tensors.
+DFlashModelInfo inspect_dflash_gguf(const std::string& path) {
+    const gguf::Model m = gguf::inspect(path);
+    auto find_meta = [&](const std::string& key) -> const gguf::Metadata* {
+        for (const auto& md : m.metadata) if (md.key == key) return &md;
+        return nullptr;
+    };
+    auto req_u32 = [&](const std::string& key) -> std::uint32_t {
+        const auto* md = find_meta(key);
+        if (!md) throw std::runtime_error("dflash GGUF missing metadata: " + key);
+        std::uint64_t v = 0;
+        if (auto p = std::get_if<std::uint64_t>(&md->typed_value)) v = *p;
+        else if (auto s = std::get_if<std::int64_t>(&md->typed_value)) {
+            if (*s < 0) throw std::runtime_error("dflash GGUF negative metadata: " + key);
+            v = static_cast<std::uint64_t>(*s);
+        } else {
+            throw std::runtime_error("dflash GGUF non-integer metadata: " + key);
+        }
+        if (v == 0 || v > std::numeric_limits<std::uint32_t>::max())
+            throw std::runtime_error("dflash GGUF out-of-range metadata: " + key);
+        return static_cast<std::uint32_t>(v);
+    };
+    auto opt_u32 = [&](const std::string& key, std::uint32_t fallback) -> std::uint32_t {
+        return find_meta(key) ? req_u32(key) : fallback;
+    };
+    auto opt_f32 = [&](const std::string& key, float fallback) -> float {
+        const auto* md = find_meta(key);
+        if (!md) return fallback;
+        float v = fallback;
+        if (auto p = std::get_if<float>(&md->typed_value)) v = *p;
+        else if (auto d = std::get_if<double>(&md->typed_value)) v = static_cast<float>(*d);
+        else throw std::runtime_error("dflash GGUF non-float metadata: " + key);
+        if (!(v > 0.0f) || !std::isfinite(v))
+            throw std::runtime_error("dflash GGUF invalid float metadata: " + key);
+        return v;
+    };
+
+    const auto* arch = find_meta("general.architecture");
+    if (!arch || arch->type != 8 || arch->value != "dflash")
+        throw std::runtime_error("expected general.architecture=dflash");
+
+    DFlashModelInfo info;
+    info.architecture = arch->value;
+    if (const auto* nm = find_meta("general.name"); nm && nm->type == 8) info.name = nm->value;
+    info.block_count = req_u32("dflash.block_count");
+    info.embedding_length = req_u32("dflash.embedding_length");
+    info.feed_forward_length = opt_u32("dflash.feed_forward_length", 0);
+    info.head_count = req_u32("dflash.attention.head_count");
+    info.head_count_kv = opt_u32("dflash.attention.head_count_kv", info.head_count);
+    if (info.head_count % info.head_count_kv != 0)
+        throw std::runtime_error("dflash GGUF head_count not divisible by head_count_kv");
+    if (info.embedding_length % info.head_count != 0 && !find_meta("dflash.attention.key_length"))
+        throw std::runtime_error("dflash GGUF embedding_length not divisible by head_count");
+    info.key_length = opt_u32("dflash.attention.key_length", info.embedding_length / info.head_count);
+    info.context_length = opt_u32("dflash.context_length", 0);
+    info.rms_epsilon = opt_f32("dflash.attention.layer_norm_rms_epsilon", 1e-6f);
+    info.rope_freq_base = opt_f32("dflash.rope.freq_base", 10000.0f);
+
+    std::set<std::uint32_t> blocks;
+    for (const auto& t : m.tensors) {
+        if (t.byte_size > std::numeric_limits<std::uint64_t>::max() - info.total_tensor_bytes)
+            throw std::runtime_error("dflash GGUF tensor byte size overflow");
+        info.total_tensor_bytes += t.byte_size;
+        ++info.tensor_count;
+        if (t.name.rfind("blk.", 0) == 0) {
+            const std::size_t dot = t.name.find('.', 4);
+            if (dot == std::string::npos || dot == 4)
+                throw std::runtime_error("dflash GGUF malformed block tensor name: " + t.name);
+            std::uint64_t idx = 0;
+            for (std::size_t i = 4; i < dot; ++i) {
+                const char ch = t.name[i];
+                if (ch < '0' || ch > '9')
+                    throw std::runtime_error("dflash GGUF non-numeric block index: " + t.name);
+                idx = idx * 10 + static_cast<unsigned>(ch - '0');
+                if (idx >= info.block_count)
+                    throw std::runtime_error("dflash GGUF block index out of range: " + t.name);
+            }
+            blocks.insert(static_cast<std::uint32_t>(idx));
+        }
+    }
+    if (blocks.size() != info.block_count)
+        throw std::runtime_error("dflash GGUF missing block tensors for declared block_count");
+    info.block_indices.assign(blocks.begin(), blocks.end());
+    return info;
 }
 
 } // namespace engine::cpu

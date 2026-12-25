@@ -1,5 +1,6 @@
 #include "engine/cpu.h"
 #if !defined(ENGINE_DISABLE_SIMD) && (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
+#include <cpuid.h>
 #include <immintrin.h>
 #define ENGINE_X86_TARGET 1
 #endif
@@ -15,6 +16,33 @@ const CpuFeatures& cpu_features() {
         f.avx=__builtin_cpu_supports("avx");
         f.sse4_2=__builtin_cpu_supports("sse4.2");
         f.ssse3=__builtin_cpu_supports("ssse3");
+        // Strictly separate VEX AVX-VNNI (CPUID.7.1:EAX[4]) from EVEX AVX-512-VNNI.
+        // Guard AVX-512 flags with OSXSAVE + XCR0 ZMM/opmask state bits (0xE6).
+        unsigned int eax=0,ebx=0,ecx=0,edx=0;
+        const bool has_leaf7=__get_cpuid_max(0,nullptr)>=7;
+        unsigned int l1_ecx=0;
+        if(__get_cpuid(1,&eax,&ebx,&ecx,&edx)) l1_ecx=ecx;
+        const bool osxsave=(l1_ecx & (1u<<27))!=0;
+        unsigned long long xcr0=0;
+        if(osxsave) {
+            unsigned int lo=0,hi=0;
+            __asm__ volatile("xgetbv" : "=a"(lo), "=d"(hi) : "c"(0));
+            xcr0=(static_cast<unsigned long long>(hi)<<32) | lo;
+        }
+        const bool avx_os=(xcr0 & 0x6ull)==0x6ull;
+        const bool avx512_os=(xcr0 & 0xe6ull)==0xe6ull;
+        if(has_leaf7 && avx_os && f.avx2) {
+            if(__get_cpuid_count(7,1,&eax,&ebx,&ecx,&edx))
+                f.avx_vnni=(eax & (1u<<4))!=0;
+        }
+        if(has_leaf7 && avx512_os) {
+            if(__get_cpuid_count(7,0,&eax,&ebx,&ecx,&edx)) {
+                f.avx512f=(ebx & (1u<<16))!=0;
+                f.avx512bw=(ebx & (1u<<30))!=0;
+                f.avx512vl=(ebx & (1u<<31))!=0;
+                f.avx512vnni=(ecx & (1u<<11))!=0;
+            }
+        }
 #endif
         return f;}();return features;
 }

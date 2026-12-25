@@ -34,6 +34,7 @@ struct Qwen35Model::Impl {
     std::unique_ptr<Matrix> embedding,output;
     std::vector<float> outnorm;
     std::vector<Layer> layers;
+    MtpHeadInfo mtp_info;
     std::size_t prism_block=0;bool prism_inverse_embedding=false;
     std::unordered_map<std::size_t,std::vector<std::int32_t>> prism_signs;
     std::unordered_set<std::string> prism_names,prism_seen;
@@ -91,8 +92,16 @@ struct Qwen35Model::Impl {
         }
         if(prism_names!=prism_seen)throw std::runtime_error("unsupported or missing Prism folded weight");
         if(prism_inverse_embedding){if(width%prism_block)throw std::runtime_error("invalid Prism embedding width");(void)signs(width);}
-        // Extra nextn tensors belong to unused MTP blocks; reject unexpected trunk tensors.
-        for(const auto& t:m.tensors)if(!used.count(t.name)){bool skip=false;for(std::size_t i=total-mtp;i<total;++i)if(t.name.rfind("blk."+std::to_string(i)+".",0)==0)skip=true;if(!skip)throw std::runtime_error("unsupported extra tensor: "+t.name);}
+        // Record already-present nextn MTP blocks for reuse/inspection; reject unexpected trunk tensors.
+        mtp_info.layer_count=mtp;
+        mtp_info.first_layer_index=total-mtp;
+        for(const auto& t:m.tensors)if(!used.count(t.name)){
+            bool is_mtp=false;
+            for(std::size_t i=total-mtp;i<total;++i)if(t.name.rfind("blk."+std::to_string(i)+".",0)==0){is_mtp=true;break;}
+            if(!is_mtp)throw std::runtime_error("unsupported extra tensor: "+t.name);
+            mtp_info.tensor_names.push_back(t.name);
+            mtp_info.total_tensor_bytes+=t.byte_size;
+        }
     }
     struct Transaction {
         Impl& model;std::size_t position;std::vector<HybridState::Snapshot> saved;bool committed=false;
@@ -113,7 +122,14 @@ struct Qwen35Model::Impl {
                 for(std::size_t h=0;h<heads;++h){rms_norm_ggml(qfull.data()+2*h*dim,l.qn.data(),q.data()+h*dim,dim,eps);rope_qwen35_text(q.data()+h*dim,dim,rdim,pos,base,1.f);}
                 for(std::size_t h=0;h<kvheads;++h){rms_norm_ggml(k.data()+h*dim,l.kn.data(),k.data()+h*dim,dim,eps);rope_qwen35_text(k.data()+h*dim,dim,rdim,pos,base,1.f);}
                 observe("Qcur",li,q);observe("Kcur",li,k);observe("Vcur",li,v);if(!l.cache.append(k.data(),v.data()))throw std::runtime_error("KV append failed");
-                for(std::size_t h=0;h<heads;++h){const auto kh=h/(heads/kvheads);if(!attention_strided(q.data()+h*dim,l.cache.keys()+kh*dim,l.cache.values()+kh*dim,attn.data()+h*dim,scores.data(),pos+1,dim,kvwidth))throw std::runtime_error("attention failed");for(std::size_t j=0;j<dim;++j)attn[h*dim+j]*=sigmoid(qfull[(2*h+1)*dim+j]);}
+                if(heads>kvheads){
+                    const std::size_t group=heads/kvheads;
+                    if(scores.size()<group*(pos+1+dim))scores.resize(group*(pos+1+dim));
+                    if(!attention_gqa_head_blocked(q.data(),l.cache.keys(),l.cache.values(),attn.data(),scores.data(),pos+1,heads,kvheads,dim,qwidth,kvwidth))throw std::runtime_error("attention failed");
+                    for(std::size_t h=0;h<heads;++h)for(std::size_t j=0;j<dim;++j)attn[h*dim+j]*=sigmoid(qfull[(2*h+1)*dim+j]);
+                }else{
+                    for(std::size_t h=0;h<heads;++h){const auto kh=h/(heads/kvheads);if(!attention_strided(q.data()+h*dim,l.cache.keys()+kh*dim,l.cache.values()+kh*dim,attn.data()+h*dim,scores.data(),pos+1,dim,kvwidth))throw std::runtime_error("attention failed");for(std::size_t j=0;j<dim;++j)attn[h*dim+j]*=sigmoid(qfull[(2*h+1)*dim+j]);}
+                }
                 project(*l.o,attn.data(),projected.data());
             }
             observe(l.mixer?"linear_attn_out":"attn_output",li,projected);for(std::size_t i=0;i<width;++i)x[i]+=projected[i];observe("attn_residual",li,x);rms_norm_ggml(x.data(),l.fnorm.data(),n.data(),width,eps);observe("attn_post_norm",li,n);project(*l.gate,n.data(),g.data());project(*l.up,n.data(),up.data());silu_multiply(g.data(),up.data(),g.data(),hidden);project(*l.down,g.data(),down.data());for(std::size_t i=0;i<width;++i)x[i]+=down[i];observe("post_ffn",li,x);
@@ -124,6 +140,7 @@ struct Qwen35Model::Impl {
 Qwen35Model::Qwen35Model(const std::string& p,std::size_t c,std::uint64_t n,bool q8a):impl_(std::make_unique<Impl>(p,c,n,q8a)){}
 Qwen35Model::~Qwen35Model()=default;Qwen35Model::Qwen35Model(Qwen35Model&&) noexcept=default;Qwen35Model& Qwen35Model::operator=(Qwen35Model&&) noexcept=default;
 std::size_t Qwen35Model::position()const noexcept{return impl_->pos;}std::size_t Qwen35Model::vocab_size()const noexcept{return impl_->vocab;}
+const MtpHeadInfo& Qwen35Model::mtp_head_info()const noexcept{return impl_->mtp_info;}
 Qwen35Model::Snapshot Qwen35Model::snapshot() const {Snapshot s;s.owner_=impl_->identity;s.position_=impl_->pos;for(const auto& l:impl_->layers){if(l.mixer){s.recurrent_.push_back(l.mixer->snapshot());s.keys_.emplace_back();s.values_.emplace_back();}else{auto count=l.cache.size()*impl_->kvwidth;s.keys_.emplace_back();s.values_.emplace_back();if(count){s.keys_.back().assign(l.cache.keys(),l.cache.keys()+count);s.values_.back().assign(l.cache.values(),l.cache.values()+count);}}}return s;}
 void Qwen35Model::restore(const Snapshot& s){if(s.owner_!=impl_->identity||s.keys_.size()!=impl_->layers.size()||s.values_.size()!=impl_->layers.size()||s.position_>impl_->context)throw std::invalid_argument("foreign or invalid snapshot");
     std::vector<KVCache> caches;std::vector<HybridState::Snapshot> recurrent=s.recurrent_;caches.reserve(impl_->layers.size());std::size_t ri=0;for(std::size_t i=0;i<impl_->layers.size();++i){const auto& l=impl_->layers[i];caches.emplace_back(impl_->kvwidth,impl_->context);if(l.mixer){if(ri>=recurrent.size()||recurrent[ri].position!=s.position_)throw std::invalid_argument("invalid recurrent snapshot");auto current=l.mixer->snapshot();const auto& r=recurrent[ri++];if(r.dimension!=current.dimension||r.key_heads!=current.key_heads||r.value_heads!=current.value_heads||r.channels!=current.channels||r.kernel!=current.kernel||r.recurrent.size()!=current.recurrent.size()||r.convolution.size()!=current.convolution.size())throw std::invalid_argument("invalid recurrent snapshot");}else{auto count=mul(s.position_,impl_->kvwidth);if(s.keys_[i].size()!=count||s.values_[i].size()!=count)throw std::invalid_argument("invalid KV snapshot");for(std::size_t t=0;t<s.position_;++t)caches.back().append(s.keys_[i].data()+t*impl_->kvwidth,s.values_[i].data()+t*impl_->kvwidth);}}

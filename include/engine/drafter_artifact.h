@@ -62,4 +62,29 @@ bool validate_drafter_payload(const DrafterArtifact& artifact, std::string& reas
 // tune-once cache + tests. NOT used in a real decode path.
 std::vector<float> propose_logits(const DrafterArtifact& artifact, const std::vector<float>& feature);
 
+// Unified GGUF schema inspector for arch = "dflash" drafters.
+// DFlash, DFlash2, and DSpark all share the same GGUF contract
+// (general.architecture = "dflash", dflash.* metadata, blk.N.* tensors).
+struct DFlashModelInfo {
+    std::string architecture;
+    std::string name;
+    std::uint32_t block_count = 0;
+    std::uint32_t embedding_length = 0;
+    std::uint32_t feed_forward_length = 0;
+    std::uint32_t head_count = 0;
+    std::uint32_t head_count_kv = 0;
+    std::uint32_t key_length = 0;
+    std::uint32_t context_length = 0;
+    float rms_epsilon = 0.0f;
+    float rope_freq_base = 0.0f;
+    std::uint64_t total_tensor_bytes = 0;
+    std::size_t tensor_count = 0;
+    std::vector<std::uint32_t> block_indices;
+};
+
+// Inspects and validates a DFlash / DFlash2 / DSpark GGUF file (fail-closed).
+// Throws std::runtime_error on invalid architecture, missing/invalid dflash.*
+// geometry, or mismatched blk.N.* block coverage.
+DFlashModelInfo inspect_dflash_gguf(const std::string& path);
+
 } // namespace engine::cpu

@@ -912,6 +912,15 @@ struct LlamaModel::Impl {
                   // view, never persistent) and read from it. The packed cache
                   // is the persistent state; no full FP32 view is retained.
                   const bool tq4 = l.cache.precision() == KVPrecision::TurboQ4;
+                  if (!tq4 && !windowed_window && prefill_attention==PrefillAttention::Strided && heads > kv_heads) {
+                      const std::size_t group = heads / kv_heads;
+                      std::vector<double> gqa_scores(group * (start + n + head_dim));
+                      for(std::size_t t=0;t<n;++t) {
+                          if(!attention_gqa_head_blocked(q.data()+t*q_width, l.cache.keys(), l.cache.values(),
+                              attn.data()+t*q_width, gqa_scores.data(), start+t+1, heads, kv_heads, head_dim, q_width, kv_width))
+                              throw std::runtime_error("invalid GQA head-blocked attention");
+                      }
+                  } else {
                   if (tq4) {
                       const auto view_len = start + n;
                       kv_k.resize(view_len * head_dim); kv_v.resize(view_len * head_dim);
@@ -945,6 +954,7 @@ struct LlamaModel::Impl {
                         if(!attention_strided(q.data()+t*q_width+h*head_dim,keys,values,
                             attn.data()+t*q_width+h*head_dim,scores.data(),start+t+1,head_dim,kv_stride)) throw std::runtime_error("invalid attention");
                     }
+                  }
                   }
                 }
                 auto out_q8=pack_if(pack_need(l.o),attn.data(),n,q_width);
