@@ -6,7 +6,10 @@
 #include <iostream>
 #include <stdexcept>
 #include <vector>
+#include <cstdlib>
 using namespace engine::cpu;
+// Weight cap for loading the model. Override with ENGINE_MAX_WEIGHT_MB=<MiB>.
+static std::uint64_t weight_limit_mb(){const char* e=std::getenv("ENGINE_MAX_WEIGHT_MB");if(e){try{const std::uint64_t v=std::stoull(e);if(v>0)return v;}catch(...){}}return 2048;}
 using Clock=std::chrono::steady_clock;
 static const char* names[]={"embedding","q","k","v","attention+KV","attention-output","gate","up","down","vocab-head","rope-prepare","ffn-gate-up-silu","activation-pack","qkv-fused","scratch-allocation","rms-norm","pool-wait-nested","moe-routing-nested","moe-expert-critical-nested","moe-expert-worker-sum-nested"};
 static double elapsed(Clock::time_point a,Clock::time_point b) {return std::chrono::duration<double,std::milli>(b-a).count();}
@@ -23,7 +26,7 @@ int main(int argc,char** argv) {
     for(int i=2;i<argc;++i){std::string opt=argv[i];if(opt=="--tiled" && !tiled)tiled=true;else if(opt=="--fused" && !fused)fused=true;else if(opt=="--q8-activations" && !q8 && !ggml_q8)q8=true;else if(opt=="--ggml-q8" && !q8 && !ggml_q8)ggml_q8=true;else if(opt=="--fused-qkv" && !qkv)qkv=true;else if(opt=="--decode-ffn-parallel" && !decode_ffn)decode_ffn=true;else if(opt=="--packed-head" && !packed_head)packed_head=true;else if(opt=="--head-four" && !head_four)head_four=true;else if(opt=="--integer-head" && !integer_head)integer_head=true;else if(opt=="--integer-iq4-ffn" && !integer_iq4_ffn)integer_iq4_ffn=true;else if(opt=="--integer-iq4-qkv" && !integer_iq4_qkv)integer_iq4_qkv=true;else if(opt=="--q4k-scale-cache" && !q4k_cache)q4k_cache=true;else if(opt=="--threads"&&i+1<argc){try{std::size_t end=0;std::string v=argv[++i];threads=std::stoi(v,&end);if(end!=v.size()||threads<1||threads>64)throw std::invalid_argument("threads");}catch(...){std::cerr<<"invalid threads\n";return 2;}}else {std::cerr<<"unknown option\n";return 2;}}
     try {
         constexpr int n=32,d=16,rounds=4;
-        LlamaModel m(argv[1],64,512ULL*1024*1024);
+        LlamaModel m(argv[1],64,weight_limit_mb()<<20);
         if(integer_iq4_qkv && !m.set_integer_iq4_qkv(true))throw std::runtime_error("integer IQ4 QKV unavailable");if(integer_iq4_ffn && !m.set_integer_iq4_ffn(true))throw std::runtime_error("integer IQ4 FFN unavailable");if(integer_head && !m.set_integer_q8_head(true))throw std::runtime_error("integer head unsupported");m.set_q4k_scale_cache(q4k_cache);m.set_packed_head_four(head_four);m.set_threads(threads);m.set_fused_ffn(fused);if(ggml_q8)m.set_ggml_q8_activations(true);else m.set_q8_activations(q8);m.set_fused_qkv(qkv);m.set_decode_ffn_parallel(decode_ffn);if(packed_head && !m.set_packed_q8_head(true))throw std::runtime_error("packed head unsupported");if(tiled)m.set_prefill_attention(PrefillAttention::TiledOnline);
         std::cout<<"threads="<<threads<<" integer_iq4_qkv="<<integer_iq4_qkv<<" q4k_cache="<<q4k_cache<<" integer_iq4_ffn="<<integer_iq4_ffn<<" integer_head="<<integer_head<<" head_four="<<head_four<<" packed_head="<<packed_head<<" decode_ffn_parallel="<<decode_ffn<<" fused_qkv="<<qkv<<" ggml_q8="<<ggml_q8<<" q8_activations="<<q8<<" fused_ffn="<<fused<<" prefill_attention="<<(tiled?"tiled-online":"strided")<<'\n';
         std::vector<std::int32_t> prefix(n),generated(d);
