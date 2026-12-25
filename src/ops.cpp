@@ -27,8 +27,147 @@ bool prism_hadamard(float* values,std::size_t width,std::size_t block,const std:
     if(inverse && signs)for(std::size_t i=0;i<width;++i)values[i]*=float(signs[i]);
     return true;
 }
+#ifdef ENGINE_OPS_X86
+__attribute__((target("avx2,fma")))
+static inline __m256 exp256_fma(__m256 x) {
+    // Cephes single-precision exp polynomial (~1 ulp), clamped to avoid overflow.
+    x = _mm256_min_ps(x, _mm256_set1_ps(88.3762626647949f));
+    x = _mm256_max_ps(x, _mm256_set1_ps(-88.3762626647949f));
+    __m256 fx = _mm256_round_ps(_mm256_mul_ps(x, _mm256_set1_ps(1.44269504088896341f)),
+                                _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    x = _mm256_fnmadd_ps(fx, _mm256_set1_ps(0.693359375f), x);
+    x = _mm256_fnmadd_ps(fx, _mm256_set1_ps(-2.12194440e-4f), x);
+    __m256 z = _mm256_mul_ps(x, x);
+    __m256 y = _mm256_set1_ps(1.9875691500e-4f);
+    y = _mm256_fmadd_ps(y, x, _mm256_set1_ps(1.3981999507e-3f));
+    y = _mm256_fmadd_ps(y, x, _mm256_set1_ps(8.3334519073e-3f));
+    y = _mm256_fmadd_ps(y, x, _mm256_set1_ps(4.1665795894e-2f));
+    y = _mm256_fmadd_ps(y, x, _mm256_set1_ps(1.6666665459e-1f));
+    y = _mm256_fmadd_ps(y, x, _mm256_set1_ps(5.0000001201e-1f));
+    y = _mm256_fmadd_ps(y, z, x);
+    y = _mm256_add_ps(y, _mm256_set1_ps(1.0f));
+    __m256i e = _mm256_slli_epi32(_mm256_add_epi32(_mm256_cvtps_epi32(fx), _mm256_set1_epi32(127)), 23);
+    return _mm256_mul_ps(y, _mm256_castsi256_ps(e));
+}
+__attribute__((target("avx")))
+static inline __m256 exp256_avx1(__m256 x) {
+    // Xeon E5-2470 (Sandy Bridge-EN) fallback: AVX1 only, no FMA/AVX2.
+    x = _mm256_min_ps(x, _mm256_set1_ps(88.3762626647949f));
+    x = _mm256_max_ps(x, _mm256_set1_ps(-88.3762626647949f));
+    __m256 fx = _mm256_round_ps(_mm256_mul_ps(x, _mm256_set1_ps(1.44269504088896341f)),
+                                _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC);
+    x = _mm256_sub_ps(x, _mm256_mul_ps(fx, _mm256_set1_ps(0.693359375f)));
+    x = _mm256_sub_ps(x, _mm256_mul_ps(fx, _mm256_set1_ps(-2.12194440e-4f)));
+    __m256 z = _mm256_mul_ps(x, x);
+    __m256 y = _mm256_set1_ps(1.9875691500e-4f);
+    y = _mm256_add_ps(_mm256_mul_ps(y, x), _mm256_set1_ps(1.3981999507e-3f));
+    y = _mm256_add_ps(_mm256_mul_ps(y, x), _mm256_set1_ps(8.3334519073e-3f));
+    y = _mm256_add_ps(_mm256_mul_ps(y, x), _mm256_set1_ps(4.1665795894e-2f));
+    y = _mm256_add_ps(_mm256_mul_ps(y, x), _mm256_set1_ps(1.6666665459e-1f));
+    y = _mm256_add_ps(_mm256_mul_ps(y, x), _mm256_set1_ps(5.0000001201e-1f));
+    y = _mm256_add_ps(_mm256_mul_ps(y, z), x);
+    y = _mm256_add_ps(y, _mm256_set1_ps(1.0f));
+    // Avoid AVX2 256-bit integer ops: split to 128-bit SSE2 lanes for shift/add.
+    __m256i fi = _mm256_cvtps_epi32(fx);
+    __m128i lo = _mm_slli_epi32(_mm_add_epi32(_mm256_castsi256_si128(fi), _mm_set1_epi32(127)), 23);
+    __m128i hi = _mm_slli_epi32(_mm_add_epi32(_mm256_extractf128_si256(fi, 1), _mm_set1_epi32(127)), 23);
+    __m256 e = _mm256_insertf128_ps(_mm256_castps128_ps256(_mm_castsi128_ps(lo)), _mm_castsi128_ps(hi), 1);
+    return _mm256_mul_ps(y, e);
+}
+__attribute__((target("avx2,fma")))
+static void rms_norm_avx2_fma(const float* x, const float* weight, float* out, std::size_t n, float epsilon, bool ggml_float_mean) {
+    // Four independent __m256d accumulators hide Zen 3's 4-cycle FMA latency across 2 FP pipes.
+    __m256d a0 = _mm256_setzero_pd(), a1 = a0, a2 = a0, a3 = a0;
+    std::size_t i = 0;
+    for (; i + 16 <= n; i += 16) {
+        const __m256d x0 = _mm256_cvtps_pd(_mm_loadu_ps(x + i));
+        const __m256d x1 = _mm256_cvtps_pd(_mm_loadu_ps(x + i + 4));
+        const __m256d x2 = _mm256_cvtps_pd(_mm_loadu_ps(x + i + 8));
+        const __m256d x3 = _mm256_cvtps_pd(_mm_loadu_ps(x + i + 12));
+        a0 = _mm256_fmadd_pd(x0, x0, a0);
+        a1 = _mm256_fmadd_pd(x1, x1, a1);
+        a2 = _mm256_fmadd_pd(x2, x2, a2);
+        a3 = _mm256_fmadd_pd(x3, x3, a3);
+    }
+    a0 = _mm256_add_pd(_mm256_add_pd(a0, a1), _mm256_add_pd(a2, a3));
+    alignas(32) double tmp[4];
+    _mm256_store_pd(tmp, a0);
+    double sum = (tmp[0] + tmp[1]) + (tmp[2] + tmp[3]);
+    for (; i < n; ++i) sum += double(x[i]) * double(x[i]);
+    const float scale = ggml_float_mean ? (1.f / std::sqrt(float(sum / double(n)) + epsilon))
+                                        : float(1.0 / std::sqrt(sum / double(n) + epsilon));
+    const __m256 vs = _mm256_set1_ps(scale);
+    i = 0;
+    for (; i + 8 <= n; i += 8) {
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_mul_ps(_mm256_loadu_ps(x + i), vs), _mm256_loadu_ps(weight + i)));
+    }
+    for (; i < n; ++i) out[i] = x[i] * scale * weight[i];
+}
+__attribute__((target("avx")))
+static void rms_norm_avx1(const float* x, const float* weight, float* out, std::size_t n, float epsilon, bool ggml_float_mean) {
+    __m256d a0 = _mm256_setzero_pd(), a1 = a0;
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        const __m256d x0 = _mm256_cvtps_pd(_mm_loadu_ps(x + i));
+        const __m256d x1 = _mm256_cvtps_pd(_mm_loadu_ps(x + i + 4));
+        a0 = _mm256_add_pd(a0, _mm256_mul_pd(x0, x0));
+        a1 = _mm256_add_pd(a1, _mm256_mul_pd(x1, x1));
+    }
+    a0 = _mm256_add_pd(a0, a1);
+    alignas(32) double tmp[4];
+    _mm256_store_pd(tmp, a0);
+    double sum = (tmp[0] + tmp[1]) + (tmp[2] + tmp[3]);
+    for (; i < n; ++i) sum += double(x[i]) * double(x[i]);
+    const float scale = ggml_float_mean ? (1.f / std::sqrt(float(sum / double(n)) + epsilon))
+                                        : float(1.0 / std::sqrt(sum / double(n) + epsilon));
+    const __m256 vs = _mm256_set1_ps(scale);
+    i = 0;
+    for (; i + 8 <= n; i += 8) {
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_mul_ps(_mm256_loadu_ps(x + i), vs), _mm256_loadu_ps(weight + i)));
+    }
+    for (; i < n; ++i) out[i] = x[i] * scale * weight[i];
+}
+__attribute__((target("avx2,fma")))
+static void silu_multiply_avx2_fma(const float* gate, const float* up, float* out, std::size_t n) {
+    const __m256 one = _mm256_set1_ps(1.0f), zero = _mm256_setzero_ps();
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        const __m256 g = _mm256_loadu_ps(gate + i);
+        const __m256 d = _mm256_add_ps(one, exp256_fma(_mm256_sub_ps(zero, g)));
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_div_ps(g, d), _mm256_loadu_ps(up + i)));
+    }
+    for (; i < n; ++i) {
+        const float g = gate[i];
+        const float sigmoid = g >= 0 ? 1.f / (1.f + std::exp(-g)) : std::exp(g) / (1.f + std::exp(g));
+        out[i] = g * sigmoid * up[i];
+    }
+}
+__attribute__((target("avx")))
+static void silu_multiply_avx1(const float* gate, const float* up, float* out, std::size_t n) {
+    const __m256 one = _mm256_set1_ps(1.0f), zero = _mm256_setzero_ps();
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        const __m256 g = _mm256_loadu_ps(gate + i);
+        const __m256 d = _mm256_add_ps(one, exp256_avx1(_mm256_sub_ps(zero, g)));
+        _mm256_storeu_ps(out + i, _mm256_mul_ps(_mm256_div_ps(g, d), _mm256_loadu_ps(up + i)));
+    }
+    for (; i < n; ++i) {
+        const float g = gate[i];
+        const float sigmoid = g >= 0 ? 1.f / (1.f + std::exp(-g)) : std::exp(g) / (1.f + std::exp(g));
+        out[i] = g * sigmoid * up[i];
+    }
+}
+#endif
 bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, float epsilon) {
     if (!n || !(epsilon > 0) || !std::isfinite(epsilon)) return false;
+#ifdef ENGINE_OPS_X86
+    static const bool has_avx2 = cpu_features().avx2 && cpu_features().fma;
+    static const bool has_avx1 = cpu_features().avx;
+    if (n >= 16) {
+        if (has_avx2) { rms_norm_avx2_fma(x, weight, out, n, epsilon, false); return true; }
+        if (has_avx1) { rms_norm_avx1(x, weight, out, n, epsilon, false); return true; }
+    }
+#endif
     double sum = 0;
     for (std::size_t i = 0; i < n; ++i) sum += double(x[i]) * x[i];
     const float scale = float(1.0 / std::sqrt(sum / double(n) + epsilon));
@@ -37,6 +176,14 @@ bool rms_norm(const float* x, const float* weight, float* out, std::size_t n, fl
 }
 bool rms_norm_ggml(const float* x,const float* weight,float* out,std::size_t n,float epsilon) {
     if(!x||!weight||!out||!n||!(epsilon>0)||!std::isfinite(epsilon))return false;
+#ifdef ENGINE_OPS_X86
+    static const bool has_avx2 = cpu_features().avx2 && cpu_features().fma;
+    static const bool has_avx1 = cpu_features().avx;
+    if (n >= 16) {
+        if (has_avx2) { rms_norm_avx2_fma(x, weight, out, n, epsilon, true); return true; }
+        if (has_avx1) { rms_norm_avx1(x, weight, out, n, epsilon, true); return true; }
+    }
+#endif
     double sum=0;for(std::size_t i=0;i<n;++i){float square=x[i]*x[i];sum+=square;}
     const float mean=float(sum/double(n)),scale=1.f/std::sqrt(mean+epsilon);
     for(std::size_t i=0;i<n;++i)out[i]=x[i]*scale*weight[i];return true;
@@ -59,6 +206,14 @@ bool rope_qwen35_text(float* x,std::size_t width,std::size_t n,std::size_t posit
     return true;
 }
 void silu_multiply(const float* gate, const float* up, float* out, std::size_t n) {
+#ifdef ENGINE_OPS_X86
+    static const bool has_avx2 = cpu_features().avx2 && cpu_features().fma;
+    static const bool has_avx1 = cpu_features().avx;
+    if (n >= 8) {
+        if (has_avx2) { silu_multiply_avx2_fma(gate, up, out, n); return; }
+        if (has_avx1) { silu_multiply_avx1(gate, up, out, n); return; }
+    }
+#endif
     for (std::size_t i = 0; i < n; ++i) {
         const float g = gate[i];
         // Equivalent stable sigmoid branches avoid exponential overflow.
@@ -67,13 +222,67 @@ void silu_multiply(const float* gate, const float* up, float* out, std::size_t n
     }
 }
 #ifdef ENGINE_OPS_X86
-__attribute__((target("avx2")))
-static double dot_attention_avx(const float* q,const float* k,std::size_t width) {
-    __m256d acc=_mm256_setzero_pd();std::size_t i=0;
-    for(;i+4<=width;i+=4){const auto a=_mm256_cvtps_pd(_mm_loadu_ps(q+i));const auto b=_mm256_cvtps_pd(_mm_loadu_ps(k+i));acc=_mm256_add_pd(acc,_mm256_mul_pd(a,b));}
-    alignas(32) double tmp[4];_mm256_store_pd(tmp,acc);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
+__attribute__((target("avx2,fma")))
+static double dot_attention_avx2_fma(const float* q,const float* k,std::size_t width) {
+    __m256d a0=_mm256_setzero_pd(),a1=a0,a2=a0,a3=a0;std::size_t i=0;
+    for(;i+16<=width;i+=16){
+        a0=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i)),a0);
+        a1=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i+4)),_mm256_cvtps_pd(_mm_loadu_ps(k+i+4)),a1);
+        a2=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i+8)),_mm256_cvtps_pd(_mm_loadu_ps(k+i+8)),a2);
+        a3=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i+12)),_mm256_cvtps_pd(_mm_loadu_ps(k+i+12)),a3);
+    }
+    a0=_mm256_add_pd(_mm256_add_pd(a0,a1),_mm256_add_pd(a2,a3));
+    for(;i+4<=width;i+=4)a0=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i)),a0);
+    alignas(32) double tmp[4];_mm256_store_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
     for(;i<width;++i)sum+=double(q[i])*k[i];
     return sum;
+}
+__attribute__((target("avx")))
+static double dot_attention_avx1(const float* q,const float* k,std::size_t width) {
+    __m256d a0=_mm256_setzero_pd(),a1=a0;std::size_t i=0;
+    for(;i+8<=width;i+=8){
+        a0=_mm256_add_pd(a0,_mm256_mul_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i))));
+        a1=_mm256_add_pd(a1,_mm256_mul_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i+4)),_mm256_cvtps_pd(_mm_loadu_ps(k+i+4))));
+    }
+    a0=_mm256_add_pd(a0,a1);
+    for(;i+4<=width;i+=4)a0=_mm256_add_pd(a0,_mm256_mul_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i))));
+    alignas(32) double tmp[4];_mm256_store_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
+    for(;i<width;++i)sum+=double(q[i])*k[i];
+    return sum;
+}
+static inline double dot_attention_avx(const float* q,const float* k,std::size_t width) {
+    static const bool has_fma = cpu_features().avx2 && cpu_features().fma;
+    if (has_fma) return dot_attention_avx2_fma(q, k, width);
+    return dot_attention_avx1(q, k, width);
+}
+__attribute__((target("avx2,fma")))
+static void axpy_attention_avx2_fma(double* dst,const float* v,double w,std::size_t width) {
+    const __m256d vw=_mm256_set1_pd(w);std::size_t i=0;
+    for(;i+16<=width;i+=16){
+        _mm256_storeu_pd(dst+i,   _mm256_fmadd_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i)),   _mm256_loadu_pd(dst+i)));
+        _mm256_storeu_pd(dst+i+4, _mm256_fmadd_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i+4)), _mm256_loadu_pd(dst+i+4)));
+        _mm256_storeu_pd(dst+i+8, _mm256_fmadd_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i+8)), _mm256_loadu_pd(dst+i+8)));
+        _mm256_storeu_pd(dst+i+12,_mm256_fmadd_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i+12)),_mm256_loadu_pd(dst+i+12)));
+    }
+    for(;i+4<=width;i+=4)
+        _mm256_storeu_pd(dst+i,_mm256_fmadd_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i)),_mm256_loadu_pd(dst+i)));
+    for(;i<width;++i) dst[i]+=w*double(v[i]);
+}
+__attribute__((target("avx")))
+static void axpy_attention_avx1(double* dst,const float* v,double w,std::size_t width) {
+    const __m256d vw=_mm256_set1_pd(w);std::size_t i=0;
+    for(;i+8<=width;i+=8){
+        _mm256_storeu_pd(dst+i,  _mm256_add_pd(_mm256_loadu_pd(dst+i),  _mm256_mul_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i)))));
+        _mm256_storeu_pd(dst+i+4,_mm256_add_pd(_mm256_loadu_pd(dst+i+4),_mm256_mul_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i+4)))));
+    }
+    for(;i+4<=width;i+=4)
+        _mm256_storeu_pd(dst+i,_mm256_add_pd(_mm256_loadu_pd(dst+i),_mm256_mul_pd(vw,_mm256_cvtps_pd(_mm_loadu_ps(v+i)))));
+    for(;i<width;++i) dst[i]+=w*double(v[i]);
+}
+static inline void axpy_attention_avx(double* dst,const float* v,double w,std::size_t width) {
+    static const bool has_fma = cpu_features().avx2 && cpu_features().fma;
+    if (has_fma) axpy_attention_avx2_fma(dst, v, w, width);
+    else axpy_attention_avx1(dst, v, w, width);
 }
 #endif
 bool attention_strided(const float* query,const float* keys,const float* values,
@@ -86,7 +295,7 @@ bool attention_strided(const float* query,const float* keys,const float* values,
     for(std::size_t t=0;t<length;++t) {
         double sum=0; const auto* key=keys+t*stride;
 #ifdef ENGINE_OPS_X86
-        static const bool avx=cpu_features().avx2;
+        static const bool avx=cpu_features().avx;
         if(avx && width>=16)sum=dot_attention_avx(query,key,width);
         else
 #endif
@@ -99,6 +308,11 @@ bool attention_strided(const float* query,const float* keys,const float* values,
     auto* sums=scores+length; std::fill_n(sums,width,0.0);
     for(std::size_t t=0;t<length;++t) {
         const auto* row=values+t*stride; const double weight=scores[t];
+#ifdef ENGINE_OPS_X86
+        static const bool avx=cpu_features().avx;
+        if(avx && width>=16) axpy_attention_avx(sums,row,weight,width);
+        else
+#endif
         for(std::size_t i=0;i<width;++i) sums[i]+=weight*row[i];
     }
     for(std::size_t i=0;i<width;++i) out[i]=float(sums[i]/denom);
@@ -129,7 +343,7 @@ bool attention_split_history(const float* query,const float* keys,const float* v
             auto* accum=partial.data()+p*(width+2);double maximum=-std::numeric_limits<double>::infinity(),denom=0;
             for(auto t=start;t<stop;++t){double dot=0;const auto* k=keys+t*stride;
 #ifdef ENGINE_OPS_X86
-                static const bool avx=cpu_features().avx2;
+                static const bool avx=cpu_features().avx;
                 if(avx && width>=16)dot=dot_attention_avx(query,k,width);else
 #endif
                 for(std::size_t i=0;i<width;++i)dot+=double(query[i])*k[i];
@@ -167,7 +381,7 @@ bool attention_windowed(const float* query,const float* keys,const float* values
     for(auto t = std::size_t(0); t < sink_hi; ++t) {
         double sum = 0; const auto* key = keys + t * stride;
 #ifdef ENGINE_OPS_X86
-        static const bool avx = cpu_features().avx2;
+        static const bool avx = cpu_features().avx;
         if(avx && width >= 16) sum = dot_attention_avx(query, key, width); else
 #endif
         for(std::size_t i = 0; i < width; ++i) sum += double(query[i]) * key[i];
@@ -178,7 +392,7 @@ bool attention_windowed(const float* query,const float* keys,const float* values
     for(auto t = std::max(sinks, roll_lo); t < total; ++t) {
         double sum = 0; const auto* key = keys + t * stride;
 #ifdef ENGINE_OPS_X86
-        static const bool avx = cpu_features().avx2;
+        static const bool avx = cpu_features().avx;
         if(avx && width >= 16) sum = dot_attention_avx(query, key, width); else
 #endif
         for(std::size_t i = 0; i < width; ++i) sum += double(query[i]) * key[i];
@@ -202,12 +416,22 @@ bool attention_windowed(const float* query,const float* keys,const float* values
         const double w = scores[t];
         if(w == 0.0) continue;  // pruned token: skip its V reads entirely
         const auto* row = values + t * stride;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx;
+        if(avx && width >= 16) axpy_attention_avx(sums, row, w, width);
+        else
+#endif
         for(std::size_t i = 0; i < width; ++i) sums[i] += w * row[i];
     }
     for(auto t = std::max(sinks, roll_lo); t < total; ++t) {
         const double w = scores[t];
         if(w == 0.0) continue;
         const auto* row = values + t * stride;
+#ifdef ENGINE_OPS_X86
+        static const bool avx = cpu_features().avx;
+        if(avx && width >= 16) axpy_attention_avx(sums, row, w, width);
+        else
+#endif
         for(std::size_t i = 0; i < width; ++i) sums[i] += w * row[i];
     }
     for(std::size_t i = 0; i < width; ++i) out[i] = float(sums[i] / denom);
@@ -247,7 +471,7 @@ bool attention_windowed_causal(const float* q,const float* keys,const float* val
                     // Sink part: absolute positions [0, sink_hi).
                     double dot = 0; const auto* key = keys + k * kv_stride;
 #ifdef ENGINE_OPS_X86
-                    static const bool avx = cpu_features().avx2;
+                    static const bool avx = cpu_features().avx;
                     if(avx && width >= 16) dot = dot_attention_avx(q + (start + j) * q_stride, key, width); else
 #endif
                     for(std::size_t d = 0; d < width; ++d) dot += double(q[(start + j) * q_stride + d]) * key[d];
@@ -258,7 +482,7 @@ bool attention_windowed_causal(const float* q,const float* keys,const float* val
                     // Rolling part: absolute positions [roll_start, pos].
                     double dot = 0; const auto* key = keys + k * kv_stride;
 #ifdef ENGINE_OPS_X86
-                    static const bool avx = cpu_features().avx2;
+                    static const bool avx = cpu_features().avx;
                     if(avx && width >= 16) dot = dot_attention_avx(q + (start + j) * q_stride, key, width); else
 #endif
                     for(std::size_t d = 0; d < width; ++d) dot += double(q[(start + j) * q_stride + d]) * key[d];
@@ -314,7 +538,7 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
 #ifdef ENGINE_OPS_X86
                     // Match the existing strided path's double-precision AVX2
                     // dot product, with a scalar fallback on other CPUs.
-                    static const bool avx=cpu_features().avx2;
+                    static const bool avx=cpu_features().avx;
                     if(avx && width>=16)dot=dot_attention_avx(query,key,width);
                     else
 #endif
@@ -329,6 +553,11 @@ bool attention_tiled_causal(const float* q,const float* keys,const float* values
                 for(std::size_t k=k0;k<visible;++k) {
                     const double weight=std::exp(scores[k-k0]-new_max); totals[j]+=weight;
                     const auto* v=values+k*kv_stride;
+#ifdef ENGINE_OPS_X86
+                    static const bool avx=cpu_features().avx;
+                    if(avx && width>=16) axpy_attention_avx(dst,v,weight,width);
+                    else
+#endif
                     for(std::size_t d=0;d<width;++d)dst[d]+=weight*v[d];
                 }
                 maxima[j]=new_max;
@@ -562,7 +791,7 @@ bool attention_strided_packed(const float* query, const KVCache& cache, std::siz
         for (std::size_t t = 0; t < take; ++t) {
             double sum = 0; const auto* key = scratch_k + t * head_dim;
 #ifdef ENGINE_OPS_X86
-            static const bool avx = cpu_features().avx2;
+            static const bool avx = cpu_features().avx;
             if(avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
 #endif
             for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
@@ -613,7 +842,7 @@ bool attention_windowed_packed(const float* query, const KVCache& cache, std::si
     for (std::size_t t = 0; t < sink_hi; ++t) {
         double sum = 0; const auto* key = scratch_k + t * head_dim;
 #ifdef ENGINE_OPS_X86
-        static const bool avx = cpu_features().avx2;
+        static const bool avx = cpu_features().avx;
         if (avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
 #endif
         for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
@@ -624,7 +853,7 @@ bool attention_windowed_packed(const float* query, const KVCache& cache, std::si
     for (std::size_t t = win_lo; t < total; ++t) {
         double sum = 0; const auto* key = scratch_k + sink_hi * head_dim + (t - win_lo) * head_dim;
 #ifdef ENGINE_OPS_X86
-        static const bool avx = cpu_features().avx2;
+        static const bool avx = cpu_features().avx;
         if (avx && head_dim >= 16) sum = dot_attention_avx(query, key, head_dim); else
 #endif
         for (std::size_t i = 0; i < head_dim; ++i) sum += double(query[i]) * key[i];
