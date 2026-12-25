@@ -25,6 +25,12 @@ if(ENGINE_NATIVE AND NOT ENGINE_FORCE_SCALAR)
     add_compile_options(-march=native -mtune=native)
   endif()
 endif()
+if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  # Windows x64 ABI guarantees only 16-byte stack alignment. MinGW GCC (PR 54412)
+  # can emit 32-byte aligned vmovaps/vmovapd/vmovdqa for spilled YMM registers
+  # and alignas(32) locals inside AVX2-targeted functions, causing 0xC0000005.
+  add_compile_options(-Wa,-muse-unaligned-vector-move)
+endif()
 if(ENGINE_FORCE_SCALAR)
   add_compile_definitions(ENGINE_DISABLE_SIMD=1)
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")

@@ -22,7 +22,7 @@ float avx2_finite_max(const float* logits,std::size_t n){
     const __m256 signmask=_mm256_castsi256_ps(_mm256_set1_epi32(0x7fffffff));
     const __m256 finite_max=_mm256_set1_ps(std::numeric_limits<float>::max());std::size_t i=0;
     for(;n-i>=8;i+=8){auto x=_mm256_loadu_ps(logits+i);auto finite=_mm256_cmp_ps(_mm256_and_ps(x,signmask),finite_max,_CMP_LE_OQ);if(_mm256_movemask_ps(finite)!=255)throw std::invalid_argument("non-finite logits");largest=_mm256_max_ps(largest,x);}
-    alignas(32) float lane[8];_mm256_store_ps(lane,largest);double maximum=-std::numeric_limits<double>::infinity();for(float x:lane)maximum=std::max(maximum,double(x));
+    float lane[8];_mm256_storeu_ps(lane,largest);double maximum=-std::numeric_limits<double>::infinity();for(float x:lane)maximum=std::max(maximum,double(x));
     for(;i<n;++i){if(!std::isfinite(logits[i]))throw std::invalid_argument("non-finite logits");maximum=std::max(maximum,double(logits[i]));}
     return float(maximum);
 }

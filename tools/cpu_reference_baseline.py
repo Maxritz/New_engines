@@ -38,7 +38,23 @@ def selected_cache(path):
         return None
     names = ('CMAKE_BUILD_TYPE:', 'CMAKE_CXX_COMPILER:', 'CMAKE_CXX_FLAGS:',
              'CMAKE_CXX_FLAGS_RELEASE:', 'ENGINE_FORCE_SCALAR:', 'LLAMA_REF_SOURCE:', 'GGML_REF_LIBDIR:')
-    return [line for line in path.read_text().splitlines() if line.startswith(names)]
+    return [line for line in path.read_text(encoding='utf-8', errors='replace').splitlines() if line.startswith(names)]
+
+
+def resolve_executable(build, name):
+    candidates = [build / name]
+    if os.name == 'nt':
+        candidates.extend([build / (name + '.exe'), build / (name + '.cmd'), build / (name + '.bat')])
+    for candidate in candidates:
+        if candidate.is_file() and (os.name == 'nt' or os.access(candidate, os.X_OK)):
+            return candidate
+    return candidates[0]
+
+
+def launch_argv(cmd):
+    if os.name == 'nt' and Path(cmd[0]).suffix.lower() in ('.cmd', '.bat'):
+        return [os.environ.get('COMSPEC', 'cmd.exe'), '/c', *cmd]
+    return cmd
 
 
 def positive(value):
@@ -81,8 +97,8 @@ def main():
         parser.error('reference source has local modifications')
     if not model.is_file():
         parser.error('model must be a regular file')
-    compare = build / 'llama_compare'
-    isolated = build / 'cpu_isolated_baseline'
+    compare = resolve_executable(build, 'llama_compare')
+    isolated = resolve_executable(build, 'cpu_isolated_baseline')
     common = [str(model), str(a.context), str(a.prefill), str(a.threads), str(a.max_weight_mib)]
     commands = {'isolated_engine_1': [str(isolated), 'engine'] + common,
         'isolated_llama_1': [str(isolated), 'llama'] + common,
@@ -92,11 +108,12 @@ def main():
         '--context', str(a.context), '--prefill', str(a.prefill), '--decode', str(a.decode),
         '--threads', str(a.threads), '--rounds', str(a.rounds), '--max-weight-mib', str(a.max_weight_mib)]}
     if a.long_context:
-        commands['long_context'] = [str(build / 'long_context_llama_bench'), str(model), str(a.long_context), str(a.long_chunk)]
+        commands['long_context'] = [str(resolve_executable(build, 'long_context_llama_bench')), str(model), str(a.long_context), str(a.long_chunk)]
     if a.continuous:
-        commands['continuous'] = [str(build / 'continuous_llama_bench'), str(model), '--no-flash']
+        commands['continuous'] = [str(resolve_executable(build, 'continuous_llama_bench')), str(model), '--no-flash']
     for cmd in commands.values():
-        if not Path(cmd[0]).is_file() or not os.access(cmd[0], os.X_OK):
+        p = Path(cmd[0])
+        if not p.is_file() or (os.name != 'nt' and not os.access(p, os.X_OK)):
             parser.error('missing executable: ' + cmd[0])
     output = a.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -115,7 +132,7 @@ def main():
         for name, cmd in commands.items():
             start = time.monotonic()
             with (output / (name + '.stdout.txt')).open('w') as out, (output / (name + '.stderr.txt')).open('w') as err:
-                result = subprocess.run(cmd, stdout=out, stderr=err, check=False)
+                result = subprocess.run(launch_argv(cmd), stdout=out, stderr=err, check=False)
             manifest['results'][name] = {'exit_code': result.returncode, 'wall_seconds': time.monotonic()-start}
             if result.returncode:
                 raise RuntimeError(name + ' failed; see evidence directory')

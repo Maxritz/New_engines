@@ -76,8 +76,8 @@ static void gemv_avx2(const float* a, const float* x, float* y, std::size_t rows
             s3 = _mm256_fmadd_ps(_mm256_loadu_ps(a + r * cols + c + 24), _mm256_loadu_ps(x + c + 24), s3);
         }
         s0 = _mm256_add_ps(_mm256_add_ps(s0, s1), _mm256_add_ps(s2, s3));
-        alignas(32) float lanes[8];
-        _mm256_store_ps(lanes, s0);
+        float lanes[8];
+        _mm256_storeu_ps(lanes, s0);
         float sum = 0;
         for (float lane : lanes) sum += lane;
         for (; c < cols; ++c) sum += a[r * cols + c] * x[c];
@@ -97,8 +97,8 @@ static void gemv_avx1(const float* a, const float* x, float* y, std::size_t rows
             s3 = _mm256_add_ps(s3, _mm256_mul_ps(_mm256_loadu_ps(a + r * cols + c + 24), _mm256_loadu_ps(x + c + 24)));
         }
         s0 = _mm256_add_ps(_mm256_add_ps(s0, s1), _mm256_add_ps(s2, s3));
-        alignas(32) float lanes[8];
-        _mm256_store_ps(lanes, s0);
+        float lanes[8];
+        _mm256_storeu_ps(lanes, s0);
         float sum = 0;
         for (float lane : lanes) sum += lane;
         for (; c < cols; ++c) sum += a[r * cols + c] * x[c];

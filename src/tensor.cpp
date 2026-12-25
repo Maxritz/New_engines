@@ -219,10 +219,10 @@ static void rows8_multiply(const Block* data,const float* x,float* y,std::size_t
                 dot=_mm256_fmadd_ps(_mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(bytes)),_mm256_set1_ps(x[b*32+k]),dot);}
             __m256 scales;
             if constexpr(F16C)scales=rows8_scale_f16c(p.scale);
-            else {alignas(32) float temp[8];for(int i=0;i<8;++i)temp[i]=fp16_to_fp32(reinterpret_cast<const std::uint8_t*>(&p.scale[i]));scales=_mm256_load_ps(temp);}
+            else {float temp[8];for(int i=0;i<8;++i)temp[i]=fp16_to_fp32(reinterpret_cast<const std::uint8_t*>(&p.scale[i]));scales=_mm256_loadu_ps(temp);}
             sum=_mm256_fmadd_ps(dot,scales,sum);
         }
-        alignas(32)float tmp[8];_mm256_store_ps(tmp,sum);
+        float tmp[8];_mm256_storeu_ps(tmp,sum);
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
         for(auto r=begin;r<last;++r)y[r-first]=tmp[r-group*8];
     }
@@ -245,7 +245,7 @@ static void rows8_batch4(const Block* data,const float* x,float* const y[4],std:
             for(int t=0;t<4;++t)total[t]=_mm256_fmadd_ps(dot[t],scale,total[t]);
         }
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
-        for(int t=0;t<4;++t){alignas(32) float tmp[8];_mm256_store_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t][r-first]=tmp[r-group*8];}
+        for(int t=0;t<4;++t){float tmp[8];_mm256_storeu_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t][r-first]=tmp[r-group*8];}
     }
 }
 // Eight rows in SIMD lanes; four adjacent quantized columns per lane.
@@ -269,7 +269,7 @@ static void integer_rows8_tile(const Block* data,const Q8ActivationBlock* x,floa
             for(int t=0;t<N;++t)total[t]=_mm256_fmadd_ps(_mm256_cvtepi32_ps(dot[t]),_mm256_mul_ps(scales,_mm256_set1_ps(x[t*blocks+b].scale)),total[t]);
         }
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
-        for(int t=0;t<N;++t){alignas(32)float tmp[8];_mm256_store_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t*rows+r-first]=tmp[r-group*8];}
+        for(int t=0;t<N;++t){float tmp[8];_mm256_storeu_ps(tmp,total[t]);for(auto r=begin;r<last;++r)y[t*rows+r-first]=tmp[r-group*8];}
     }
 }
 // Match the original IQ4 integer kernel's eight lane accumulators and its
@@ -293,7 +293,7 @@ static void integer_rows8_exact_tile(const Block* data,const Q8ActivationBlock* 
         }
         const auto begin=std::max(first,group*8),last=std::min(end,group*8+8);
         for(int t=0;t<N;++t){auto sum=_mm256_setzero_ps();for(int k=0;k<8;++k)sum=_mm256_add_ps(sum,total[t][k]);
-            alignas(32)float tmp[8];_mm256_store_ps(tmp,sum);for(auto r=begin;r<last;++r)y[t*rows+r-first]=tmp[r-group*8];}
+            float tmp[8];_mm256_storeu_ps(tmp,sum);for(auto r=begin;r<last;++r)y[t*rows+r-first]=tmp[r-group*8];}
     }
 }
 template<class Block>
@@ -320,7 +320,7 @@ static void f32_gemv(const std::uint8_t* weights,const float* input,float* outpu
             s0=_mm256_fmadd_ps(w0,_mm256_loadu_ps(input+c),s0);s1=_mm256_fmadd_ps(w1,_mm256_loadu_ps(input+c+8),s1);
             s2=_mm256_fmadd_ps(w2,_mm256_loadu_ps(input+c+16),s2);s3=_mm256_fmadd_ps(w3,_mm256_loadu_ps(input+c+24),s3);
         }
-        s0=_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3));alignas(32) float lanes[8];_mm256_store_ps(lanes,s0);float sum=0;for(float lane:lanes)sum+=lane;
+        s0=_mm256_add_ps(_mm256_add_ps(s0,s1),_mm256_add_ps(s2,s3));float lanes[8];_mm256_storeu_ps(lanes,s0);float sum=0;for(float lane:lanes)sum+=lane;
         for(;c<cols;++c)sum+=f32(weights+(r*cols+c)*4)*input[c];output[r]=sum;
     }
 }
@@ -452,7 +452,7 @@ static void f32_gemm4(const std::uint8_t* weights,const float* input,float* outp
             a2=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+2*cols+c),a2);
             a3=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+3*cols+c),a3);
         }
-        alignas(32) float lanes[4][8];_mm256_store_ps(lanes[0],a0);_mm256_store_ps(lanes[1],a1);_mm256_store_ps(lanes[2],a2);_mm256_store_ps(lanes[3],a3);
+        float lanes[4][8];_mm256_storeu_ps(lanes[0],a0);_mm256_storeu_ps(lanes[1],a1);_mm256_storeu_ps(lanes[2],a2);_mm256_storeu_ps(lanes[3],a3);
         for(std::size_t t=0;t<4;++t){float sum=0;for(float x:lanes[t])sum+=x;for(std::size_t j=c;j<cols;++j)sum+=f32(weights+(r*cols+j)*4)*input[t*cols+j];output[t*rows+r]=sum;}
     }
 }
@@ -470,8 +470,8 @@ static void q8_f32_gemm4(const std::uint8_t* weights,const float* input,float* o
                 for(std::size_t t=0;t<4;++t)sums[t]=_mm256_fmadd_ps(w,_mm256_loadu_ps(input+t*cols+b*32+g*8),sums[t]);
             }
         }
-        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t) {
-            _mm256_store_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
+        float lanes[8];for(std::size_t t=0;t<4;++t) {
+            _mm256_storeu_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
         }
     }
 }
@@ -497,9 +497,9 @@ static void q8_f32_gemm4_f16c(const std::uint8_t* weights,const float* input,flo
                 }
             }
         }
-        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t) {
-            _mm256_store_ps(lanes,s0[t]);float a=0;for(float v:lanes)a+=v;
-            _mm256_store_ps(lanes,s1[t]);float b=0;for(float v:lanes)b+=v;
+        float lanes[8];for(std::size_t t=0;t<4;++t) {
+            _mm256_storeu_ps(lanes,s0[t]);float a=0;for(float v:lanes)a+=v;
+            _mm256_storeu_ps(lanes,s1[t]);float b=0;for(float v:lanes)b+=v;
             output[t*stride+r]=a;output[t*stride+r+1]=b;
         }
     }
@@ -532,8 +532,8 @@ static void q6_f32_gemm4(const std::uint8_t* weights,const float* input,float* o
                 }
             }
         }
-        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t) {
-            _mm256_store_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
+        float lanes[8];for(std::size_t t=0;t<4;++t) {
+            _mm256_storeu_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
         }
     }
 }
@@ -565,8 +565,8 @@ static void q6_f32_gemm4_f16c(const std::uint8_t* weights,const float* input,flo
                 }
             }
         }
-        alignas(32) float lanes[8];for(std::size_t t=0;t<4;++t) {
-            _mm256_store_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
+        float lanes[8];for(std::size_t t=0;t<4;++t) {
+            _mm256_storeu_ps(lanes,sums[t]);float sum=0;for(float v:lanes)sum+=v;output[t*stride+r]=sum;
         }
     }
 }
