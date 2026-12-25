@@ -90,8 +90,8 @@ static void rms_norm_avx2_fma(const float* x, const float* weight, float* out, s
         a3 = _mm256_fmadd_pd(x3, x3, a3);
     }
     a0 = _mm256_add_pd(_mm256_add_pd(a0, a1), _mm256_add_pd(a2, a3));
-    alignas(32) double tmp[4];
-    _mm256_store_pd(tmp, a0);
+    double tmp[4];
+    _mm256_storeu_pd(tmp, a0);
     double sum = (tmp[0] + tmp[1]) + (tmp[2] + tmp[3]);
     for (; i < n; ++i) sum += double(x[i]) * double(x[i]);
     const float scale = ggml_float_mean ? (1.f / std::sqrt(float(sum / double(n)) + epsilon))
@@ -114,8 +114,8 @@ static void rms_norm_avx1(const float* x, const float* weight, float* out, std::
         a1 = _mm256_add_pd(a1, _mm256_mul_pd(x1, x1));
     }
     a0 = _mm256_add_pd(a0, a1);
-    alignas(32) double tmp[4];
-    _mm256_store_pd(tmp, a0);
+    double tmp[4];
+    _mm256_storeu_pd(tmp, a0);
     double sum = (tmp[0] + tmp[1]) + (tmp[2] + tmp[3]);
     for (; i < n; ++i) sum += double(x[i]) * double(x[i]);
     const float scale = ggml_float_mean ? (1.f / std::sqrt(float(sum / double(n)) + epsilon))
@@ -207,7 +207,7 @@ bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base)
 #ifdef ENGINE_OPS_X86
 __attribute__((target("avx2,fma")))
 static void rope_qwen35_apply_avx2_fma(float* x, std::size_t half, float theta, float step, float freq_scale) {
-    alignas(32) float cv[128], sv[128];
+    float cv[128], sv[128];
     for (std::size_t i = 0; i < half; ++i) {
         const float t = theta * freq_scale;
         cv[i] = std::cos(t);
@@ -218,8 +218,8 @@ static void rope_qwen35_apply_avx2_fma(float* x, std::size_t half, float theta, 
     for (; i + 8 <= half; i += 8) {
         const __m256 a = _mm256_loadu_ps(x + i);
         const __m256 b = _mm256_loadu_ps(x + i + half);
-        const __m256 c = _mm256_load_ps(cv + i);
-        const __m256 s = _mm256_load_ps(sv + i);
+        const __m256 c = _mm256_loadu_ps(cv + i);
+        const __m256 s = _mm256_loadu_ps(sv + i);
         _mm256_storeu_ps(x + i, _mm256_fnmadd_ps(b, s, _mm256_mul_ps(a, c)));
         _mm256_storeu_ps(x + i + half, _mm256_fmadd_ps(a, s, _mm256_mul_ps(b, c)));
     }
@@ -273,7 +273,7 @@ static double dot_attention_avx2_fma(const float* q,const float* k,std::size_t w
     }
     a0=_mm256_add_pd(_mm256_add_pd(a0,a1),_mm256_add_pd(a2,a3));
     for(;i+4<=width;i+=4)a0=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i)),a0);
-    alignas(32) double tmp[4];_mm256_store_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
+    double tmp[4];_mm256_storeu_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
     for(;i<width;++i)sum+=double(q[i])*k[i];
     return sum;
 }
@@ -286,7 +286,7 @@ static double dot_attention_avx1(const float* q,const float* k,std::size_t width
     }
     a0=_mm256_add_pd(a0,a1);
     for(;i+4<=width;i+=4)a0=_mm256_add_pd(a0,_mm256_mul_pd(_mm256_cvtps_pd(_mm_loadu_ps(q+i)),_mm256_cvtps_pd(_mm_loadu_ps(k+i))));
-    alignas(32) double tmp[4];_mm256_store_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
+    double tmp[4];_mm256_storeu_pd(tmp,a0);double sum=(tmp[0]+tmp[1])+(tmp[2]+tmp[3]);
     for(;i<width;++i)sum+=double(q[i])*k[i];
     return sum;
 }

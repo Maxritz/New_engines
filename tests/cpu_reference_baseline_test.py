@@ -23,9 +23,13 @@ class BaselineTest(unittest.TestCase):
         self.build = self.root / 'build'
         self.build.mkdir()
         for name in ('cpu_isolated_baseline', 'llama_compare', 'long_context_llama_bench', 'continuous_llama_bench'):
-            p = self.build / name
-            p.write_text('#!/bin/sh\nprintf "fixture\\n"\n')
-            p.chmod(0o755)
+            if os.name == 'nt':
+                p = self.build / (name + '.cmd')
+                p.write_text('@echo fixture\r\n')
+            else:
+                p = self.build / name
+                p.write_text('#!/bin/sh\nprintf "fixture\\n"\n')
+                p.chmod(0o755)
         self.output = self.root / 'results'
 
     def tearDown(self):
@@ -45,8 +49,10 @@ class BaselineTest(unittest.TestCase):
         self.assertNotEqual(self.run_tool().returncode, 0)
 
     def test_failed_command_records_failure(self):
-        p = self.build / 'llama_compare'
-        p.write_text('#!/bin/sh\nexit 7\n')
+        if os.name == 'nt':
+            (self.build / 'llama_compare.cmd').write_text('@exit /b 7\r\n')
+        else:
+            (self.build / 'llama_compare').write_text('#!/bin/sh\nexit 7\n')
         self.assertNotEqual(self.run_tool().returncode, 0)
         manifest = json.loads((self.output / 'manifest.json').read_text())
         self.assertEqual(manifest['results']['paired']['exit_code'], 7)

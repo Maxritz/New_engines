@@ -90,7 +90,7 @@ static void pack_q8_blocks_avx(const float* x,Q8ActivationBlock* out,std::size_t
         for(int j=0;j<4;++j){v[j]=_mm256_loadu_ps(p+8*j);a[j]=_mm256_and_ps(v[j],absmask);
             if(_mm256_movemask_ps(_mm256_cmp_ps(a[j],infinity,_CMP_LT_OQ))!=255)throw std::invalid_argument("non-finite Q8 activation");
             mx=_mm256_max_ps(mx,a[j]);}
-        alignas(32) float lanes[8];_mm256_store_ps(lanes,mx);float max=0;for(float k:lanes)max=std::max(max,k);
+        float lanes[8];_mm256_storeu_ps(lanes,mx);float max=0;for(float k:lanes)max=std::max(max,k);
         auto& dst=out[b];dst.scale=max/127.f;if(max>0 && dst.scale==0)dst.scale=std::numeric_limits<float>::denorm_min();dst.sum=0;
         if(max==0){std::fill_n(dst.values,32,std::int8_t(0));dst.affine_sum=0;continue;}
         const auto vmax=_mm256_set1_ps(max);
@@ -424,7 +424,7 @@ bool has_avx2_fma() {
 }
 __attribute__((target("avx2,fma")))
 float sum8(__m256 value) {
-    alignas(32) float lanes[8]; _mm256_store_ps(lanes,value);
+    float lanes[8]; _mm256_storeu_ps(lanes,value);
     float sum=0; for(float v:lanes) sum+=v; return sum;
 }
 // F16C conversion is used only in runtime-dispatched F16C kernels.
@@ -1599,7 +1599,7 @@ static void q6_k_q8_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,f
     for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sums[8]={};for(std::size_t b=0;b<blocks;++b){const auto* p=weights+(r*blocks+b)*210;auto acc=_mm256_setzero_si256();
         for(int half=0;half<2;++half){auto hi=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+128+half*32));for(int part=0;part<4;++part){auto raw=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(p+half*64+(part%2)*32));auto lo=part<2?_mm256_and_si256(raw,mask4):_mm256_and_si256(_mm256_srli_epi16(raw,4),mask4);auto hb=_mm256_and_si256(_mm256_srli_epi16(hi,2*part),mask2);auto q=_mm256_sub_epi8(_mm256_or_si256(lo,_mm256_slli_epi16(hb,4)),minus32);const auto& act=x[t*(cols/32)+b*8+half*4+part];auto a=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(act.values));
             for(int side=0;side<2;++side){auto qq=side?_mm256_extracti128_si256(q,1):_mm256_castsi256_si128(q);auto aa=side?_mm256_extracti128_si256(a,1):_mm256_castsi256_si128(a);auto prod=_mm256_mullo_epi16(_mm256_cvtepi8_epi16(qq),_mm256_cvtepi8_epi16(aa));auto pair=_mm_add_epi16(_mm256_castsi256_si128(prod),_mm256_extracti128_si256(prod,1));const auto rawscale=p[192+half*8+part*2+side];const int scale=rawscale<128?int(rawscale):int(rawscale)-256;acc=_mm256_add_epi32(acc,_mm256_mullo_epi32(_mm256_cvtepi16_epi32(pair),_mm256_set1_epi32(scale)));}
-        }}alignas(32) int lanes[8];_mm256_store_si256(reinterpret_cast<__m256i*>(lanes),acc);const auto scale=fp16_to_fp32(p+208)*x[t*(cols/32)+b*8].scale;for(int j=0;j<8;++j)sums[j]+=scale*float(lanes[j]);}
+        }}int lanes[8];_mm256_storeu_si256(reinterpret_cast<__m256i*>(lanes),acc);const auto scale=fp16_to_fp32(p+208)*x[t*(cols/32)+b*8].scale;for(int j=0;j<8;++j)sums[j]+=scale*float(lanes[j]);}
         float sum=0;for(auto v:sums)sum+=v;y[t*rows+r]=sum;
     }
 }
@@ -1617,13 +1617,13 @@ __attribute__((target("avx2")))
 static void ptq_q8_avx(const std::uint8_t* weights,const Q8ActivationBlock* x,float* y,std::size_t rows,std::size_t cols,std::size_t count){
     constexpr int powers[]={1,3,9,27,81};const auto blocks=cols/128;
     for(std::size_t r=0;r<rows;++r)for(std::size_t t=0;t<count;++t){float sum=0;for(std::size_t b=0;b<blocks;++b){
-        const auto* p=weights+(r*blocks+b)*28;alignas(32) std::int8_t q[128];auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p));auto hi=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p+16));
+        const auto* p=weights+(r*blocks+b)*28;std::int8_t q[128];auto lo=_mm_loadu_si128(reinterpret_cast<const __m128i*>(p));auto hi=_mm_loadl_epi64(reinterpret_cast<const __m128i*>(p+16));
         for(int j=0;j<5;++j){_mm_storeu_si128(reinterpret_cast<__m128i*>(q+j*16),ptq_digits(lo,powers[j]));_mm_storel_epi64(reinterpret_cast<__m128i*>(q+80+j*8),ptq_digits(hi,powers[j]));}
         for(int j=0;j<4;++j)for(int k=0;k<2;++k)q[120+j*2+k]=std::int8_t(int((unsigned(std::uint8_t(unsigned(p[24+k])*powers[j]))*3)>>8)-1);
-        float partial=0;for(int j=0;j<4;++j){const auto& a=x[t*(cols/32)+b*4+j];auto w=_mm256_load_si256(reinterpret_cast<const __m256i*>(q+j*32));auto av=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(a.values));
+        float partial=0;for(int j=0;j<4;++j){const auto& a=x[t*(cols/32)+b*4+j];auto w=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(q+j*32));auto av=_mm256_loadu_si256(reinterpret_cast<const __m256i*>(a.values));
             auto wl=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(w)),wh=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(w,1));
             auto al=_mm256_cvtepi8_epi16(_mm256_castsi256_si128(av)),ah=_mm256_cvtepi8_epi16(_mm256_extracti128_si256(av,1));
-            auto sums=_mm256_add_epi32(_mm256_madd_epi16(wl,al),_mm256_madd_epi16(wh,ah));alignas(32) int vals[8];_mm256_store_si256(reinterpret_cast<__m256i*>(vals),sums);int dot=0;for(int v:vals)dot+=v;partial+=a.scale*float(dot);}
+            auto sums=_mm256_add_epi32(_mm256_madd_epi16(wl,al),_mm256_madd_epi16(wh,ah));int vals[8];_mm256_storeu_si256(reinterpret_cast<__m256i*>(vals),sums);int dot=0;for(int v:vals)dot+=v;partial+=a.scale*float(dot);}
         sum+=fp16_to_fp32(p+26)*partial;
     }y[t*rows+r]=sum;}
 }
