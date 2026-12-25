@@ -6,6 +6,7 @@
 #include <utility>
 
 namespace engine::cpu {
+class ThreadPool;
 // One Qwen3.5 linear-attention layer's native CPU mixer. The caller supplies
 // the RMS-normalized layer input and applies residual/FFN separately. Matrix
 // weights must already be in their expected input basis (Prism transforms are
@@ -22,6 +23,9 @@ public:
     // State is restored if computation throws. The caller must separately roll
     // back the rest of the transformer state on a later-layer failure.
     void step(const float* normalized_input,float* output);
+    // Process count tokens in a batch, reusing weight reads across projections.
+    void step_batch(const float* normalized_input,float* output,std::size_t count);
+    void set_thread_pool(ThreadPool* pool) noexcept { pool_=pool; }
     HybridState::Snapshot snapshot() const { return state_.snapshot(); }
     void restore(const HybridState::Snapshot& snapshot) { state_.restore(snapshot); }
     void restore(HybridState::Snapshot&& snapshot) { state_.restore(std::move(snapshot)); }
@@ -41,6 +45,7 @@ private:
     std::size_t prism_block_=0;std::vector<std::int32_t> prism_input_,prism_output_;
     bool prism_qkv_=false,prism_z_=false,prism_beta_=false,prism_alpha_=false,prism_out_=false;
     Observer observer_=nullptr;void* user_=nullptr;std::size_t layer_=0;
+    ThreadPool* pool_=nullptr;
     Weights weights_;
     HybridState state_;
 };

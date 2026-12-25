@@ -48,6 +48,8 @@ public:
     // Snapshot is valid only for the originating live model. Restore is atomic.
     void restore(const Snapshot& snapshot);
     void reset() noexcept;
+    void set_threads(std::size_t threads);
+    std::size_t threads() const noexcept;
     void set_tensor_observer(TensorObserver observer,void* user=nullptr) noexcept;
 private:
     struct Impl;

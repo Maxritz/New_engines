@@ -1,6 +1,8 @@
 #include "engine/gguf.h"
 #include <algorithm>
+#include <cctype>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <iomanip>
@@ -8,6 +10,13 @@
 #include <stdexcept>
 #include <unordered_set>
 #include <unordered_map>
+#if defined(__unix__) || defined(__APPLE__)
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define ENGINE_GGUF_POSIX 1
+#endif
 
 namespace engine::gguf {
 namespace {
@@ -118,10 +127,26 @@ std::string value(Reader& r, std::uint32_t type, Metadata& metadata) {
     return std::to_string(n);
 }
 }
-Model inspect(const std::string& path) {
+namespace {
+bool all_digits(const std::string& s) {
+    return !s.empty() && std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); });
+}
+std::string zero_pad(std::size_t value, std::size_t width) {
+    std::string s = std::to_string(value);
+    if (s.size() < width) s.insert(0, width - s.size(), '0');
+    return s;
+}
+std::uint64_t file_size_of(const std::string& path) {
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(path, ec);
+    if (ec) throw std::runtime_error("cannot determine file size: " + path);
+    return static_cast<std::uint64_t>(sz);
+}
+Model inspect_impl(const std::string& path, std::uint64_t total_logical_size, bool check_extents) {
     Reader r(path); char magic[4]; r.read(magic, 4);
     if (std::memcmp(magic, "GGUF", 4)) throw std::runtime_error("invalid GGUF magic");
-    Model model{}; model.version = static_cast<std::uint32_t>(r.integer(4)); model.file_size = r.size;
+    Model model{}; model.version = static_cast<std::uint32_t>(r.integer(4));
+    model.file_size = total_logical_size ? total_logical_size : r.size;
     if (model.version != 2 && model.version != 3) throw std::runtime_error("only GGUF v2/v3 supported");
     auto nt = r.integer(8), nm = r.integer(8);
     if (nt > max_entries || nm > max_entries) throw std::runtime_error("GGUF entry count exceeds limit");
@@ -162,14 +187,19 @@ Model inspect(const std::string& path) {
         model.tensors.push_back(std::move(t));
     }
     const auto padding = (alignment - r.pos % alignment) % alignment;
-    if (padding > r.size - r.pos && !model.tensors.empty()) throw std::runtime_error("missing data alignment padding");
-    model.data_offset = padding <= r.size - r.pos ? r.pos + padding : r.pos;
+    if (padding > model.file_size - r.pos && !model.tensors.empty()) throw std::runtime_error("missing data alignment padding");
+    model.data_offset = padding <= model.file_size - r.pos ? r.pos + padding : r.pos;
     std::vector<const Tensor*> sorted;
-    for (const auto& t : model.tensors) {
-        const auto available = r.size - model.data_offset;
-        if (t.offset >= available || (t.byte_size && t.byte_size > available - t.offset))
-            throw std::runtime_error("tensor extends outside file");
-        sorted.push_back(&t);
+    sorted.reserve(model.tensors.size());
+    if (check_extents) {
+        const auto available = model.file_size - model.data_offset;
+        for (const auto& t : model.tensors) {
+            if (t.offset >= available || (t.byte_size && t.byte_size > available - t.offset))
+                throw std::runtime_error("tensor extends outside file");
+            sorted.push_back(&t);
+        }
+    } else {
+        for (const auto& t : model.tensors) sorted.push_back(&t);
     }
     std::sort(sorted.begin(), sorted.end(), [](const Tensor* a, const Tensor* b) { return a->offset < b->offset; });
     for (std::size_t i = 1; i < sorted.size(); ++i) {
@@ -179,18 +209,181 @@ Model inspect(const std::string& path) {
     }
     return model;
 }
-struct TensorFile::Impl {
-    Model model;
-    std::ifstream file;
-    std::unordered_map<std::string,std::size_t> index;
-    explicit Impl(const std::string& path):model(inspect(path)),file(path,std::ios::binary | std::ios::ate) {
-        for(std::size_t i=0;i<model.tensors.size();++i){
-            const auto& tensor=model.tensors[i];
-            if(!tensor.byte_size)throw std::runtime_error("cannot safely load file with unknown tensor extents");
-            index.emplace(tensor.name,i);
+} // namespace
+
+std::vector<std::string> discover_split_parts(const std::string& path) {
+    namespace fs = std::filesystem;
+    // Pattern 1: <prefix>.gguf.001, <prefix>.gguf.002, ...
+    const auto dot = path.rfind('.');
+    if (dot != std::string::npos && dot > 5) {
+        const std::string suffix = path.substr(dot + 1);
+        const std::string base = path.substr(0, dot);
+        if (all_digits(suffix) && suffix.size() >= 3 && base.size() >= 5 &&
+            base.substr(base.size() - 5) == ".gguf" && std::stoull(suffix) == 1) {
+            std::vector<std::string> parts;
+            for (std::size_t idx = 1; idx < 10000; ++idx) {
+                const std::string cand = base + "." + zero_pad(idx, suffix.size());
+                std::error_code ec;
+                if (!fs::is_regular_file(cand, ec)) break;
+                parts.push_back(cand);
+            }
+            if (!parts.empty()) return parts;
         }
-        if(!file || file.tellg()<0 || static_cast<std::uint64_t>(file.tellg())!=model.file_size)
-            throw std::runtime_error("model file changed or could not be reopened");
+    }
+    // Pattern 2: <prefix>-00001-of-NNNNN.gguf
+    const std::string of_tag = "-of-";
+    const auto of_pos = path.rfind(of_tag);
+    if (of_pos != std::string::npos && path.size() > of_pos + of_tag.size() + 5 &&
+        path.substr(path.size() - 5) == ".gguf") {
+        const std::string total_str = path.substr(of_pos + of_tag.size(), path.size() - 5 - (of_pos + of_tag.size()));
+        const auto dash_pos = path.rfind('-', of_pos - 1);
+        if (dash_pos != std::string::npos && all_digits(total_str)) {
+            const std::string idx_str = path.substr(dash_pos + 1, of_pos - (dash_pos + 1));
+            if (all_digits(idx_str) && idx_str.size() == total_str.size() && std::stoull(idx_str) == 1) {
+                const std::size_t total = static_cast<std::size_t>(std::stoull(total_str));
+                if (total >= 1 && total < 10000) {
+                    const std::string prefix = path.substr(0, dash_pos + 1);
+                    std::vector<std::string> parts;
+                    parts.reserve(total);
+                    for (std::size_t idx = 1; idx <= total; ++idx) {
+                        const std::string cand = prefix + zero_pad(idx, total_str.size()) + of_tag + total_str + ".gguf";
+                        std::error_code ec;
+                        if (!fs::is_regular_file(cand, ec))
+                            throw std::runtime_error("missing split GGUF part: " + cand);
+                        parts.push_back(cand);
+                    }
+                    return parts;
+                }
+            }
+        }
+    }
+    return {path};
+}
+
+Model inspect_header(const std::string& path) {
+    return inspect_impl(path, 0, false);
+}
+
+Model inspect_split(const std::string& path) {
+    const auto parts = discover_split_parts(path);
+    std::uint64_t total = 0;
+    for (const auto& p : parts) {
+        const auto sz = file_size_of(p);
+        if (sz > std::numeric_limits<std::uint64_t>::max() - total)
+            throw std::runtime_error("split GGUF total size overflow");
+        total += sz;
+    }
+    return inspect_impl(parts[0], total, true);
+}
+
+Model inspect(const std::string& path) {
+    return inspect_split(path);
+}
+
+struct TensorFile::Impl {
+    struct Part {
+        std::string path;
+        std::uint64_t logical_offset = 0;
+        std::uint64_t size = 0;
+#ifdef ENGINE_GGUF_POSIX
+        int fd = -1;
+#else
+        std::ifstream file;
+#endif
+    };
+    Model model;
+        std::vector<Part> parts;
+    std::unordered_map<std::string, std::size_t> index;
+
+    explicit Impl(const std::string& path) {
+        const auto part_paths = discover_split_parts(path);
+        std::uint64_t total = 0;
+        parts.reserve(part_paths.size());
+        for (const auto& pp : part_paths) {
+            Part part;
+            part.path = pp;
+            part.logical_offset = total;
+            part.size = file_size_of(pp);
+#ifdef ENGINE_GGUF_POSIX
+            part.fd = ::open(pp.c_str(), O_RDONLY);
+            if (part.fd < 0) throw std::runtime_error("cannot open file: " + pp);
+            struct stat st{};
+            if (::fstat(part.fd, &st) != 0 || static_cast<std::uint64_t>(st.st_size) != part.size) {
+                ::close(part.fd);
+                part.fd = -1;
+                throw std::runtime_error("model file changed or could not be inspected: " + pp);
+            }
+#else
+            part.file.open(pp, std::ios::binary | std::ios::ate);
+            if (!part.file || part.file.tellg() < 0 || static_cast<std::uint64_t>(part.file.tellg()) != part.size)
+                throw std::runtime_error("model file changed or could not be reopened: " + pp);
+#endif
+            if (part.size > std::numeric_limits<std::uint64_t>::max() - total)
+                throw std::runtime_error("split GGUF total size overflow");
+            total += part.size;
+            parts.push_back(std::move(part));
+        }
+        model = inspect_impl(part_paths[0], total, true);
+        for (std::size_t i = 0; i < model.tensors.size(); ++i) {
+            const auto& tensor = model.tensors[i];
+            if (!tensor.byte_size) throw std::runtime_error("cannot safely load file with unknown tensor extents");
+            index.emplace(tensor.name, i);
+        }
+    }
+    ~Impl() {
+#ifdef ENGINE_GGUF_POSIX
+        for (auto& part : parts) {
+            if (part.fd >= 0) { ::close(part.fd); part.fd = -1; }
+        }
+#endif
+    }
+    void verify_part_sizes() {
+        for (auto& part : parts) {
+#ifdef ENGINE_GGUF_POSIX
+            struct stat st{};
+            if (::fstat(part.fd, &st) != 0 || static_cast<std::uint64_t>(st.st_size) != part.size)
+                throw std::runtime_error("model file changed or could not be reopened: " + part.path);
+#else
+            part.file.clear();
+            part.file.seekg(0, std::ios::end);
+            if (!part.file || part.file.tellg() < 0 || static_cast<std::uint64_t>(part.file.tellg()) != part.size)
+                throw std::runtime_error("model file changed or could not be reopened: " + part.path);
+#endif
+        }
+    }
+    void read_span(std::uint64_t offset, std::uint64_t count, std::uint8_t* dst) {
+        verify_part_sizes();
+        if (offset > model.file_size || count > model.file_size - offset)
+            throw std::runtime_error("tensor read outside model bounds");
+        std::size_t pi = 0;
+        while (pi + 1 < parts.size() && parts[pi].logical_offset + parts[pi].size <= offset) ++pi;
+        std::uint64_t rem = count;
+        std::uint64_t cur = offset;
+        while (rem > 0) {
+            if (pi >= parts.size()) throw std::runtime_error("unexpected EOF in split GGUF");
+            auto& part = parts[pi];
+            const std::uint64_t local_off = cur - part.logical_offset;
+            const std::uint64_t chunk = std::min<std::uint64_t>(rem, part.size - local_off);
+#ifdef ENGINE_GGUF_POSIX
+            std::uint64_t done = 0;
+            while (done < chunk) {
+                const ssize_t got = ::pread(part.fd, dst + done, static_cast<std::size_t>(chunk - done),
+                                            static_cast<off_t>(local_off + done));
+                if (got < 0 && errno == EINTR) continue;
+                if (got <= 0) throw std::runtime_error("failed to read tensor via pread: " + part.path);
+                done += static_cast<std::uint64_t>(got);
+            }
+#else
+            part.file.clear();
+            part.file.seekg(static_cast<std::streamoff>(local_off));
+            if (!part.file.read(reinterpret_cast<char*>(dst), static_cast<std::streamsize>(chunk)))
+                throw std::runtime_error("failed to read tensor: " + part.path);
+#endif
+            dst += chunk;
+            cur += chunk;
+            rem -= chunk;
+            ++pi;
+        }
     }
 };
 TensorFile::TensorFile(const std::string& path):impl_(std::make_unique<Impl>(path)) {}
@@ -203,16 +396,9 @@ TensorData TensorFile::read(const std::string& name,std::uint64_t max_bytes) {
     if(t.byte_size>max_bytes || t.byte_size>std::numeric_limits<std::size_t>::max() ||
        t.byte_size>static_cast<std::uint64_t>(std::numeric_limits<std::streamsize>::max()))
         throw std::runtime_error("tensor exceeds read limit");
-    auto& file=impl_->file;file.clear();file.seekg(0,std::ios::end);
-    if(!file || file.tellg()<0 || static_cast<std::uint64_t>(file.tellg())!=impl_->model.file_size)
-        throw std::runtime_error("model file changed or could not be reopened");
     const auto offset=impl_->model.data_offset+t.offset;
-    if(offset>static_cast<std::uint64_t>(std::numeric_limits<std::streamoff>::max()))
-        throw std::runtime_error("tensor offset exceeds stream limits");
-    file.seekg(static_cast<std::streamoff>(offset));
     TensorData result{t,std::vector<std::uint8_t>(static_cast<std::size_t>(t.byte_size))};
-    if(!file.read(reinterpret_cast<char*>(result.bytes.data()),static_cast<std::streamsize>(result.bytes.size())))
-        throw std::runtime_error("failed to read tensor");
+    impl_->read_span(offset, t.byte_size, result.bytes.data());
     return result;
 }
 TensorData read_tensor(const std::string& path,const std::string& name,std::uint64_t max_bytes) {

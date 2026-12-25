@@ -190,19 +190,59 @@ bool rms_norm_ggml(const float* x,const float* weight,float* out,std::size_t n,f
 }
 bool rope_interleaved(float* x, std::size_t n, std::size_t position, float base) {
     if (!n || n % 2 || !(base > 0) || !std::isfinite(base)) return false;
+    // Geometric recurrence avoids calling std::pow() on every pair (Zen 3 friendly).
+    const double step = std::pow(double(base), -2.0 / double(n));
+    double inv_freq = 1.0;
+    const double pos_d = double(position);
     for (std::size_t i = 0; i < n; i += 2) {
-        double theta = double(position) * std::pow(double(base), -double(i) / double(n));
-        float c = float(std::cos(theta)), s = float(std::sin(theta));
-        float a = x[i], b = x[i+1];
-        x[i] = a*c - b*s; x[i+1] = a*s + b*c;
+        const double theta = pos_d * inv_freq;
+        const float c = float(std::cos(theta)), s = float(std::sin(theta));
+        const float a = x[i], b = x[i + 1];
+        x[i] = a * c - b * s;
+        x[i + 1] = a * s + b * c;
+        inv_freq *= step;
     }
     return true;
 }
+#ifdef ENGINE_OPS_X86
+__attribute__((target("avx2,fma")))
+static void rope_qwen35_apply_avx2_fma(float* x, std::size_t half, float theta, float step, float freq_scale) {
+    alignas(32) float cv[128], sv[128];
+    for (std::size_t i = 0; i < half; ++i) {
+        const float t = theta * freq_scale;
+        cv[i] = std::cos(t);
+        sv[i] = std::sin(t);
+        theta *= step;
+    }
+    std::size_t i = 0;
+    for (; i + 8 <= half; i += 8) {
+        const __m256 a = _mm256_loadu_ps(x + i);
+        const __m256 b = _mm256_loadu_ps(x + i + half);
+        const __m256 c = _mm256_load_ps(cv + i);
+        const __m256 s = _mm256_load_ps(sv + i);
+        _mm256_storeu_ps(x + i, _mm256_fnmadd_ps(b, s, _mm256_mul_ps(a, c)));
+        _mm256_storeu_ps(x + i + half, _mm256_fmadd_ps(a, s, _mm256_mul_ps(b, c)));
+    }
+    for (; i < half; ++i) {
+        const float a = x[i], b = x[i + half], c = cv[i], s = sv[i];
+        x[i] = a * c - b * s;
+        x[i + half] = a * s + b * c;
+    }
+}
+#endif
 bool rope_qwen35_text(float* x,std::size_t width,std::size_t n,std::size_t position,float base,float freq_scale) {
     if(!x||!n||n%2||n>width||!(base>0)||!std::isfinite(base)||!(freq_scale>0)||!std::isfinite(freq_scale))return false;
     // ggml advances theta in float, rather than evaluating each power anew.
-    float theta=float(position),step=std::pow(base,-2.f/float(n));
-    for(std::size_t i=0;i<n/2;++i){float t=theta*freq_scale,c=std::cos(t),s=std::sin(t),a=x[i],b=x[i+n/2];x[i]=a*c-b*s;x[i+n/2]=a*s+b*c;theta*=step;}
+    const std::size_t half = n / 2;
+    float theta = float(position), step = std::pow(base, -2.f / float(n));
+#ifdef ENGINE_OPS_X86
+    static const bool has_avx2 = cpu_features().avx2 && cpu_features().fma;
+    if (has_avx2 && half >= 8 && half <= 128) {
+        rope_qwen35_apply_avx2_fma(x, half, theta, step, freq_scale);
+        return true;
+    }
+#endif
+    for(std::size_t i=0;i<half;++i){float t=theta*freq_scale,c=std::cos(t),s=std::sin(t),a=x[i],b=x[i+half];x[i]=a*c-b*s;x[i+half]=a*s+b*c;theta*=step;}
     return true;
 }
 void silu_multiply(const float* gate, const float* up, float* out, std::size_t n) {

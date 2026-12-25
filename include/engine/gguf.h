@@ -34,6 +34,16 @@ struct Model {
 // Parses GGUF v2/v3 little-endian files. Throws std::runtime_error on invalid,
 // unsupported, or truncated input. This inspects descriptors, not tensor data.
 Model inspect(const std::string& path);
+// Parses header, metadata, and tensor descriptors without requiring tensor data
+// bytes to reside in this single file (useful for split part 1 inspection).
+Model inspect_header(const std::string& path);
+// Discovers contiguous split GGUF parts matching either:
+//   - "<name>.gguf.001", "<name>.gguf.002", ...
+//   - "<name>-00001-of-NNNNN.gguf", "<name>-00002-of-NNNNN.gguf", ...
+// Returns {path} if path is not a recognized multi-part file.
+std::vector<std::string> discover_split_parts(const std::string& path);
+// Inspects a single or multi-part GGUF file across all discovered sibling parts.
+Model inspect_split(const std::string& path);
 struct TensorData {
     Tensor descriptor;
     std::vector<std::uint8_t> bytes; // original GGUF little-endian representation
